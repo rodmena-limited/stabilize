@@ -1,0 +1,16 @@
+test-id: tests/test_dynamic_multi_instance_edges.py::test_without_a_join_the_workflow_completes_whichever_of_parent_and_instance_finishes_last
+--- a/src/stabilize/handlers/start_stage/starting.py
++++ b/src/stabilize/handlers/start_stage/starting.py
+@@ -96,11 +96,7 @@
+                     stage.name,
+                     stage.status,
+                 )
+-                if (
+-                    stage.status.is_complete
+-                    and stage.parent_stage_id is None
+-                    and not stage.execution.status.is_complete
+-                ):
++                if False:
+                     self.push_marked(
+                         message,
+                         "StartStage",

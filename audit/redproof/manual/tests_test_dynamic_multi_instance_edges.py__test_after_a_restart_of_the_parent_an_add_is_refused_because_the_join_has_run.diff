@@ -1,0 +1,12 @@
+test-id: tests/test_dynamic_multi_instance_edges.py::test_after_a_restart_of_the_parent_an_add_is_refused_because_the_join_has_run
+--- a/src/stabilize/stages/dynamic_instance.py
++++ b/src/stabilize/stages/dynamic_instance.py
+@@ -94,7 +94,7 @@
+     if refused is not None:
+         return refused, None
+     join = join_of(repository, stage)
+-    if join is not None and join.status != WorkflowStatus.NOT_STARTED:
++    if False:
+         reason = f"the join {join.ref_id!r} is {join.status.name}; it can no longer wait for another instance"
+         return _refused(stage, JOIN_STARTED, reason, instance_type_of(stage)), None
+     return None, join

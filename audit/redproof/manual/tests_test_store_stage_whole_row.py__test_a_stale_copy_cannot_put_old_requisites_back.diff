@@ -1,0 +1,23 @@
+test-id: tests/test_store_stage_whole_row.py::test_a_stale_copy_cannot_put_old_requisites_back
+--- a/src/stabilize/persistence/sqlite/helpers.py
++++ b/src/stabilize/persistence/sqlite/helpers.py
+@@ -126,7 +126,7 @@
+         mutex_key = :mutex_key,
+         cancel_region = :cancel_region,
+         version = version + 1
+-    WHERE id = :id AND version = :version AND stabilize_tenant = :tenant
++    WHERE id = :id AND stabilize_tenant = :tenant
+ """
+ 
+ 
+--- a/src/stabilize/persistence/postgres/helpers.py
++++ b/src/stabilize/persistence/postgres/helpers.py
+@@ -134,7 +134,7 @@
+         mutex_key = %(mutex_key)s,
+         cancel_region = %(cancel_region)s,
+         version = version + 1
+-    WHERE id = %(id)s AND version = %(version)s AND stabilize_tenant = %(tenant)s
++    WHERE id = %(id)s AND stabilize_tenant = %(tenant)s
+ """
+ 
+ 

@@ -1,0 +1,9 @@
+test-id: tests/test_dynamic_multi_instance_edges.py::test_an_instance_added_before_the_parent_starts_runs_when_the_parent_completes
+--- a/src/stabilize/dag/dynamic_parent.py
++++ b/src/stabilize/dag/dynamic_parent.py
+@@ -18,4 +18,4 @@
+     if stage.context.get(MI_DYNAMIC) is not True or stage.context.get(MI_PARENT_REF) != upstream.ref_id:
+         return False
+     config = upstream.mi_config
+-    return config is not None and config.allow_dynamic and upstream.status == WorkflowStatus.RUNNING
++    return config is not None and config.allow_dynamic and not upstream.status.is_complete

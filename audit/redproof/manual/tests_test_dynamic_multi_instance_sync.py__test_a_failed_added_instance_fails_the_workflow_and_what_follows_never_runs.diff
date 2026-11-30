@@ -1,0 +1,18 @@
+test-id: tests/test_dynamic_multi_instance_sync.py::test_a_failed_added_instance_fails_the_workflow_and_what_follows_never_runs
+--- a/src/stabilize/stages/multi_instance_builder.py
++++ b/src/stabilize/stages/multi_instance_builder.py
+@@ -262,14 +262,6 @@
+             instance_type=kind,
+         )
+         parent_stage.context["_mi_instance_count"] = initial_count
+-        stages.append(
+-            StageExecution.create(
+-                type="noop",
+-                name=f"{parent_stage.name} [MI Join]",
+-                ref_id=f"{parent_stage.ref_id}_mi_join",
+-                requisite_stage_ref_ids={parent_stage.ref_id, *(s.ref_id for s in stages)},
+-            )
+-        )
+         return stages
+ 
+ 
