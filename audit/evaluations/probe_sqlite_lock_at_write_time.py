@@ -7,6 +7,8 @@ the database write lock for 1.5 s while the call under test was waiting for it.
   B  a lock extended after it waited is still in force straight after
   C  a claim that read the message as unlocked, queued behind an extension of its lock, takes nothing
   D  CONTROL: a lock nothing extended ends, and the next poll gets the message with attempts 2
+  E  a task lease acquired after it waited cannot be taken by another owner straight after (1 s TTL)
+  F  CONTROL: a task lease nothing renewed can be taken by another owner once its TTL has passed
 
   python audit/evaluations/probe_sqlite_lock_at_write_time.py
 """
@@ -25,7 +27,8 @@ from typing import Any
 
 logging.basicConfig(level=logging.CRITICAL)
 
-from stabilize import SqliteQueue  # noqa: E402
+from stabilize import SqliteQueue, SqliteWorkflowStore  # noqa: E402
+from stabilize.persistence.task_lease import TaskLeaseManager  # noqa: E402
 from stabilize.queue.messages import StartWorkflow  # noqa: E402
 
 LOCK = 1.0
@@ -99,11 +102,60 @@ def check_d(queue: Any, path: str) -> tuple[bool, str]:
     )
 
 
+def _stopped(*managers: Any) -> None:
+    for manager in managers:
+        close = getattr(manager, "close", None)
+        if callable(close):
+            close()
+
+
+def _leases(path: str) -> tuple[Any, Any, Any]:
+    store = SqliteWorkflowStore(f"sqlite:///{path}", create_tables=True)
+    earlier = TaskLeaseManager(store, owner="earlier", ttl_seconds=0.2)
+    earlier.acquire("task")
+    _stopped(earlier)
+    time.sleep(0.4)
+    return store, TaskLeaseManager(store, owner="taker", ttl_seconds=LOCK), TaskLeaseManager(store, owner="other")
+
+
+def check_e(queue: Any, path: str) -> tuple[bool, str]:
+    path = path.replace("probe.db", "leases.db")
+    store, taker, other = _leases(path)
+    try:
+        acquired, waited = _after_waiting(path, lambda: taker.acquire("task"))
+        _stopped(taker)
+        taken = other.acquire("task")
+    finally:
+        _stopped(taker, other)
+        store.close()
+    return acquired is True and taken is False, (
+        f"acquired after {waited:.2f} s: {acquired}; another owner took it straight after: {taken}"
+    )
+
+
+def check_f(queue: Any, path: str) -> tuple[bool, str]:
+    store, taker, other = _leases(path.replace("probe.db", "leases.db"))
+    try:
+        acquired = taker.acquire("task")
+        _stopped(taker)
+        inside = other.acquire("task")
+        time.sleep(LOCK + 0.3)
+        after = other.acquire("task")
+    finally:
+        _stopped(taker, other)
+        store.close()
+    return acquired and not inside and after, (
+        f"another owner took it inside the TTL: {inside}; after the TTL had passed: {after}"
+    )
+
+
 CHECKS = [
     ("A a message claimed after waiting for the write lock is held for the whole lock duration", check_a),
     ("B a lock extended after waiting for the write lock lasts the whole duration", check_b),
     ("C a claim queued behind a lock extension takes nothing", check_c),
     ("D CONTROL a lock nothing extended ends and the next poll gets the message", check_d),
+    ("E a task lease acquired after waiting for the write lock runs one TTL from its write", check_e),
+    ("F CONTROL a task lease nothing renewed can be taken once its TTL has passed", check_f),
 ]
 
 
