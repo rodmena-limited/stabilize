@@ -4,3 +4,4 @@ probe_delivery_state_threads.py|[FAIL] A bare pushes from a task leave nothing o
 probe_suspend_wake_after.py|[FAIL] A a wake_after suspension is woken once under its own signal name|[PASS] C CONTROL
 probe_task_lease_renewal.py|[FAIL] A a held lease is still held after its TTL has passed|[PASS] B CONTROL
 probe_recovery_pass_cost.py|[FAIL] A sqlite: a pass over|[PASS] C CONTROL sqlite
+probe_sqlite_lock_at_write_time.py|[FAIL] A a message claimed after waiting for the write lock|[PASS] D CONTROL
