@@ -1,0 +1,22 @@
+test-id: tests/test_task_lease_at_write_time.py::test_a_lease_acquired_after_waiting_for_its_row_runs_one_ttl_from_when_it_was_written
+--- a/src/stabilize/persistence/task_lease.py
++++ b/src/stabilize/persistence/task_lease.py
+@@ -167,6 +167,7 @@
+ 
+     def _acquire_sqlite(self, task_id: str) -> bool:
+         conn = self._sqlite_connection()
++        stale = int(__import__("time").time() * 1000)
+         try:
+             with conn:
+                 conn.execute(
+@@ -176,8 +177,8 @@
+                 )
+                 conn.execute(
+                     "INSERT INTO task_leases (task_id, owner, acquired_at, expires_at, stabilize_tenant) "
+-                    f"VALUES (?, ?, {SQLITE_NOW_MS}, {SQLITE_NOW_MS} + ?, ?)",
+-                    (task_id, self.owner, self.ttl_ms, self._tenant),
++                    "VALUES (?, ?, ?, ? + ?, ?)",
++                    (task_id, self.owner, stale, stale, self.ttl_ms, self._tenant),
+                 )
+         except sqlite3.IntegrityError:
+             held = conn.execute("SELECT stabilize_tenant FROM task_leases WHERE task_id = ?", (task_id,)).fetchone()

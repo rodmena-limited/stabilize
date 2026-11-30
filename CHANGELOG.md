@@ -3,9 +3,10 @@
 ## [0.38.0] - 2026-11-30
 
 fingerpost-api, CI and PenPost probed 0.37.0 on the day it was published and reported what they
-found. Each claim was reproduced on the published 0.37.0 before it was fixed (#132 to #137). No schema
-change is needed, and 0.37.0 can be upgraded to 0.38.0 directly. Four behaviours change, and the
-upgrade notes below list them.
+found. Each claim was reproduced on the published 0.37.0 before it was fixed (#132 to #137). One more
+fault turned up in CI while this release was being tested (#138). No schema change is needed, and
+0.37.0 can be upgraded to 0.38.0 directly. Four behaviours change, and the upgrade notes below list
+them.
 
 ### Fixed
 
@@ -41,6 +42,15 @@ upgrade notes below list them.
   none. A stage of type `timer` with no task completed at once, and the stage after it ran early. The
   task guide already showed such a stage as a timer. `TimerStageBuilder` now gives it a `TimerTask`.
 
+- **A SQLite queue lock and a task lease run from when they are written (#138).** `SqliteQueue` read
+  the clock before a claim or a lock extension waited for the database's write lock. A claim that
+  waited longer than `lock_duration` handed out a message whose lock had already ended, and the next
+  poll delivered it again. A claim that had read a message as unlocked also took it after its holder's
+  extension had landed. The lock now runs from the time the write executes, and a claim leaves a
+  message whose lock is in force by then. `TaskLeaseManager` had the same fault on both backends and
+  now reads the database's clock inside the statement. With the default 60 s lock it took a 30 s wait
+  to show. The PostgreSQL queue already used `NOW()` in the statement.
+
 - **Comments that promised what the code did not do (#133).** `stabilize.audit` listed cancel, pause
   and override events it does not write. A comment in the processor config named a
   `RunTaskHandler(task_lease=...)` argument that does not exist.
@@ -66,8 +76,9 @@ upgrade notes below list them.
 - **Timer stages.** A taskless stage of type `timer` now waits for `until` or `duration_seconds` and
   fails when it has neither. If you used `timer` as a label for an empty stage, change its type to
   `noop`.
-- **Task lease.** The default `STABILIZE_TASK_LEASE_TTL_SECONDS` is 300, down from 3600. Keep the
-  clocks of your workers within a few seconds of each other, as the expiry is compared across hosts.
+- **Task lease.** The default `STABILIZE_TASK_LEASE_TTL_SECONDS` is 300, down from 3600. A 0.38.0
+  worker times a lease by the database's clock and a 0.37.0 worker by its own. While both run, keep
+  the workers' clocks within a few seconds of the database's.
 - **`start()`.** Code that expects recovery to have finished when `start()` returns should call
   `processor.run_recovery()` first.
 - **Mixed fleets.** A 0.37.0 processor delivers a wake as an ordinary signal: it does not drop a wake

@@ -1,0 +1,12 @@
+test-id: tests/test_task_lease_at_write_time.py::test_a_lease_in_force_is_refused_to_another_owner_and_an_ended_one_is_given
+--- a/src/stabilize/persistence/task_lease.py
++++ b/src/stabilize/persistence/task_lease.py
+@@ -70,7 +70,7 @@
+     ) -> None:
+         self._store = store
+         self.owner = owner or f"worker-{uuid.uuid4()}"
+-        self.ttl_ms = int(ttl_seconds * 1000)
++        self.ttl_ms = 0
+         self._backend = detect_backend(getattr(store, "connection_string", "sqlite"))
+         self._tenant: str = getattr(store, "tenant", "")
+         self._ensure_table()

@@ -1,0 +1,12 @@
+test-id: tests/test_sqlite_lock_at_write_time.py::test_a_message_pushed_as_claimed_after_waiting_for_the_write_lock_is_held_for_the_whole_duration
+--- a/src/stabilize/queue/sqlite/claim.py
++++ b/src/stabilize/queue/sqlite/claim.py
+@@ -163,7 +163,7 @@
+                 "payload": payload,
+                 "deliver_at": now.isoformat(),
+                 "max_attempts": self.max_attempts,
+-                "lock_for": lock_for(self.lock_duration),
++                "lock_for": lock_for(self.lock_duration * -1),
+                 "tenant": self.tenant,
+             },
+         )

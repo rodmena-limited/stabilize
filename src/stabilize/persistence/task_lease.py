@@ -23,7 +23,6 @@ enabling the feature requires no migration.
 from __future__ import annotations
 
 import sqlite3
-import time
 import uuid
 from typing import TYPE_CHECKING
 
@@ -46,8 +45,8 @@ class TaskLeaseUnavailableError(RuntimeError):
     """
 
 
-def _now_ms() -> int:
-    return int(time.time() * 1000)
+SQLITE_NOW_MS = "CAST(ROUND((julianday('now') - 2440587.5) * 86400000.0) AS INTEGER)"
+POSTGRES_NOW_MS = "(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)::bigint"
 
 
 class TaskLeaseManager:
@@ -138,53 +137,47 @@ class TaskLeaseManager:
         previous lease had expired, or this worker already held it). Returns
         False if another worker holds a non-expired lease.
         """
-        now = _now_ms()
-        expires = now + self.ttl_ms
-        if self._backend == "sqlite":
-            acquired = self._acquire_sqlite(task_id, now, expires)
-        else:
-            acquired = self._acquire_postgres(task_id, now, expires)
+        acquired = self._acquire_sqlite(task_id) if self._backend == "sqlite" else self._acquire_postgres(task_id)
         if acquired:
             self._renewer.hold(task_id)
         return acquired
 
     def renew(self, task_id: str) -> bool:
-        """Extend a lease this worker holds by one TTL from now; False when it no longer holds it."""
-        expires = _now_ms() + self.ttl_ms
+        """Extend a lease this worker holds to one TTL after the update executes; False when it no longer holds it."""
         if self._backend == "sqlite":
             conn = self._sqlite_connection()
             with conn:
                 cursor = conn.execute(
-                    "UPDATE task_leases SET expires_at = ? WHERE task_id = ? AND owner = ? AND stabilize_tenant = ?",
-                    (expires, task_id, self.owner, self._tenant),
+                    f"UPDATE task_leases SET expires_at = {SQLITE_NOW_MS} + ? "
+                    "WHERE task_id = ? AND owner = ? AND stabilize_tenant = ?",
+                    (self.ttl_ms, task_id, self.owner, self._tenant),
                 )
             return bool(cursor.rowcount == 1)
         pool = self._pool()
         with pool.connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "UPDATE task_leases SET expires_at = %(expires)s WHERE task_id = %(task_id)s "
+                    f"UPDATE task_leases SET expires_at = {POSTGRES_NOW_MS} + %(ttl)s WHERE task_id = %(task_id)s "
                     "AND owner = %(owner)s AND stabilize_tenant = %(tenant)s",
-                    {"expires": expires, "task_id": task_id, "owner": self.owner, "tenant": pool.tenant},
+                    {"ttl": self.ttl_ms, "task_id": task_id, "owner": self.owner, "tenant": pool.tenant},
                 )
                 renewed = cur.rowcount == 1
             conn.commit()
         return bool(renewed)
 
-    def _acquire_sqlite(self, task_id: str, now: int, expires: int) -> bool:
+    def _acquire_sqlite(self, task_id: str) -> bool:
         conn = self._sqlite_connection()
         try:
-            # Single transaction: clear an expired/owned lease, then claim.
             with conn:
                 conn.execute(
                     "DELETE FROM task_leases "
-                    "WHERE task_id = ? AND (expires_at < ? OR owner = ?) AND stabilize_tenant = ?",
-                    (task_id, now, self.owner, self._tenant),
+                    f"WHERE task_id = ? AND (expires_at < {SQLITE_NOW_MS} OR owner = ?) AND stabilize_tenant = ?",
+                    (task_id, self.owner, self._tenant),
                 )
                 conn.execute(
                     "INSERT INTO task_leases (task_id, owner, acquired_at, expires_at, stabilize_tenant) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (task_id, self.owner, now, expires, self._tenant),
+                    f"VALUES (?, ?, {SQLITE_NOW_MS}, {SQLITE_NOW_MS} + ?, ?)",
+                    (task_id, self.owner, self.ttl_ms, self._tenant),
                 )
         except sqlite3.IntegrityError:
             held = conn.execute("SELECT stabilize_tenant FROM task_leases WHERE task_id = ?", (task_id,)).fetchone()
@@ -193,23 +186,23 @@ class TaskLeaseManager:
         else:
             return True
 
-    def _acquire_postgres(self, task_id: str, now: int, expires: int) -> bool:
+    def _acquire_postgres(self, task_id: str) -> bool:
         pool = self._pool()
         with pool.connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    """
+                    f"""
                     INSERT INTO task_leases (task_id, owner, acquired_at, expires_at, stabilize_tenant)
-                    VALUES (%(task_id)s, %(owner)s, %(now)s, %(expires)s, %(tenant)s)
+                    VALUES (%(task_id)s, %(owner)s, {POSTGRES_NOW_MS}, {POSTGRES_NOW_MS} + %(ttl)s, %(tenant)s)
                     ON CONFLICT (task_id) DO UPDATE
                         SET owner = EXCLUDED.owner,
-                            acquired_at = EXCLUDED.acquired_at,
-                            expires_at = EXCLUDED.expires_at
-                        WHERE (task_leases.expires_at < %(now)s OR task_leases.owner = %(owner)s)
+                            acquired_at = {POSTGRES_NOW_MS},
+                            expires_at = {POSTGRES_NOW_MS} + %(ttl)s
+                        WHERE (task_leases.expires_at < {POSTGRES_NOW_MS} OR task_leases.owner = %(owner)s)
                           AND task_leases.stabilize_tenant = EXCLUDED.stabilize_tenant
                     RETURNING owner
                     """,
-                    {"task_id": task_id, "owner": self.owner, "now": now, "expires": expires, "tenant": pool.tenant},
+                    {"task_id": task_id, "owner": self.owner, "ttl": self.ttl_ms, "tenant": pool.tenant},
                 )
                 row = cur.fetchone()
                 if row is None:

@@ -25,6 +25,13 @@ DELIVERABLE = (
     "(attempts < :max_attempts OR (store_retry_since IS NOT NULL "
     "AND julianday(store_retry_since) > julianday(:now) - :budget_days))"
 )
+LOCK_UNTIL = "strftime('%Y-%m-%dT%H:%M:%f', 'now', :lock_for) || '+00:00'"
+UNLOCKED = "(locked_until IS NULL OR julianday(locked_until) < julianday('now'))"
+
+
+def lock_for(duration: timedelta) -> str:
+    """The strftime modifier that adds *duration* to the time the statement runs."""
+    return f"{duration.total_seconds():+.3f} seconds"
 
 
 def sqlite_wake_key(manager: Any, connection_string: str, table_name: str, tenant: str) -> Hashable:
@@ -63,7 +70,8 @@ class SqliteClaimMixin:
     def poll_many(self, limit: int) -> list[Message]:
         """Claim up to *limit* deliverable messages in one commit, oldest first.
 
-        A candidate another consumer claimed between the read and the update is left to it.
+        A candidate another consumer claimed between the read and the update is left to it, and so is one
+        whose lock was extended in between. A lock runs lock_duration from the time the update executes.
         """
         if limit <= 0:
             return []
@@ -90,18 +98,18 @@ class SqliteClaimMixin:
         ).fetchall()
         if not candidates:
             return []
-        locked_until = (now + self.lock_duration).isoformat()
+        held_for = lock_for(self.lock_duration)
         claimed: list[Any] = []
         for row in candidates:
             cursor = conn.execute(
                 f"""
                 UPDATE {self.table_name}
-                SET locked_until = :locked_until,
+                SET locked_until = {LOCK_UNTIL},
                     attempts = attempts + 1,
                     version = version + 1
-                WHERE id = :id AND version = :version AND stabilize_tenant = :tenant
+                WHERE id = :id AND version = :version AND stabilize_tenant = :tenant AND {UNLOCKED}
                 """,
-                {"id": row["id"], "locked_until": locked_until, "version": row["version"], "tenant": self.tenant},
+                {"id": row["id"], "lock_for": held_for, "version": row["version"], "tenant": self.tenant},
             )
             if cursor.rowcount == 1:
                 claimed.append(row)
@@ -146,7 +154,7 @@ class SqliteClaimMixin:
                 message_id, message_type, payload, deliver_at, attempts, max_attempts, version,
                 locked_until, stabilize_tenant
             ) VALUES (
-                :message_id, :type, :payload, :deliver_at, 1, :max_attempts, 1, :locked_until, :tenant
+                :message_id, :type, :payload, :deliver_at, 1, :max_attempts, 1, {LOCK_UNTIL}, :tenant
             )
             """,
             {
@@ -155,7 +163,7 @@ class SqliteClaimMixin:
                 "payload": payload,
                 "deliver_at": now.isoformat(),
                 "max_attempts": self.max_attempts,
-                "locked_until": (now + self.lock_duration).isoformat(),
+                "lock_for": lock_for(self.lock_duration),
                 "tenant": self.tenant,
             },
         )

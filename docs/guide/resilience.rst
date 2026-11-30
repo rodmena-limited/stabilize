@@ -535,6 +535,9 @@ it. During that time a re-queued ``RunTask`` for the task is skipped. The task
 runs again within the TTL plus one recovery interval after the worker stopped.
 The default TTL is 300 seconds. It was 3600 up to 0.37.0, where a lease was not
 extended and a task that ran longer than the TTL lost its lease while running.
+From 0.38.0 the database's clock times a lease, and the TTL is counted from the
+moment the lease is written. Up to 0.37.0 each worker used its own clock and read
+it before the write, which shortened a lease by however long the write waited.
 On PostgreSQL the ``task_leases`` table is created by ``stabilize mg-up`` (0.33.2 or
 later); grant the runtime role ``SELECT, INSERT, UPDATE, DELETE`` on it. If the table
 is missing, the handler refuses to start and names ``stabilize mg-up``. On SQLite the

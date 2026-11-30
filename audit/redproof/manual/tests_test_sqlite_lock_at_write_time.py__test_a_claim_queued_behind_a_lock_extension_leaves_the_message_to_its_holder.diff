@@ -1,0 +1,12 @@
+test-id: tests/test_sqlite_lock_at_write_time.py::test_a_claim_queued_behind_a_lock_extension_leaves_the_message_to_its_holder
+--- a/src/stabilize/queue/sqlite/claim.py
++++ b/src/stabilize/queue/sqlite/claim.py
+@@ -107,7 +107,7 @@
+                 SET locked_until = {LOCK_UNTIL},
+                     attempts = attempts + 1,
+                     version = version + 1
+-                WHERE id = :id AND version = :version AND stabilize_tenant = :tenant AND {UNLOCKED}
++                WHERE id = :id AND version = :version AND stabilize_tenant = :tenant
+                 """,
+                 {"id": row["id"], "lock_for": held_for, "version": row["version"], "tenant": self.tenant},
+             )

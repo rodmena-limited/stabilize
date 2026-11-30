@@ -1,0 +1,12 @@
+test-id: tests/test_sqlite_lock_at_write_time.py::test_a_claim_that_waited_for_the_write_lock_holds_the_message_for_the_whole_lock_duration
+--- a/src/stabilize/queue/sqlite/claim.py
++++ b/src/stabilize/queue/sqlite/claim.py
+@@ -98,7 +98,7 @@
+         ).fetchall()
+         if not candidates:
+             return []
+-        held_for = lock_for(self.lock_duration)
++        held_for = lock_for(self.lock_duration * -1)
+         claimed: list[Any] = []
+         for row in candidates:
+             cursor = conn.execute(
