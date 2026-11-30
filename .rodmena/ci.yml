@@ -296,7 +296,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW cluster_name')" = stabilize-gate-ci
       - name: Install published 0.34.6 and this checkout side by side
         run: uv venv .old && uv pip install -p .old/bin/python --no-cache --refresh 'stabilize[postgres,cli,observability]==0.34.6' && uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
-      - name: Lease under contention, kill probes, two processes, heartbeat, lost message, recovery pass cost, stop bound, mixed fleet, then the outage
+      - name: Lease contention, kills, two processes, heartbeat, lost message, recovery cost, stop bound, mixed fleet, outage
         run: |
           set -u
           export PATH="$PWD/.venv/bin:$PATH" AUDIT_ALLOW_DESTRUCTIVE=1 STABILIZE_PROBE_DSN="$DATABASE_URL" OLD_PYTHON="$PWD/.old/bin/python"
