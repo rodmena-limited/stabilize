@@ -11,6 +11,23 @@ REPO = Path(__file__).resolve().parents[2]
 MANUAL = REPO / "audit" / "redproof" / "manual"
 PYTHON = os.environ.get("MANUAL_PROOFS_PYTHON", sys.executable)
 EXPORT = ["src", "tests", "migrations", "pyproject.toml"]
+ABNORMAL_TAIL = 30
+
+
+def tail(rc: int, out: str) -> str:
+    lines = out.strip().splitlines()
+    if rc in (0, 1):
+        return str(lines[-1:])
+    return f"last {ABNORMAL_TAIL} lines of output:\n" + "\n".join(lines[-ABNORMAL_TAIL:])
+
+
+def shard_of(diffs: list[Path], spec: str) -> list[Path]:
+    if not spec:
+        return diffs
+    index, count = (int(part) for part in spec.split("/"))
+    if not 1 <= index <= count:
+        raise SystemExit(f"MANUAL_PROOFS_SHARD={spec!r} is not INDEX/COUNT with 1 <= INDEX <= COUNT")
+    return [diff for position, diff in enumerate(diffs) if position % count == index - 1]
 
 
 def export(dest: Path) -> None:
@@ -74,24 +91,27 @@ def prove(diff: Path) -> tuple[bool, str]:
                 return False, f"stabilize is not imported from {tree / 'src'}"
         rc, out = run_test(clean, test_id)
         if rc != 0:
-            return False, f"not green on the unmutated tree (pytest exit {rc}): {out.strip().splitlines()[-1:]}"
+            return False, f"not green on the unmutated tree (pytest exit {rc}): {tail(rc, out)}"
         applied = subprocess.run(["git", "apply", "-p1", str(diff)], cwd=mutant, capture_output=True, text=True)
         if applied.returncode != 0:
             return False, f"patch failed: {applied.stdout.strip()} {applied.stderr.strip()}"
         rc, out = run_test(mutant, test_id)
         failed = [line for line in out.splitlines() if line.startswith(f"FAILED {test_id}")]
         if rc != 1 or not failed:
-            return False, f"mutant did not fail in the call phase (pytest exit {rc}): {out.strip().splitlines()[-1:]}"
+            return False, f"mutant did not fail in the call phase (pytest exit {rc}): {tail(rc, out)}"
         return True, failed[0]
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
 def main() -> int:
-    diffs = sorted(MANUAL.glob("*.diff"))
+    every = sorted(MANUAL.glob("*.diff"))
+    spec = os.environ.get("MANUAL_PROOFS_SHARD", "")
+    diffs = shard_of(every, spec)
     if not diffs:
         print("[FAIL] no manual proofs found; an empty check proves nothing")
         return 1
+    print(f"{len(diffs)} of {len(every)} stored diffs in this run (MANUAL_PROOFS_SHARD={spec or 'unset'})", flush=True)
     bad = 0
     for diff in diffs:
         ok, detail = prove(diff)
