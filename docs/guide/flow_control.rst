@@ -662,31 +662,92 @@ Collection-Based Instances
 Dynamic Instances (WCP-15)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Instances can be added during execution via ``AddMultiInstance`` messages:
+Instances can be added while the parent stage runs:
 
 .. code-block:: python
 
-    instance_stages = MultiInstanceBuilder.create_dynamic(
+    parent = StageExecution(ref_id="plan", type="plan", name="Plan", ...)
+    stages = MultiInstanceBuilder.create_dynamic(
         parent_stage=parent,
-        initial_count=2,
+        instance_type="worker",
+        initial_count=0,
+    )
+    report = StageExecution(
+        ref_id="report", type="report", name="Report",
+        requisite_stage_ref_ids={"plan_mi_join"},
+        ...
+    )
+    workflow = Workflow.create(
+        application="app", name="plan", stages=[parent, *stages, report],
     )
 
-    # Later, during execution:
+    # While the parent is RUNNING:
+    instance = orchestrator.add_multi_instance(
+        workflow.id,
+        parent.id,
+        {"item": "new_item"},
+    )
+
+``create_dynamic`` returns the initial instances followed by a join stage named
+``<parent ref_id>_mi_join``. The join requires the parent, the initial instances and the
+instances added later. A stage that has to wait for all of them lists the join as its
+requisite, as ``report`` does above. With no instance added, the join runs when the parent
+completes. Until 0.37.0 ``create_dynamic(initial_count=0)`` returned an empty list, and a join
+built for initial instances did not wait for added ones.
+
+An added instance starts when it is added, while the parent is still RUNNING. An initial
+instance starts when the parent completes, as the instances of ``create_fixed`` do. The parent
+has not finished when an added instance starts, and its final outputs are not available to that
+instance. Pass what the instance needs in its context. An instance added before the parent has
+started runs when the parent completes.
+
+Instances are accepted until the parent completes. ``add_multi_instance`` runs in the calling
+thread and returns the instance once it is stored, together with its place in the join and its
+``StartStage`` message. A planner that has called it for its last item can complete at once. It
+raises ``stabilize.errors.MultiInstanceRefusedError`` when the stage cannot take an instance,
+and stores nothing. The error's ``refusal`` is one of:
+
+``not_multi_instance``
+    The stage has no multi-instance configuration.
+
+``not_dynamic``
+    The stage was not built with ``create_dynamic``.
+
+``parent_complete``
+    The stage has completed.
+
+``no_builder``
+    No ``StageDefinitionBuilder`` is registered for the instance type in the calling process.
+
+``join_started``
+    The join has already started. This happens after the stage has been restarted: the join ran
+    when the stage first completed and cannot wait for another instance.
+
+A failed instance fails the workflow, and the stages after the join do not run.
+
+The ``AddMultiInstance`` message asks for the same thing through the queue:
+
+.. code-block:: python
+
     from stabilize.queue.messages import AddMultiInstance
 
     queue.push(AddMultiInstance(
         execution_type="workflow",
         execution_id=workflow.id,
-        stage_id=parent_stage.id,
+        stage_id=parent.id,
         instance_context={"item": "new_item"},
     ))
+
+The sender gets no answer. A message that is handled after the parent has completed is refused:
+the handler adds no instance, writes ``refusal``, ``reason`` and ``instance_type`` to the parent's
+context under ``_mi_dynamic_refused``, logs the refusal at ERROR and acknowledges the message. The
+other four refusals are recorded the same way. Call ``add_multi_instance`` where the sender has
+to know that the instance exists.
 
 An added instance has no tasks of its own. It takes the ``instance_type`` given to
 ``create_dynamic`` (the parent's type when none is given), and the ``StageDefinitionBuilder``
 registered for that type builds its tasks when it starts. ``create_dynamic`` refuses a type
-with no registered builder. An ``AddMultiInstance`` for a type whose builder is missing in the
-running process is refused as well. No instance is created, the parent's context records
-``_mi_dynamic_refused``, and the message is acknowledged.
+with no registered builder.
 
 N-of-M with Multiple Instances (WCP-34)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

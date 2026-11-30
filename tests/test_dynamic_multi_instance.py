@@ -69,7 +69,7 @@ def test_create_dynamic_refuses_an_instance_type_without_a_builder() -> None:
     with pytest.raises(ValueError, match="holdparent"):
         MultiInstanceBuilder.create_dynamic(parent_stage=_parent())
     parent = _parent()
-    assert MultiInstanceBuilder.create_dynamic(parent_stage=parent, instance_type="dyninstance") == []
+    MultiInstanceBuilder.create_dynamic(parent_stage=parent, instance_type="dyninstance")
     assert parent.mi_config is not None and parent.mi_config.instance_type == "dyninstance"
     assert MultiInstanceConfig.from_dict(parent.mi_config.to_dict()).instance_type == "dyninstance"
 

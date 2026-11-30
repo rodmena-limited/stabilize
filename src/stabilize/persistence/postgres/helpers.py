@@ -45,6 +45,39 @@ def insert_execution(cur: Any, execution: Workflow, tenant: str) -> None:
         insert_stage(cur, stage, execution.id, tenant)
 
 
+def stage_params(stage: StageExecution, execution_id: str, tenant: str) -> dict[str, Any]:
+    """The column values of a stage row."""
+    return {
+        "id": stage.id,
+        "execution_id": execution_id,
+        "ref_id": stage.ref_id,
+        "type": stage.type,
+        "name": stage.name,
+        "status": stage.status.name,
+        "context": json.dumps(stage.context, default=str),
+        "outputs": json.dumps(stage.outputs, default=str),
+        "requisite_stage_ref_ids": sorted(stage.requisite_stage_ref_ids),
+        "parent_stage_id": stage.parent_stage_id,
+        "synthetic_stage_owner": (stage.synthetic_stage_owner.value if stage.synthetic_stage_owner else None),
+        "start_time": stage.start_time,
+        "end_time": stage.end_time,
+        "start_time_expiry": stage.start_time_expiry,
+        "scheduled_time": stage.scheduled_time,
+        "version": stage.version,
+        "join_type": stage.join_type.value,
+        "join_threshold": stage.join_threshold,
+        "split_type": stage.split_type.value,
+        "split_conditions": json.dumps(stage.split_conditions),
+        "mi_config": json.dumps(stage.mi_config.to_dict()) if stage.mi_config else None,
+        "deferred_choice_group": stage.deferred_choice_group,
+        "milestone_ref_id": stage.milestone_ref_id,
+        "milestone_status": stage.milestone_status,
+        "mutex_key": stage.mutex_key,
+        "cancel_region": stage.cancel_region,
+        "tenant": tenant,
+    }
+
+
 def insert_stage(cur: Any, stage: StageExecution, execution_id: str, tenant: str) -> None:
     """Insert a stage."""
     cur.execute(
@@ -67,40 +100,53 @@ def insert_stage(cur: Any, stage: StageExecution, execution_id: str, tenant: str
             %(milestone_status)s, %(mutex_key)s, %(cancel_region)s, %(tenant)s
         )
         """,
-        {
-            "id": stage.id,
-            "execution_id": execution_id,
-            "ref_id": stage.ref_id,
-            "type": stage.type,
-            "name": stage.name,
-            "status": stage.status.name,
-            "context": json.dumps(stage.context, default=str),
-            "outputs": json.dumps(stage.outputs, default=str),
-            "requisite_stage_ref_ids": list(stage.requisite_stage_ref_ids),
-            "parent_stage_id": stage.parent_stage_id,
-            "synthetic_stage_owner": (stage.synthetic_stage_owner.value if stage.synthetic_stage_owner else None),
-            "start_time": stage.start_time,
-            "end_time": stage.end_time,
-            "start_time_expiry": stage.start_time_expiry,
-            "scheduled_time": stage.scheduled_time,
-            "version": stage.version,
-            "join_type": stage.join_type.value,
-            "join_threshold": stage.join_threshold,
-            "split_type": stage.split_type.value,
-            "split_conditions": json.dumps(stage.split_conditions),
-            "mi_config": json.dumps(stage.mi_config.to_dict()) if stage.mi_config else None,
-            "deferred_choice_group": stage.deferred_choice_group,
-            "milestone_ref_id": stage.milestone_ref_id,
-            "milestone_status": stage.milestone_status,
-            "mutex_key": stage.mutex_key,
-            "cancel_region": stage.cancel_region,
-            "tenant": tenant,
-        },
+        stage_params(stage, execution_id, tenant),
     )
 
     # Batch insert tasks
     if stage.tasks:
         upsert_tasks_bulk(cur, stage.tasks, stage.id, tenant)
+
+
+_UPDATE_STAGE = """
+    UPDATE stage_executions SET
+        ref_id = %(ref_id)s,
+        type = %(type)s,
+        name = %(name)s,
+        status = %(status)s,
+        context = %(context)s::jsonb,
+        outputs = %(outputs)s::jsonb,
+        requisite_stage_ref_ids = %(requisite_stage_ref_ids)s,
+        parent_stage_id = %(parent_stage_id)s,
+        synthetic_stage_owner = %(synthetic_stage_owner)s,
+        start_time = %(start_time)s,
+        end_time = %(end_time)s,
+        start_time_expiry = %(start_time_expiry)s,
+        scheduled_time = %(scheduled_time)s,
+        join_type = %(join_type)s,
+        join_threshold = %(join_threshold)s,
+        split_type = %(split_type)s,
+        split_conditions = %(split_conditions)s::jsonb,
+        mi_config = %(mi_config)s::jsonb,
+        deferred_choice_group = %(deferred_choice_group)s,
+        milestone_ref_id = %(milestone_ref_id)s,
+        milestone_status = %(milestone_status)s,
+        mutex_key = %(mutex_key)s,
+        cancel_region = %(cancel_region)s,
+        version = version + 1
+    WHERE id = %(id)s AND version = %(version)s AND stabilize_tenant = %(tenant)s
+"""
+
+
+def update_stage(cur: Any, stage: StageExecution, tenant: str, expected_phase: str | None) -> Any:
+    """Write every column of a stored stage under its version check; returns the RETURNING row or None."""
+    params = stage_params(stage, "", tenant)
+    statement = _UPDATE_STAGE
+    if expected_phase is not None:
+        params["expected_phase"] = expected_phase
+        statement += " AND status = %(expected_phase)s"
+    cur.execute(statement + " RETURNING version", params)
+    return cur.fetchone()
 
 
 def upsert_tasks_bulk(

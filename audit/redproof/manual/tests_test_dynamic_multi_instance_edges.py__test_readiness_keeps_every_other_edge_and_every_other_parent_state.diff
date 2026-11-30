@@ -1,0 +1,12 @@
+test-id: tests/test_dynamic_multi_instance_edges.py::test_readiness_keeps_every_other_edge_and_every_other_parent_state
+--- a/src/stabilize/dag/dynamic_parent.py
++++ b/src/stabilize/dag/dynamic_parent.py
+@@ -15,7 +15,7 @@
+ 
+ def is_running_dynamic_parent(stage: StageExecution, upstream: StageExecution) -> bool:
+     """Whether `upstream` is the running dynamic multi-instance parent `stage` was added to at run time."""
+-    if stage.context.get(MI_DYNAMIC) is not True or stage.context.get(MI_PARENT_REF) != upstream.ref_id:
++    if stage.context.get(MI_PARENT_REF) != upstream.ref_id:
+         return False
+     config = upstream.mi_config
+     return config is not None and config.allow_dynamic and upstream.status == WorkflowStatus.RUNNING

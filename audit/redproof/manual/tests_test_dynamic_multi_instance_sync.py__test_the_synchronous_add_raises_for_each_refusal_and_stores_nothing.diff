@@ -1,0 +1,12 @@
+test-id: tests/test_dynamic_multi_instance_sync.py::test_the_synchronous_add_raises_for_each_refusal_and_stores_nothing
+--- a/src/stabilize/stages/dynamic_instance.py
++++ b/src/stabilize/stages/dynamic_instance.py
+@@ -48,7 +48,7 @@
+     instance_type = instance_type_of(stage)
+     if not config.allow_dynamic:
+         return _refused(stage, NOT_DYNAMIC, "the stage does not take instances at run time", instance_type)
+-    if stage.status.is_complete:
++    if False:
+         reason = f"the stage is {stage.status.name}; instances are accepted until it completes"
+         return _refused(stage, PARENT_COMPLETE, reason, instance_type)
+     if not get_default_factory().has(instance_type):

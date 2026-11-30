@@ -1,0 +1,21 @@
+test-id: tests/test_store_stage_whole_row.py::test_changed_requisites_are_what_the_upstream_and_downstream_lookups_answer_from
+--- a/src/stabilize/persistence/sqlite/helpers.py
++++ b/src/stabilize/persistence/sqlite/helpers.py
+@@ -108,7 +108,6 @@
+         status = :status,
+         context = :context,
+         outputs = :outputs,
+-        requisite_stage_ref_ids = :requisite_stage_ref_ids,
+         parent_stage_id = :parent_stage_id,
+         synthetic_stage_owner = :synthetic_stage_owner,
+         start_time = :start_time,
+--- a/src/stabilize/persistence/postgres/helpers.py
++++ b/src/stabilize/persistence/postgres/helpers.py
+@@ -116,7 +116,6 @@
+         status = %(status)s,
+         context = %(context)s::jsonb,
+         outputs = %(outputs)s::jsonb,
+-        requisite_stage_ref_ids = %(requisite_stage_ref_ids)s,
+         parent_stage_id = %(parent_stage_id)s,
+         synthetic_stage_owner = %(synthetic_stage_owner)s,
+         start_time = %(start_time)s,

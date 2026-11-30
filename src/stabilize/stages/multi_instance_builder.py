@@ -229,7 +229,9 @@ class MultiInstanceBuilder:
     ) -> list[StageExecution]:
         """Create a dynamic MI setup (WCP-15).
 
-        Instances can be added during execution via AddMultiInstance messages.
+        Instances can be added while the parent runs, with Orchestrator.add_multi_instance
+        or an AddMultiInstance message. An added instance starts at once. An initial
+        instance starts when the parent completes.
 
         Args:
             parent_stage: The MI parent stage
@@ -238,10 +240,21 @@ class MultiInstanceBuilder:
             initial_count: Optional initial instances to create
 
         Returns:
-            List of initially created stages (more can be added later)
+            The initial instances followed by the join stage ``<parent ref_id>_mi_join``.
+            The join requires the parent, every initial instance and every instance
+            added later; a stage that must wait for all of them requires the join.
         """
         kind = instance_type or parent_stage.type
         require_instance_builder(kind, parent_stage.ref_id)
+        stages: list[StageExecution] = []
+        if initial_count > 0:
+            stages = MultiInstanceBuilder.create_fixed(
+                parent_stage=parent_stage,
+                count=initial_count,
+                instance_type=kind,
+                instance_name_prefix=instance_name_prefix,
+                sync_on_complete=False,
+            )
         parent_stage.mi_config = MultiInstanceConfig(
             count=initial_count,
             allow_dynamic=True,
@@ -249,22 +262,15 @@ class MultiInstanceBuilder:
             instance_type=kind,
         )
         parent_stage.context["_mi_instance_count"] = initial_count
-        if initial_count > 0:
-            stages = MultiInstanceBuilder.create_fixed(
-                parent_stage=parent_stage,
-                count=initial_count,
-                instance_type=kind,
-                instance_name_prefix=instance_name_prefix,
-                sync_on_complete=True,
+        stages.append(
+            StageExecution.create(
+                type="noop",
+                name=f"{parent_stage.name} [MI Join]",
+                ref_id=f"{parent_stage.ref_id}_mi_join",
+                requisite_stage_ref_ids={parent_stage.ref_id, *(s.ref_id for s in stages)},
             )
-            parent_stage.mi_config = MultiInstanceConfig(
-                count=initial_count,
-                allow_dynamic=True,
-                sync_on_complete=True,
-                instance_type=kind,
-            )
-            return stages
-        return []
+        )
+        return stages
 
 
 def require_instance_builder(instance_type: str, parent_ref_id: str) -> None:

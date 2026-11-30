@@ -1,0 +1,1 @@
+probe_dynamic_instances_join.py|[FAIL] B an added instance completes while its parent is RUNNING|[PASS] F CONTROL

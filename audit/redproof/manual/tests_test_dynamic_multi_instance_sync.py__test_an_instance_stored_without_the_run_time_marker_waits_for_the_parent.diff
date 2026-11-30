@@ -1,0 +1,11 @@
+test-id: tests/test_dynamic_multi_instance_sync.py::test_an_instance_stored_without_the_run_time_marker_waits_for_the_parent
+--- a/src/stabilize/stages/dynamic_instance.py
++++ b/src/stabilize/stages/dynamic_instance.py
+@@ -123,7 +123,6 @@
+     instance.execution = execution
+     stage.context[INSTANCE_COUNT] = count
+     txn.store_stage(stage)
+-    txn.store_stage(instance)
+     if join is not None:
+         join.requisite_stage_ref_ids = {*join.requisite_stage_ref_ids, instance.ref_id}
+         txn.store_stage(join)

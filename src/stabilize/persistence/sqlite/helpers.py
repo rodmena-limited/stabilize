@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from stabilize.errors import ConcurrencyError
 from stabilize.persistence.task_state import needs_write
@@ -38,6 +38,39 @@ def has_queue_table_column(conn: sqlite3.Connection) -> bool:
     return _QUEUE_TABLE_COLUMN[key]
 
 
+def stage_params(stage: StageExecution, execution_id: str, tenant: str) -> dict[str, Any]:
+    """The column values of a stage row."""
+    return {
+        "id": stage.id,
+        "execution_id": execution_id,
+        "ref_id": stage.ref_id,
+        "type": stage.type,
+        "name": stage.name,
+        "status": stage.status.name,
+        "context": json.dumps(stage.context, default=str),
+        "outputs": json.dumps(stage.outputs, default=str),
+        "requisite_stage_ref_ids": json.dumps(sorted(stage.requisite_stage_ref_ids)),
+        "parent_stage_id": stage.parent_stage_id,
+        "synthetic_stage_owner": (stage.synthetic_stage_owner.value if stage.synthetic_stage_owner else None),
+        "start_time": stage.start_time,
+        "end_time": stage.end_time,
+        "start_time_expiry": stage.start_time_expiry,
+        "scheduled_time": stage.scheduled_time,
+        "version": stage.version,
+        "join_type": stage.join_type.value,
+        "join_threshold": stage.join_threshold,
+        "split_type": stage.split_type.value,
+        "split_conditions": json.dumps(stage.split_conditions),
+        "mi_config": json.dumps(stage.mi_config.to_dict()) if stage.mi_config else None,
+        "deferred_choice_group": stage.deferred_choice_group,
+        "milestone_ref_id": stage.milestone_ref_id,
+        "milestone_status": stage.milestone_status,
+        "mutex_key": stage.mutex_key,
+        "cancel_region": stage.cancel_region,
+        "tenant": tenant,
+    }
+
+
 def insert_stage(conn: sqlite3.Connection, stage: StageExecution, execution_id: str, tenant: str) -> None:
     """Insert a stage."""
     conn.execute(
@@ -59,40 +92,51 @@ def insert_stage(conn: sqlite3.Connection, stage: StageExecution, execution_id: 
             :milestone_status, :mutex_key, :cancel_region, :tenant
         )
         """,
-        {
-            "id": stage.id,
-            "execution_id": execution_id,
-            "ref_id": stage.ref_id,
-            "type": stage.type,
-            "name": stage.name,
-            "status": stage.status.name,
-            "context": json.dumps(stage.context, default=str),
-            "outputs": json.dumps(stage.outputs, default=str),
-            "requisite_stage_ref_ids": json.dumps(list(stage.requisite_stage_ref_ids)),
-            "parent_stage_id": stage.parent_stage_id,
-            "synthetic_stage_owner": (stage.synthetic_stage_owner.value if stage.synthetic_stage_owner else None),
-            "start_time": stage.start_time,
-            "end_time": stage.end_time,
-            "start_time_expiry": stage.start_time_expiry,
-            "scheduled_time": stage.scheduled_time,
-            "version": stage.version,
-            "join_type": stage.join_type.value,
-            "join_threshold": stage.join_threshold,
-            "split_type": stage.split_type.value,
-            "split_conditions": json.dumps(stage.split_conditions),
-            "mi_config": json.dumps(stage.mi_config.to_dict()) if stage.mi_config else None,
-            "deferred_choice_group": stage.deferred_choice_group,
-            "milestone_ref_id": stage.milestone_ref_id,
-            "milestone_status": stage.milestone_status,
-            "mutex_key": stage.mutex_key,
-            "cancel_region": stage.cancel_region,
-            "tenant": tenant,
-        },
+        stage_params(stage, execution_id, tenant),
     )
 
     # Insert tasks
     for task in stage.tasks:
         upsert_task(conn, task, stage.id, tenant)
+
+
+_UPDATE_STAGE = """
+    UPDATE stage_executions SET
+        ref_id = :ref_id,
+        type = :type,
+        name = :name,
+        status = :status,
+        context = :context,
+        outputs = :outputs,
+        requisite_stage_ref_ids = :requisite_stage_ref_ids,
+        parent_stage_id = :parent_stage_id,
+        synthetic_stage_owner = :synthetic_stage_owner,
+        start_time = :start_time,
+        end_time = :end_time,
+        start_time_expiry = :start_time_expiry,
+        scheduled_time = :scheduled_time,
+        join_type = :join_type,
+        join_threshold = :join_threshold,
+        split_type = :split_type,
+        split_conditions = :split_conditions,
+        mi_config = :mi_config,
+        deferred_choice_group = :deferred_choice_group,
+        milestone_ref_id = :milestone_ref_id,
+        milestone_status = :milestone_status,
+        mutex_key = :mutex_key,
+        cancel_region = :cancel_region,
+        version = version + 1
+    WHERE id = :id AND version = :version AND stabilize_tenant = :tenant
+"""
+
+
+def update_stage(conn: sqlite3.Connection, stage: StageExecution, tenant: str, expected_phase: str | None) -> int:
+    """Write every column of a stored stage under its version check; returns the number of rows written."""
+    params = stage_params(stage, "", tenant)
+    if expected_phase is None:
+        return conn.execute(_UPDATE_STAGE, params).rowcount
+    params["expected_phase"] = expected_phase
+    return conn.execute(_UPDATE_STAGE + " AND status = :expected_phase", params).rowcount
 
 
 def upsert_task(

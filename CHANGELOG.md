@@ -1,5 +1,87 @@
 # Changelog
 
+## [0.37.0] - 2026-11-30
+
+Dynamic multi-instance stages (WCP-15) did not do what the pattern describes. A report listed six
+defects, and each was reproduced on the published 0.36.0 before it was fixed (#131). The audit of the
+fix found a seventh, in restart, which is also in 0.36.0. No schema change is needed, and 0.36.0 can be
+upgraded to 0.37.0 directly.
+
+### Fixed
+
+- **A stage after the join waits for instances added at run time.** `create_dynamic` set
+  `sync_on_complete` and no engine code read it. A join built for the initial instances did not require
+  an instance added later, and the stage after it ran while that instance was still RUNNING. An added
+  instance now joins the requisites of `<parent ref_id>_mi_join` in the transaction that stores it.
+
+- **`create_dynamic` returns a join for any `initial_count`.** With `initial_count=0` it returned an
+  empty list, and a later stage had nothing to wait on. It now returns the initial instances followed by
+  the join, which requires the parent as well as the instances. With no instance added, the join runs
+  when the parent completes.
+
+- **An added instance starts while its parent is RUNNING.** It waited for the parent to complete, and
+  the parent accepts instances only until it completes. No instance could be added while another one
+  ran. The readiness check now lets an instance added at run time past one edge, the one to its own
+  dynamic parent while that parent is RUNNING. An initial instance still starts when the parent
+  completes, as do the instances of `create_fixed`.
+
+- **`store_stage` writes the whole stage row.** For a stage that was already stored it wrote status,
+  context, outputs and three times. A change to requisites, join or split settings, `mi_config`,
+  milestone, mutex, cancel region, name, type or parent was dropped and the call returned normally, on
+  SQLite and PostgreSQL. It is still one statement, under the same version check. No engine code
+  changed these fields on a stored stage before this release.
+
+- **A refused `AddMultiInstance` leaves a record.** A message for a completed parent, for a stage that
+  is not dynamic and for a stage with no multi-instance configuration was logged at WARNING and left
+  unmarked. The handler now writes `refusal`, `reason` and `instance_type` to the parent's context under
+  `_mi_dynamic_refused`, logs at ERROR and marks the message processed, as it did for a missing builder.
+
+- **A workflow completes after a restart of a stage whose later stages had already run.**
+  `RestartStage` resets the stage and its synthetic stages. When the restarted stage completed, the
+  stages after it were already complete, their `StartStage` messages were ignored, and the workflow
+  stayed RUNNING. A `StartStage` that reaches a completed top-level stage of an unfinished workflow now
+  has the workflow evaluated. The same rule completes a workflow in which an added instance finishes
+  before its parent. `tests/test_dynamic_multi_instance_edges.py`.
+
+### Added
+
+- **`Orchestrator.add_multi_instance(execution_id, stage_id, instance_context)`.** It adds the instance
+  in the calling thread and returns it once the instance, its place in the join and its `StartStage`
+  message are committed. A planner can complete after its last call. When the stage cannot take an
+  instance it raises `stabilize.errors.MultiInstanceRefusedError` with `refusal` set to
+  `not_multi_instance`, `not_dynamic`, `parent_complete`, `no_builder` or `join_started`, and stores
+  nothing. `join_started` is the answer after a restart of the parent, when the join has already run. Twelve
+  calls from four threads against one parent stored twelve instances on both backends.
+  `docs/guide/flow_control.rst`.
+
+### Changed
+
+- **One more engine context key.** `_mi_dynamic` is listed in `stabilize.models.stage.engine_keys`. It
+  marks an instance that was added at run time.
+
+### Upgrade note
+
+`create_dynamic(initial_count=0)` now returns one stage, the join. Code that passed its result into the
+workflow gains a `noop` stage named `<parent ref_id>_mi_join`. Code that ignored the result still has
+no join.
+
+An instance added under 0.37.0 starts before its parent completes. A workflow that relied on an added
+instance reading the parent's final outputs has to pass those values in the instance context. An
+instance that 0.36.0 added to a workflow still in flight carries no `_mi_dynamic` key and starts when
+the parent completes.
+
+For `create_dynamic(initial_count=N)` with N above zero, the join now requires the parent too. The join
+of a workflow stored by 0.36.0 keeps the requisites it was stored with, and instances added to it after
+the upgrade are added to that join.
+
+A caller of `store_stage` that changed a field of a stored stage in memory and counted on the change
+being dropped will now have it stored.
+
+While workers on 0.36.0 still run beside workers on 0.37.0, an `AddMultiInstance` message that a 0.36.0
+worker handles is added as before: outside the join, and started when the parent completes.
+`Orchestrator.add_multi_instance` runs in the calling process and does not depend on which worker is
+free.
+
 ## [0.36.0] - 2026-11-27
 
 Six fixes from an audit of the HTTP task and the stage context after 0.35.0, an error code on a failed

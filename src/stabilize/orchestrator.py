@@ -6,7 +6,7 @@ This module provides the main entry point for running pipelines.
 from __future__ import annotations
 
 import warnings
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from stabilize.models.status import WorkflowStatus
 from stabilize.persistence.committed_marks import delivery_exempt
@@ -22,6 +22,7 @@ from stabilize.queue.ownership import queue_table_name
 from stabilize.resilience.config import HandlerConfig, get_handler_config
 
 if TYPE_CHECKING:
+    from stabilize.models.stage import StageExecution
     from stabilize.models.workflow import Workflow
     from stabilize.persistence.store import WorkflowStore
     from stabilize.persistence.store.transaction import StoreTransaction
@@ -192,6 +193,34 @@ class Orchestrator:
         else:
             with delivery_exempt():
                 self.queue.push(message)
+
+    def add_multi_instance(
+        self,
+        execution_id: str,
+        stage_id: str,
+        instance_context: dict[str, Any] | None = None,
+    ) -> StageExecution:
+        """Add an instance to a dynamic multi-instance stage and return it.
+
+        The add runs in the calling thread. When this returns, the instance, its
+        place in the requisites of the stage's join and its StartStage message are
+        committed.
+
+        Args:
+            execution_id: The workflow the stage belongs to
+            stage_id: The dynamic multi-instance stage
+            instance_context: Context for the new instance
+
+        Raises:
+            MultiInstanceRefusedError: The stage cannot take an instance; ``refusal`` is
+                ``not_multi_instance``, ``not_dynamic``, ``parent_complete``, ``no_builder`` or ``join_started``
+            ValueError: No stage has this id
+        """
+        from stabilize.stages.dynamic_instance import add_instance
+
+        if self.store is None:
+            raise RuntimeError("Orchestrator has no store; adding an instance needs one")
+        return add_instance(self.store, self.queue, execution_id, stage_id, dict(instance_context or {}))
 
     def _resume_without_paused_stages(self, execution: Workflow) -> None:
         if self.store is None:

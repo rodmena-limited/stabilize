@@ -73,6 +73,31 @@ class StageError(StabilizeError):
         self.execution_id = execution_id
 
 
+class MultiInstanceRefusedError(StageError):
+    """An instance could not be added to a multi-instance stage.
+
+    Attributes:
+        refusal: ``not_multi_instance``, ``not_dynamic``, ``parent_complete``, ``no_builder`` or ``join_started``
+        reason: The refusal in words
+        instance_type: The stage type the instance would have had, when the stage names one
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        refusal: str,
+        reason: str = "",
+        instance_type: str | None = None,
+        stage_id: str | None = None,
+        execution_id: str | None = None,
+    ) -> None:
+        super().__init__(message, stage_id=stage_id, execution_id=execution_id)
+        self.refusal = refusal
+        self.reason = reason
+        self.instance_type = instance_type
+
+
 class QueueError(StabilizeError):
     """Queue operation error.
 

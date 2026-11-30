@@ -1,0 +1,11 @@
+test-id: tests/test_dynamic_multi_instance_sync.py::test_a_stage_after_the_join_waits_for_an_instance_added_at_run_time
+--- a/src/stabilize/stages/dynamic_instance.py
++++ b/src/stabilize/stages/dynamic_instance.py
+@@ -125,7 +125,6 @@
+     txn.store_stage(stage)
+     txn.store_stage(instance)
+     if join is not None:
+-        join.requisite_stage_ref_ids = {*join.requisite_stage_ref_ids, instance.ref_id}
+         txn.store_stage(join)
+     txn.push_message(
+         StartStage(

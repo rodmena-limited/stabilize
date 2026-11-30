@@ -1,0 +1,11 @@
+test-id: tests/test_dynamic_multi_instance_sync.py::test_an_add_that_arrives_after_the_parent_completed_is_refused_and_recorded
+--- a/src/stabilize/handlers/add_multi_instance.py
++++ b/src/stabilize/handlers/add_multi_instance.py
+@@ -68,7 +68,6 @@
+                     refused.refusal,
+                     refused.reason,
+                 )
+-                stage.context[REFUSED] = refusal_record(refused)
+                 with self.repository.transaction(self.queue) as txn:
+                     txn.store_stage(stage)
+                     self.mark_in(txn, message, "AddMultiInstance")

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from stabilize.dag.dynamic_parent import is_running_dynamic_parent
 from stabilize.dag.readiness_types import PredicatePhase, ReadinessResult
 
 if TYPE_CHECKING:
@@ -123,6 +124,14 @@ def evaluate_readiness(
         return ReadinessResult(
             phase=PredicatePhase.PRUNE,
             reason="No live upstream branch reaches this stage",
+        )
+
+    live_upstreams = [u for u in live_upstreams if not is_running_dynamic_parent(stage, u)]
+
+    if not live_upstreams:
+        return ReadinessResult(
+            phase=PredicatePhase.READY,
+            reason="Instance added at run time; its multi-instance parent is running",
         )
 
     # Dispatch based on join type

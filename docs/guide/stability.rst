@@ -25,6 +25,9 @@ The public API of stabilize, as of 0.34.0, is:
 * from 0.36.0, ``Task.request_context_keys``, the ``HTTPTask`` context key ``keep_alive``, the context
   key ``error_code`` that ``HTTPTask`` writes on a failed request, and the codes in
   ``stabilize.tasks.http.failure.ERROR_CODES``;
+* from 0.37.0, ``Orchestrator.add_multi_instance``, ``stabilize.errors.MultiInstanceRefusedError`` and
+  its five ``refusal`` values, and the join stage ``<parent ref_id>_mi_join`` that
+  ``MultiInstanceBuilder.create_dynamic`` returns;
 * tenancy mode, the ``stabilize_tenant`` column, ``Workflow.tenant``,
   ``stabilize.current_tenant()`` and the ``tenant`` argument of every store,
   queue and event store;
