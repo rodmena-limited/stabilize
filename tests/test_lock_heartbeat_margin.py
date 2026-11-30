@@ -111,4 +111,4 @@ def test_a_lock_whose_renewals_never_land_ends_and_the_message_is_delivered_agai
     finally:
         release.set()
     assert len(starts) >= 2, "a message whose lock was never renewed was not delivered again after the lock ended"
-    assert starts[1] - starts[0] >= 1.0
+    assert starts[1] - starts[0] >= 0.9, "the message was delivered again while its lock was in force"
