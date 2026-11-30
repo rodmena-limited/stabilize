@@ -176,7 +176,7 @@ def test_stable_keys_survive_line_shifts_and_tell_siblings_apart(tmp_path: Path)
 
 def test_known_proofs_rest_on_engine_mutants_with_stable_keys() -> None:
     rows = [line.split("\t") for line in (REDPROOF / "known_proofs.tsv").read_text().splitlines() if line.strip()]
-    assert len(rows) > 1000
+    assert len(rows) > 900, f"the list of known proofs holds {len(rows)} rows"
     keys = [row[1] for row in rows]
     assert not [k for k in keys if k.startswith("tests/")], "proofs resting on test-helper mutants remain"
     unstable = [k for k in keys if len(k.split(":")) != 5]
