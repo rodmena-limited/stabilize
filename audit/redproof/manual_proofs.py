@@ -144,11 +144,30 @@ def repeat_only(only: str, times: int) -> int:
     return 1 if bad else 0
 
 
+def self_test() -> int:
+    script = "import os, sys\nfor n in range(40):\n    print('line', n)\nsys.stdout.flush()\nos.abort()\n"
+    proc = subprocess.run([PYTHON, "-c", script], capture_output=True, text=True)
+    told = tail(proc.returncode, proc.stdout + proc.stderr).splitlines()
+    expected = [f"line {n}" for n in range(40 - ABNORMAL_TAIL, 40)]
+    one = tail(1, proc.stdout)
+    checks = [
+        (proc.returncode == -6, f"a run that called os.abort() exited {proc.returncode}"),
+        (told[1:] == expected, f"its report keeps {len(told) - 1} lines, from {told[1:2]} to {told[-1:]}"),
+        (one == "['line 39']", f"a run that exited 1 is reported by its last line: {one}"),
+    ]
+    for ok, detail in checks:
+        print(f"[{'PASS' if ok else 'FAIL'}] {detail}", flush=True)
+    return 0 if all(ok for ok, _ in checks) else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", help="with --repeat: the stored diffs whose test id contains this text")
     parser.add_argument("--repeat", type=int, default=0, help="run each chosen proof this many times")
+    parser.add_argument("--self-test", action="store_true", help="check what is reported for a run that aborted")
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
     if args.repeat > 0:
         return repeat_only(args.only or "", args.repeat)
     every = sorted(MANUAL.glob("*.diff"))
