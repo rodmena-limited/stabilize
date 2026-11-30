@@ -1,7 +1,7 @@
 test-id: tests/test_task_lease_at_write_time.py::test_a_lease_acquired_after_waiting_for_its_row_runs_one_ttl_from_when_it_was_written
 --- a/src/stabilize/persistence/task_lease.py
 +++ b/src/stabilize/persistence/task_lease.py
-@@ -167,6 +167,7 @@
+@@ -169,6 +169,7 @@
  
      def _acquire_sqlite(self, task_id: str) -> bool:
          conn = self._sqlite_connection()
@@ -9,7 +9,7 @@ test-id: tests/test_task_lease_at_write_time.py::test_a_lease_acquired_after_wai
          try:
              with conn:
                  conn.execute(
-@@ -176,8 +177,8 @@
+@@ -178,8 +179,8 @@
                  )
                  conn.execute(
                      "INSERT INTO task_leases (task_id, owner, acquired_at, expires_at, stabilize_tenant) "

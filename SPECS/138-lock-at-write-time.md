@@ -49,6 +49,10 @@ job of that pipeline and in the 60 pipelines before it. That run is not reproduc
   claim queued behind an extension changed 0 rows.
 - PostgreSQL: `clock_timestamp()` is read when the expression is evaluated. In `ON CONFLICT DO UPDATE` the
   `SET` and `WHERE` are evaluated after the conflicting row is locked.
+- PostgreSQL: a plain `UPDATE` computes its `SET` values before it waits for the row lock, and it re-evaluates
+  them only when the row was changed meanwhile. Pipeline 7632 showed this: `renew` written as one `UPDATE` with
+  `clock_timestamp()` still left an expired lease after a 1.5 s wait (py311 job 36931). `renew` therefore locks
+  the row with `SELECT ... FOR UPDATE` and then updates it in the same transaction.
 
 ## Alternatives
 
@@ -59,6 +63,7 @@ job of that pipeline and in the 60 pipelines before it. That run is not reproduc
 - `extend_lock` raises `version`. Rejected on its own: it closes problem 2 and leaves problem 1.
 - A longer lock in the heartbeat test. Rejected: the fault stays for any `lock_duration` shorter than the wait.
 - `EXCLUDED.expires_at` in the PostgreSQL upsert. Rejected: `EXCLUDED` is computed before the row-lock wait.
+- One `UPDATE` with `clock_timestamp()` for `renew` on PostgreSQL. Rejected: measured red on pipeline 7632.
 
 ## Call sites checked
 

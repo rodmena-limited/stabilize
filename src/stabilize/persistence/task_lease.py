@@ -143,7 +143,10 @@ class TaskLeaseManager:
         return acquired
 
     def renew(self, task_id: str) -> bool:
-        """Extend a lease this worker holds to one TTL after the update executes; False when it no longer holds it."""
+        """Extend a lease this worker holds to one TTL after its row is locked; False when it no longer holds it.
+
+        PostgreSQL computes an UPDATE's SET values before it waits for the row lock, so the row is locked first.
+        """
         if self._backend == "sqlite":
             conn = self._sqlite_connection()
             with conn:
@@ -154,13 +157,12 @@ class TaskLeaseManager:
                 )
             return bool(cursor.rowcount == 1)
         pool = self._pool()
+        held = "task_id = %(task_id)s AND owner = %(owner)s AND stabilize_tenant = %(tenant)s"
+        row = {"ttl": self.ttl_ms, "task_id": task_id, "owner": self.owner, "tenant": pool.tenant}
         with pool.connection() as conn:
             with conn.cursor() as cur:
-                cur.execute(
-                    f"UPDATE task_leases SET expires_at = {POSTGRES_NOW_MS} + %(ttl)s WHERE task_id = %(task_id)s "
-                    "AND owner = %(owner)s AND stabilize_tenant = %(tenant)s",
-                    {"ttl": self.ttl_ms, "task_id": task_id, "owner": self.owner, "tenant": pool.tenant},
-                )
+                cur.execute(f"SELECT 1 FROM task_leases WHERE {held} FOR UPDATE", row)
+                cur.execute(f"UPDATE task_leases SET expires_at = {POSTGRES_NOW_MS} + %(ttl)s WHERE {held}", row)
                 renewed = cur.rowcount == 1
             conn.commit()
         return bool(renewed)

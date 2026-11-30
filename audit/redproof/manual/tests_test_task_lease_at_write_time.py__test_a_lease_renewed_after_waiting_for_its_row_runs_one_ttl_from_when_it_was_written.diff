@@ -1,7 +1,7 @@
 test-id: tests/test_task_lease_at_write_time.py::test_a_lease_renewed_after_waiting_for_its_row_runs_one_ttl_from_when_it_was_written
 --- a/src/stabilize/persistence/task_lease.py
 +++ b/src/stabilize/persistence/task_lease.py
-@@ -148,9 +148,9 @@
+@@ -151,9 +151,9 @@
              conn = self._sqlite_connection()
              with conn:
                  cursor = conn.execute(
