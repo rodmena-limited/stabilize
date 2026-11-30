@@ -6,6 +6,7 @@
   D  an add that arrives after the parent completed is recorded on the parent
   E  Orchestrator.add_multi_instance stores the instance before it returns, and raises for a late add
   F  CONTROL: an instance built with the workflow starts only after the parent completes
+  G  a workflow that holds no join completes when the parent finishes after its added instance
 
     python audit/evaluations/probe_dynamic_instances_join.py
 """
@@ -260,6 +261,19 @@ def check_f(engine: Engine) -> tuple[bool, str]:
     return waited and runs == 1, f"{waiting}; ran {runs} time(s) after the parent completed"
 
 
+def check_g(engine: Engine) -> tuple[bool, str]:
+    parent, _ = _dynamic("probework", 0)
+    wf = engine.start([parent])
+    engine.pump()
+    engine.add(wf, parent)
+    engine.pump()
+    RELEASED.add((wf.id, "mi"))
+    engine.pump(idle=1.2)
+    statuses = {ref: stage.status.name for ref, stage in engine.stages(wf).items()}
+    final = engine.store.retrieve(wf.id).status.name
+    return final == "SUCCEEDED", f"stages {statuses}; workflow {final}"
+
+
 CHECKS: list[tuple[str, Any]] = [
     ("A create_dynamic with no initial instance returns a join that requires the parent", check_a),
     ("B an added instance completes while its parent is RUNNING", check_b),
@@ -267,6 +281,7 @@ CHECKS: list[tuple[str, Any]] = [
     ("D a late add is recorded on the parent as parent_complete", check_d),
     ("E the synchronous add stores before it returns and raises for a late add", check_e),
     ("F CONTROL an instance built with the workflow waits for the parent", check_f),
+    ("G with no join in the workflow, it completes when the parent finishes after its instance", check_g),
 ]
 
 

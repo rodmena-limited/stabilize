@@ -50,3 +50,9 @@ ALTERNATIVES:
 - Window: adds accepted while the parent is not complete [CHOSEN: one rule, serialised by the parent's version] vs until the join starts [REJECTED: a message pushed by a finishing instance would race the join exactly as a late planner message races the parent today].
 - Late message: record on the parent and acknowledge [CHOSEN: same as the 0.34.0 no-builder refusal, SPECS/103] vs dead-letter [REJECTED: SPECS/103 decided a refused add is acknowledged; a dead letter invites a redrive that is refused again] vs hold parent completion until no AddMultiInstance is queued [REJECTED: the queue has no query by message type and target, and the check would race the push].
 - Synchronous error: Orchestrator.add_multi_instance [CHOSEN] vs validating inside Queue.push [REJECTED: the queue has no store and no builder registry, and push is generic].
+
+## Added after the first green design (2026-11-30)
+
+- E15. If the workflow holds the join of a dynamic multi-instance parent and that join is no longer NOT_STARTED, then the engine shall refuse an add with refusal join_started. This is reachable after a restart of the parent: RestartStage resets the parent and its synthetic stages only, and the join has already run.
+  ALTERNATIVES: refuse [CHOSEN: the engine cannot honour sync_on_complete, and says so] vs accept the instance without a join [REJECTED: the stages after the join have already run and nothing would wait for the instance, which is the silent loss of synchronisation the report was about].
+- E16. When an instance is added while the parent is NOT_STARTED, the engine shall store it and start it when the parent completes. Nothing sends a StartStage when a stage enters RUNNING, and the completion fan-out is the existing trigger.

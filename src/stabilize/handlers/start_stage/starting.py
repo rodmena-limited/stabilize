@@ -15,7 +15,7 @@ from stabilize.handlers.start_stage.planner import StartStagePlannerMixin
 from stabilize.models.stage import JoinType
 from stabilize.models.stage.stage import CLAIM_MESSAGE
 from stabilize.models.status import WorkflowStatus
-from stabilize.queue.messages import SkipStage, StartStage
+from stabilize.queue.messages import CompleteWorkflow, SkipStage, StartStage
 
 if TYPE_CHECKING:
     from stabilize.models.stage import StageExecution
@@ -96,6 +96,19 @@ class StartStageStarting(
                     stage.name,
                     stage.status,
                 )
+                if (
+                    stage.status.is_complete
+                    and stage.parent_stage_id is None
+                    and not stage.execution.status.is_complete
+                ):
+                    self.push_marked(
+                        message,
+                        "StartStage",
+                        CompleteWorkflow(
+                            execution_type=message.execution_type,
+                            execution_id=message.execution_id,
+                        ),
+                    )
                 return
 
         # Check if should skip - use transaction for atomicity

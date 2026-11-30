@@ -213,7 +213,7 @@ class Orchestrator:
 
         Raises:
             MultiInstanceRefusedError: The stage cannot take an instance; ``refusal`` is
-                ``not_multi_instance``, ``not_dynamic``, ``parent_complete`` or ``no_builder``
+                ``not_multi_instance``, ``not_dynamic``, ``parent_complete``, ``no_builder`` or ``join_started``
             ValueError: No stage has this id
         """
         from stabilize.stages.dynamic_instance import add_instance

@@ -26,6 +26,7 @@ NOT_MULTI_INSTANCE = "not_multi_instance"
 NOT_DYNAMIC = "not_dynamic"
 PARENT_COMPLETE = "parent_complete"
 NO_BUILDER = "no_builder"
+JOIN_STARTED = "join_started"
 
 
 def join_ref_id(parent_ref_id: str) -> str:
@@ -71,7 +72,7 @@ def refusal_record(refused: MultiInstanceRefusedError) -> dict[str, Any]:
 
 
 def join_of(repository: WorkflowStore, stage: StageExecution) -> StageExecution | None:
-    """The join that synchronises the instances of *stage*, while it can still take a requisite."""
+    """The join that synchronises the instances of *stage*, or None when the workflow holds none."""
     config = stage.mi_config
     if config is None or not config.sync_on_complete:
         return None
@@ -82,18 +83,30 @@ def join_of(repository: WorkflowStore, stage: StageExecution) -> StageExecution 
         )
     except NotImplementedError:
         found = [s for s in repository.get_downstream_stages(stage.execution.id, stage.ref_id) if s.ref_id == ref_id]
-    if not found or found[0].status != WorkflowStatus.NOT_STARTED:
-        return None
-    return found[0]
+    return found[0] if found else None
+
+
+def admit(
+    repository: WorkflowStore, stage: StageExecution
+) -> tuple[MultiInstanceRefusedError | None, StageExecution | None]:
+    """Whether *stage* can take an instance now: the refusal, or None with the join the instance must enter."""
+    refused = refusal_for(stage)
+    if refused is not None:
+        return refused, None
+    join = join_of(repository, stage)
+    if join is not None and join.status != WorkflowStatus.NOT_STARTED:
+        reason = f"the join {join.ref_id!r} is {join.status.name}; it can no longer wait for another instance"
+        return _refused(stage, JOIN_STARTED, reason, instance_type_of(stage)), None
+    return None, join
 
 
 def add_instance_in(
     txn: StoreTransaction,
-    repository: WorkflowStore,
     stage: StageExecution,
+    join: StageExecution | None,
     instance_context: dict[str, Any],
 ) -> StageExecution:
-    """Store a new instance of *stage*, require it in the join and queue its start, inside *txn*."""
+    """Store a new instance of *stage*, require it in *join* and queue its start, inside *txn*."""
     count = int(stage.context.get(INSTANCE_COUNT, 0)) + 1
     context = dict(instance_context)
     context[PARENT_REF] = stage.ref_id
@@ -108,7 +121,6 @@ def add_instance_in(
     )
     execution = stage.execution
     instance.execution = execution
-    join = join_of(repository, stage)
     stage.context[INSTANCE_COUNT] = count
     txn.store_stage(stage)
     txn.store_stage(instance)
@@ -153,12 +165,12 @@ def add_instance(
                 stage_id=stage_id,
                 execution_id=execution_id,
             )
-        refused = refusal_for(stage)
+        refused, join = admit(repository, stage)
         if refused is not None:
             raise refused
         try:
             with repository.transaction(queue) as txn:
-                return add_instance_in(txn, repository, stage, instance_context)
+                return add_instance_in(txn, stage, join, instance_context)
         except ConcurrencyError as error:
             conflict = error
             time.sleep(min(0.005 * (attempt + 1), 0.1))

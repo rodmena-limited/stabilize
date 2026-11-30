@@ -41,7 +41,8 @@ needed, and 0.36.0 can be upgraded to 0.37.0 directly.
   in the calling thread and returns it once the instance, its place in the join and its `StartStage`
   message are committed. A planner can complete after its last call. When the stage cannot take an
   instance it raises `stabilize.errors.MultiInstanceRefusedError` with `refusal` set to
-  `not_multi_instance`, `not_dynamic`, `parent_complete` or `no_builder`, and stores nothing. Twelve
+  `not_multi_instance`, `not_dynamic`, `parent_complete`, `no_builder` or `join_started`, and stores
+  nothing. `join_started` is the answer after a restart of the parent, when the join has already run. Twelve
   calls from four threads against one parent stored twelve instances on both backends.
   `docs/guide/flow_control.rst`.
 
@@ -67,6 +68,11 @@ the upgrade are added to that join.
 
 A caller of `store_stage` that changed a field of a stored stage in memory and counted on the change
 being dropped will now have it stored.
+
+While workers on 0.36.0 still run beside workers on 0.37.0, an `AddMultiInstance` message that a 0.36.0
+worker handles is added as before: outside the join, and started when the parent completes.
+`Orchestrator.add_multi_instance` runs in the calling process and does not depend on which worker is
+free.
 
 ## [0.36.0] - 2026-11-27
 

@@ -698,7 +698,8 @@ built for initial instances did not wait for added ones.
 An added instance starts when it is added, while the parent is still RUNNING. An initial
 instance starts when the parent completes, as the instances of ``create_fixed`` do. The parent
 has not finished when an added instance starts, and its final outputs are not available to that
-instance. Pass what the instance needs in its context.
+instance. Pass what the instance needs in its context. An instance added before the parent has
+started runs when the parent completes.
 
 Instances are accepted until the parent completes. ``add_multi_instance`` runs in the calling
 thread and returns the instance once it is stored, together with its place in the join and its
@@ -718,6 +719,10 @@ and stores nothing. The error's ``refusal`` is one of:
 ``no_builder``
     No ``StageDefinitionBuilder`` is registered for the instance type in the calling process.
 
+``join_started``
+    The join has already started. This happens after the stage has been restarted: the join ran
+    when the stage first completed and cannot wait for another instance.
+
 A failed instance fails the workflow, and the stages after the join do not run.
 
 The ``AddMultiInstance`` message asks for the same thing through the queue:
@@ -736,7 +741,7 @@ The ``AddMultiInstance`` message asks for the same thing through the queue:
 The sender gets no answer. A message that is handled after the parent has completed is refused:
 the handler adds no instance, writes ``refusal``, ``reason`` and ``instance_type`` to the parent's
 context under ``_mi_dynamic_refused``, logs the refusal at ERROR and acknowledges the message. The
-other three refusals are recorded the same way. Call ``add_multi_instance`` where the sender has
+other four refusals are recorded the same way. Call ``add_multi_instance`` where the sender has
 to know that the instance exists.
 
 An added instance has no tasks of its own. It takes the ``instance_type`` given to

@@ -77,7 +77,7 @@ class MultiInstanceRefusedError(StageError):
     """An instance could not be added to a multi-instance stage.
 
     Attributes:
-        refusal: ``not_multi_instance``, ``not_dynamic``, ``parent_complete`` or ``no_builder``
+        refusal: ``not_multi_instance``, ``not_dynamic``, ``parent_complete``, ``no_builder`` or ``join_started``
         reason: The refusal in words
         instance_type: The stage type the instance would have had, when the stage names one
     """
