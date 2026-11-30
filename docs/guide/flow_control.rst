@@ -122,7 +122,7 @@ other conditions say. Use one as the fallback branch.
 A downstream stage whose condition is false is ``SKIPPED``, and so is one whose
 condition cannot be evaluated, which the engine logs as a warning. When no
 condition is true, the conditioned branches are all ``SKIPPED`` and the workflow
-carries on from there: a stage that requires only skipped branches is skipped
+carries on from there. A stage that requires only skipped branches is skipped
 too, and the workflow can end ``SUCCEEDED`` with none of the branches run. Up to
 0.37.0 the engine started the first downstream stage in that case, although its
 condition was false.

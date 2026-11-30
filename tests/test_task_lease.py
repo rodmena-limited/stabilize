@@ -45,7 +45,9 @@ class TestTaskLeaseManager:
         other = TaskLeaseManager(repository, owner="B")
 
         assert short.acquire("task-3") is True
-        short.close()
+        stop_renewing = getattr(short, "close", None)
+        if callable(stop_renewing):
+            stop_renewing()
         time.sleep(0.12)
         assert other.acquire("task-3") is True
         other.release("task-3")

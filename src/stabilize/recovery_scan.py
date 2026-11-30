@@ -11,14 +11,14 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from stabilize.models.status import WorkflowStatus
+from stabilize.persistence.recovery_page import RecoveryPage
+from stabilize.queue.pending_targets import PendingTargets
 from stabilize.recovery_plan import plan_running_workflow
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from stabilize.models.workflow import Workflow
-    from stabilize.persistence.recovery_page import RecoveryPage
-    from stabilize.queue.pending_targets import PendingTargets
     from stabilize.recovery import RecoveryResult
 
 logger = logging.getLogger(__name__)
@@ -70,7 +70,7 @@ def read_page(store: Any, queue: Any, execution_ids: list[str]) -> tuple[list[Wo
         return None
     page = page_of(execution_ids)
     targets = targets_of(execution_ids)
-    if page is None or targets is None:
+    if not isinstance(page, RecoveryPage) or not isinstance(targets, PendingTargets):
         return None
     return page.workflows, QueueView(targets), StoreView(page)
 

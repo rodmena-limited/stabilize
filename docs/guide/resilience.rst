@@ -439,15 +439,15 @@ unchanged:
         recovery_max_age_hours=24.0,
     )
     processor = QueueProcessor(queue, config=config, store=store, task_registry=registry)
-    processor.start()  # begins polling; the first sweep runs beside it
+    processor.start()  # begins polling, and the first sweep runs beside it
 
 From 0.38.0 ``start()`` returns once polling has begun, and the first sweep runs on the recovery
 thread. Up to 0.37.0 ``start()`` ran the sweep first and polled only when it had ended. Call
 ``processor.run_recovery()`` before ``start()`` if you need the sweep to finish first.
 
-A sweep reads the live workflows a page of 500 at a time. For each page it issues a fixed number of
-statements: the workflows with their stages and tasks, their unconsumed signals, and one question to
-the queue about which executions, stages and tasks have a queued message. A workflow that the page
+A sweep reads the live workflows a page of 500 at a time, with a fixed number of statements for each
+page. They read the workflows with their stages and tasks, read their unconsumed signals, and ask the
+queue which executions, stages and tasks have a queued message. A workflow that the page
 shows to be idle beyond the window, or to need no message, is reported from the page. A workflow that
 needs a message is then loaded on its own and examined under the recovery lock, as before.
 
