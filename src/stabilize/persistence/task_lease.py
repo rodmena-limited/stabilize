@@ -12,6 +12,10 @@ correctness guarantee: a worker can still crash after committing a side effect
 but before releasing the lease (the lease then expires and recovery re-queues),
 so tasks with external side effects should still be idempotent.
 
+A holder extends its leases while their tasks run. A lease therefore lasts as
+long as its task, and a worker that stops without releasing leaves each lease
+valid for at most one TTL.
+
 The lease table is created on demand (same pattern as the queue/DLQ tables), so
 enabling the feature requires no migration.
 """
@@ -24,6 +28,7 @@ import uuid
 from typing import TYPE_CHECKING
 
 from stabilize.persistence.factory import detect_backend
+from stabilize.persistence.task_lease_renewal import LeaseRenewer
 from stabilize.persistence.tenancy import refuse_foreign_row
 
 if TYPE_CHECKING:
@@ -52,15 +57,17 @@ class TaskLeaseManager:
         store: The workflow store (used for its connection/pool and backend).
         owner: Stable identifier for this worker/process. Defaults to a random
             per-instance id.
-        ttl_seconds: How long an acquired lease is valid before it may be stolen
-            by another worker (covers the crash-without-release case).
+        ttl_seconds: How long a lease stays valid after its holder last extended it.
+            The holder extends each lease it has acquired every third of this until
+            it releases the lease or is closed, so the TTL bounds how long a lease
+            outlives a holder that stopped without releasing it.
     """
 
     def __init__(
         self,
         store: WorkflowStore,
         owner: str | None = None,
-        ttl_seconds: float = 3600.0,
+        ttl_seconds: float = 300.0,
     ) -> None:
         self._store = store
         self.owner = owner or f"worker-{uuid.uuid4()}"
@@ -68,6 +75,11 @@ class TaskLeaseManager:
         self._backend = detect_backend(getattr(store, "connection_string", "sqlite"))
         self._tenant: str = getattr(store, "tenant", "")
         self._ensure_table()
+        self._renewer = LeaseRenewer(self.renew, ttl_seconds, self.owner)
+
+    def close(self) -> None:
+        """Stop extending held leases. They stay in the table and expire after the TTL."""
+        self._renewer.close()
 
     # -- table management ---------------------------------------------------
 
@@ -129,8 +141,35 @@ class TaskLeaseManager:
         now = _now_ms()
         expires = now + self.ttl_ms
         if self._backend == "sqlite":
-            return self._acquire_sqlite(task_id, now, expires)
-        return self._acquire_postgres(task_id, now, expires)
+            acquired = self._acquire_sqlite(task_id, now, expires)
+        else:
+            acquired = self._acquire_postgres(task_id, now, expires)
+        if acquired:
+            self._renewer.hold(task_id)
+        return acquired
+
+    def renew(self, task_id: str) -> bool:
+        """Extend a lease this worker holds by one TTL from now; False when it no longer holds it."""
+        expires = _now_ms() + self.ttl_ms
+        if self._backend == "sqlite":
+            conn = self._sqlite_connection()
+            with conn:
+                cursor = conn.execute(
+                    "UPDATE task_leases SET expires_at = ? WHERE task_id = ? AND owner = ? AND stabilize_tenant = ?",
+                    (expires, task_id, self.owner, self._tenant),
+                )
+            return bool(cursor.rowcount == 1)
+        pool = self._pool()
+        with pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE task_leases SET expires_at = %(expires)s WHERE task_id = %(task_id)s "
+                    "AND owner = %(owner)s AND stabilize_tenant = %(tenant)s",
+                    {"expires": expires, "task_id": task_id, "owner": self.owner, "tenant": pool.tenant},
+                )
+                renewed = cur.rowcount == 1
+            conn.commit()
+        return bool(renewed)
 
     def _acquire_sqlite(self, task_id: str, now: int, expires: int) -> bool:
         conn = self._sqlite_connection()
@@ -189,6 +228,7 @@ class TaskLeaseManager:
 
     def release(self, task_id: str) -> None:
         """Release the lease for a task if this worker holds it."""
+        self._renewer.drop(task_id)
         if self._backend == "sqlite":
             conn = self._sqlite_connection()
             with conn:

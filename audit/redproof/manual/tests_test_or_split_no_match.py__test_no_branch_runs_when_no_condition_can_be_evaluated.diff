@@ -1,0 +1,12 @@
+test-id: tests/test_or_split_no_match.py::test_no_branch_runs_when_no_condition_can_be_evaluated
+--- a/src/stabilize/handlers/complete_stage/split_logic.py
++++ b/src/stabilize/handlers/complete_stage/split_logic.py
+@@ -72,7 +72,7 @@
+                     condition,
+                     downstream.ref_id,
+                 )
+-                skipped.append(downstream)
++                activated.append(downstream)
+ 
+         if not activated:
+             logger.warning(

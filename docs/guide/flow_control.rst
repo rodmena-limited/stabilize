@@ -116,6 +116,17 @@ Conditions are evaluated using the safe expression evaluator
 (``stabilize.expressions.evaluate_expression``). Expressions can reference
 values from both ``stage.context`` and ``stage.outputs``.
 
+A downstream stage with no entry in ``split_conditions`` is started whatever the
+other conditions say. Use one as the fallback branch.
+
+A downstream stage whose condition is false is ``SKIPPED``, and so is one whose
+condition cannot be evaluated, which the engine logs as a warning. When no
+condition is true, the conditioned branches are all ``SKIPPED`` and the workflow
+carries on from there: a stage that requires only skipped branches is skipped
+too, and the workflow can end ``SUCCEEDED`` with none of the branches run. Up to
+0.37.0 the engine started the first downstream stage in that case, although its
+condition was false.
+
 Supported expression syntax:
 
 - Comparisons: ``==``, ``!=``, ``<``, ``<=``, ``>``, ``>=``, ``in``, ``not in``
@@ -394,6 +405,36 @@ A task can suspend itself to wait for an external signal:
 
             # Suspend and wait for signal
             return TaskResult.suspend()
+
+Waking a suspended task after a time
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+From 0.38.0 a task can ask to be woken if no signal arrives in time:
+
+.. code-block:: python
+
+    from datetime import timedelta
+
+    class AwaitCallback(Task):
+        def execute(self, stage: StageExecution) -> TaskResult:
+            name = stage.context.get("_signal_name")
+            if name == "callback.received":
+                return TaskResult.success()
+            if name == "callback.backstop":
+                return self.poll_the_other_service(stage)
+            return TaskResult.suspend(wake_after=timedelta(seconds=60), wake_signal="callback.backstop")
+
+The engine queues the wake in the transaction that stores the stage ``SUSPENDED``.
+When it is due, the task runs again with ``_signal_name`` equal to ``wake_signal``
+(``"wake"`` when you give none) and ``_signal_data`` equal to ``{}``. Choose a name
+no outside sender uses and the name tells a wake from a signal.
+
+When another signal resumes the stage first, the wake queued for that suspension
+is dropped on arrival. It does not resume a later suspension of the same stage.
+Recovery re-issues a wake that is due when no message for the stage is queued.
+A task should not push its own wake from ``execute``: that push commits before the
+stage is ``SUSPENDED``, and a transient signal for a stage that is not suspended
+is discarded.
 
 Transient Trigger (WCP-23)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -923,6 +964,10 @@ Limit concurrent executions for a specific pipeline configuration.
     }
 
 If the limit is reached, new executions enter ``BUFFERED`` state and are started automatically when slots free up.
+
+``keepWaitingPipelines`` decides what happens to the executions that still do not fit when a slot frees.
+With ``True`` they stay ``BUFFERED`` and wait for the next slot. With ``False``, which is the default,
+the engine starts as many as there are free slots and cancels the others.
 
 Dynamic Routing
 ---------------

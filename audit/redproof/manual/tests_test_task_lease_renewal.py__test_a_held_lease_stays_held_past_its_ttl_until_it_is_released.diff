@@ -1,0 +1,12 @@
+test-id: tests/test_task_lease_renewal.py::test_a_held_lease_stays_held_past_its_ttl_until_it_is_released
+--- a/src/stabilize/persistence/task_lease.py
++++ b/src/stabilize/persistence/task_lease.py
+@@ -144,7 +144,7 @@
+             acquired = self._acquire_sqlite(task_id, now, expires)
+         else:
+             acquired = self._acquire_postgres(task_id, now, expires)
+-        if acquired:
++        if False:
+             self._renewer.hold(task_id)
+         return acquired
+ 

@@ -433,13 +433,23 @@ unchanged:
     from stabilize.queue.processor.config import QueueProcessorConfig
 
     config = QueueProcessorConfig(
-        recover_on_start=True,            # one sweep when start() is called
+        recover_on_start=True,            # one sweep, begun when start() is called
         recovery_interval_seconds=60.0,   # periodic sweeps (0 = disabled)
         recovery_application=None,        # optional filter
         recovery_max_age_hours=24.0,
     )
     processor = QueueProcessor(queue, config=config, store=store, task_registry=registry)
-    processor.start()  # recovers interrupted workflows, then begins polling
+    processor.start()  # begins polling; the first sweep runs beside it
+
+From 0.38.0 ``start()`` returns once polling has begun, and the first sweep runs on the recovery
+thread. Up to 0.37.0 ``start()`` ran the sweep first and polled only when it had ended. Call
+``processor.run_recovery()`` before ``start()`` if you need the sweep to finish first.
+
+A sweep reads the live workflows a page of 500 at a time. For each page it issues a fixed number of
+statements: the workflows with their stages and tasks, their unconsumed signals, and one question to
+the queue about which executions, stages and tasks have a queued message. A workflow that the page
+shows to be idle beyond the window, or to need no message, is reported from the page. A workflow that
+needs a message is then loaded on its own and examined under the recovery lock, as before.
 
 ``recover_on_start`` covers the single-process restart case. The periodic sweeper
 is intended for long-running / distributed deployments where a *peer* worker may
@@ -512,10 +522,19 @@ task at a time. It is **disabled by default**:
 .. code-block:: bash
 
     export STABILIZE_TASK_LEASE=1
-    export STABILIZE_TASK_LEASE_TTL_SECONDS=3600   # lease validity / steal-after
+    export STABILIZE_TASK_LEASE_TTL_SECONDS=300   # how long a lease outlives a worker that stopped
 
 When enabled, ``RunTaskHandler`` acquires a lease before executing a task and
-releases it afterward; a worker that cannot acquire the lease skips the duplicate.
+releases it afterward; a worker that cannot acquire the lease skips the duplicate
+and logs it at INFO.
+
+The worker that holds a lease extends it every third of the TTL while the task
+runs, from 0.38.0. A lease therefore lasts as long as its task, whatever the TTL.
+The TTL is how long a lease stays valid after a worker stops without releasing
+it. During that time a re-queued ``RunTask`` for the task is skipped. The task
+runs again within the TTL plus one recovery interval after the worker stopped.
+The default TTL is 300 seconds. It was 3600 up to 0.37.0, where a lease was not
+extended and a task that ran longer than the TTL lost its lease while running.
 On PostgreSQL the ``task_leases`` table is created by ``stabilize mg-up`` (0.33.2 or
 later); grant the runtime role ``SELECT, INSERT, UPDATE, DELETE`` on it. If the table
 is missing, the handler refuses to start and names ``stabilize mg-up``. On SQLite the

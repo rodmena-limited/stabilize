@@ -1,0 +1,11 @@
+test-id: tests/test_timer_stage_builder.py::test_a_timer_stage_with_no_task_holds_what_follows_until_it_is_due
+--- a/src/stabilize/stages/builder.py
++++ b/src/stabilize/stages/builder.py
+@@ -250,7 +250,6 @@
+         # Register built-in builders
+         self.register(NoOpStageBuilder())
+         self.register(WaitStageBuilder())
+-        self.register(TimerStageBuilder())
+ 
+     def register(self, builder: StageDefinitionBuilder) -> None:
+         """Register a stage definition builder.

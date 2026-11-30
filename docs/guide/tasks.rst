@@ -266,6 +266,11 @@ late: after an engine outage, or behind a backlog. ``grace`` (five minutes) and
     StageExecution(ref_id="go_live", type="timer", name="Go live",
                    context={"until": "2026-11-19T09:00:00+00:00"})
 
+A stage of type ``timer`` that lists no tasks is given a ``TimerTask`` by the built-in
+``TimerStageBuilder``, from 0.38.0. Up to 0.37.0 such a stage had no builder and completed at
+once, and the two stages above needed an explicit task to wait. A timer stage with neither
+``until`` nor ``duration_seconds`` fails with ``TimerTask``'s error.
+
 ``WaitTask`` is built on ``TimerTask``. It reads ``waitTime`` in seconds, keeps
 ``waitStartTime`` in the context and reports ``waitedSeconds`` in the outputs.
 

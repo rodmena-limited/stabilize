@@ -8,6 +8,7 @@ from dataclasses import replace
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
+from stabilize.handlers.suspend_wake import arm_wake, clear_wake
 from stabilize.models.status import WorkflowStatus
 from stabilize.queue.messages import CompleteTask, JumpToStage
 from stabilize.tasks.interface import RetryableTask
@@ -201,7 +202,8 @@ def _handle_suspended(
 
     A pending signal is consumed in the transaction that saves the resumed stage,
     so a save that rolls back leaves the signal where it was. Without one, the
-    task and stage are stored SUSPENDED and no continuation is pushed.
+    task and stage are stored SUSPENDED and the only message pushed is the wake
+    the result asked for with wake_after.
     """
     from stabilize.queue.messages import RunTask as RunTaskMsg
 
@@ -232,7 +234,8 @@ def _handle_suspended(
             signal = txn.consume_signal(stage.execution.id, stage.ref_id)
         resumed = bool(signal)
         if not signal:
-            return []
+            return arm_wake(stage, result, message.execution_type)
+        clear_wake(stage)
         stage.context["_signal_name"] = signal.get("signal_name", "")
         stage.context["_signal_data"] = signal.get("signal_data", {})
         stage.status = WorkflowStatus.RUNNING

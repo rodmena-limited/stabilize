@@ -344,9 +344,13 @@ class RunTaskHandler(StabilizeHandler[RunTask], RunTaskSavingMixin):
                 if self.task_lease is not None:
                     lease_acquired = self.task_lease.acquire(task_model.id)
                     if not lease_acquired:
-                        logger.debug(
-                            "Skipping RunTask for %s - lease held by another worker",
+                        logger.info(
+                            "Not running task %s (%s): another worker holds its lease. That worker continues "
+                            "the task; if it has stopped, the lease expires within %d s and recovery "
+                            "re-queues the task",
                             task_model.name,
+                            task_model.id,
+                            self.task_lease.ttl_ms // 1000,
                         )
                         return
 

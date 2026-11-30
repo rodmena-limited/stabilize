@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager
 
     from stabilize.models.workflow import Workflow
+    from stabilize.persistence.recovery_page import RecoveryPage
 
 _PIPELINE = select_list("pipeline_executions", "postgres")
 
@@ -77,6 +78,12 @@ class PostgresWorkflowOpsMixin:
             )
             rows = cur.fetchall()
         return [str(r["id"]) for r in rows]
+
+    def recovery_page(self, execution_ids: list[str]) -> RecoveryPage:
+        """The workflows named, whole, with their unconsumed signals and processed claims, in five statements."""
+        from stabilize.persistence.postgres.recovery_page import load_recovery_page
+
+        return load_recovery_page(self, execution_ids)
 
     def retrieve_execution_summary(self, execution_id: str) -> Workflow:
         """Retrieve execution metadata without stages."""

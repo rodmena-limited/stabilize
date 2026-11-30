@@ -1,0 +1,12 @@
+test-id: tests/test_or_split_no_match.py::test_no_branch_runs_when_every_condition_is_false
+--- a/src/stabilize/handlers/complete_stage/split_logic.py
++++ b/src/stabilize/handlers/complete_stage/split_logic.py
+@@ -65,7 +65,7 @@
+                 if result:
+                     activated.append(downstream)
+                 else:
+-                    skipped.append(downstream)
++                    activated.append(downstream)
+             except ExpressionError:
+                 logger.warning(
+                     "Failed to evaluate split condition '%s' for downstream %s, skipping",

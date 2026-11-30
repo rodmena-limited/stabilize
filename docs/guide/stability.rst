@@ -28,6 +28,9 @@ The public API of stabilize, as of 0.34.0, is:
 * from 0.37.0, ``Orchestrator.add_multi_instance``, ``stabilize.errors.MultiInstanceRefusedError`` and
   its five ``refusal`` values, and the join stage ``<parent ref_id>_mi_join`` that
   ``MultiInstanceBuilder.create_dynamic`` returns;
+* from 0.38.0, the ``wake_after`` and ``wake_signal`` arguments of ``TaskResult.suspend``,
+  ``stabilize.stages.builder.TimerStageBuilder`` and the stage type ``timer``, and
+  ``TaskLeaseManager.close`` and ``TaskLeaseManager.renew``;
 * tenancy mode, the ``stabilize_tenant`` column, ``Workflow.tenant``,
   ``stabilize.current_tenant()`` and the ``tenant`` argument of every store,
   queue and event store;

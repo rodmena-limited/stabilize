@@ -1,0 +1,12 @@
+test-id: tests/test_suspend_wake_after.py::test_a_wake_left_by_an_earlier_suspension_does_not_resume_a_later_one
+--- a/src/stabilize/handlers/signal_stage.py
++++ b/src/stabilize/handlers/signal_stage.py
+@@ -88,7 +88,7 @@
+             token = wake_token(message)
+             delivered = message if token is None else replace(message, signal_data={})
+             if stage.status == WorkflowStatus.SUSPENDED:
+-                if token is not None and not wake_is_current(stage, token):
++                if False:
+                     logger.info(
+                         "Dropping wake '%s' for stage %s: it was queued for an earlier suspension",
+                         message.signal_name,

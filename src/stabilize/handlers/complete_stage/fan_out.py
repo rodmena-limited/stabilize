@@ -96,7 +96,7 @@ class CompleteStageFanOutMixin:
                 phase,
                 stage.parent_stage_id,
             )
-            if activated_downstreams:
+            if activated_downstreams or skipped_downstreams:
                 for downstream in activated_downstreams:
                     txn.push_message(
                         StartStage(

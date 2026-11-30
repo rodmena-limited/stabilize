@@ -45,8 +45,8 @@ class TestTaskLeaseManager:
         other = TaskLeaseManager(repository, owner="B")
 
         assert short.acquire("task-3") is True
-        time.sleep(0.12)  # let the lease expire
-        # B can steal the expired lease.
+        short.close()
+        time.sleep(0.12)
         assert other.acquire("task-3") is True
         other.release("task-3")
 

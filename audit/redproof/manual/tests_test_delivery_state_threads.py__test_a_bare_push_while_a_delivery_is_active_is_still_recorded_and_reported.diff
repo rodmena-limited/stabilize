@@ -1,0 +1,12 @@
+test-id: tests/test_delivery_state_threads.py::test_a_bare_push_while_a_delivery_is_active_is_still_recorded_and_reported
+--- a/src/stabilize/persistence/committed_marks.py
++++ b/src/stabilize/persistence/committed_marks.py
+@@ -67,7 +67,7 @@
+ def record_bare_push(message_type: str) -> None:
+     """Record a push made on the queue's own connection while a delivery is handled on this thread."""
+     state = _state()
+-    if state.active and state.exempt == 0:
++    if not state.active and state.exempt == 0:
+         state.bare_pushes.append(message_type)
+ 
+ 

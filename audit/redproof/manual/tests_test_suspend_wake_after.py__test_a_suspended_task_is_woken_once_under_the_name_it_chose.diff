@@ -1,0 +1,12 @@
+test-id: tests/test_suspend_wake_after.py::test_a_suspended_task_is_woken_once_under_the_name_it_chose
+--- a/src/stabilize/handlers/suspend_wake.py
++++ b/src/stabilize/handlers/suspend_wake.py
+@@ -38,7 +38,7 @@
+ def arm_wake(stage: StageExecution, result: TaskResult, execution_type: str) -> list[tuple[Message, float | None]]:
+     """Write the wake the result asks for into the stage context and return its delayed message; [] when none."""
+     clear_wake(stage)
+-    if result.wake_after_ms is None:
++    if True:
+         return []
+     token = uuid.uuid4().hex
+     stage.context[WAKE_AT] = int(time.time() * 1000) + result.wake_after_ms

@@ -1,0 +1,12 @@
+test-id: tests/test_delivery_state_threads.py::test_pushes_from_a_task_leave_nothing_on_the_thread_that_ran_it
+--- a/src/stabilize/persistence/committed_marks.py
++++ b/src/stabilize/persistence/committed_marks.py
+@@ -56,8 +56,6 @@
+ def record_committed(message_ids: Iterable[str], pushed: bool = False) -> None:
+     """Record a committed transaction of the delivery being handled on this thread: its marks, and whether it pushed."""
+     state = _state()
+-    if not state.active:
+-        return
+     marked = tuple(message_ids)
+     state.marked.update(marked)
+     if pushed:
