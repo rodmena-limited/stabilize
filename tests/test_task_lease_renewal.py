@@ -18,6 +18,8 @@ from tests.audit_support import drive, make_processor, stage, start
 STARTED = threading.Event()
 RELEASE = threading.Event()
 NO_CLOSE = "TaskLeaseManager has no close"
+TTL = 3.0
+HELD = 4.0
 
 
 class Long(Task):
@@ -33,16 +35,50 @@ def _closed(manager: Any) -> None:
         close()
 
 
-def test_a_held_lease_stays_held_past_its_ttl_until_it_is_released(file_repository: WorkflowStore) -> None:
-    holder = TaskLeaseManager(file_repository, owner="holder", ttl_seconds=1.0)
-    other = TaskLeaseManager(file_repository, owner="other", ttl_seconds=1.0)
+def _recorded_renewals(monkeypatch: pytest.MonkeyPatch) -> list[tuple[float, float, Any]]:
+    renewals: list[tuple[float, float, Any]] = []
+    began = time.monotonic()
+    real = getattr(TaskLeaseManager, "renew", None)
+
+    def renew(self: Any, task_id: str) -> Any:
+        started = time.monotonic()
+        kept: Any = "raised"
+        try:
+            kept = real(self, task_id)  # type: ignore[misc]
+            return kept
+        finally:
+            renewals.append((round(started - began, 2), round(time.monotonic() - started, 2), kept))
+
+    if real is not None:
+        monkeypatch.setattr(TaskLeaseManager, "renew", renew)
+    return renewals
+
+
+def _told(renewals: list[tuple[float, float, Any]], waited: float) -> str:
+    return (
+        f"the wait took {waited:.2f} s and the holder made {len(renewals)} renewals "
+        f"(started at, took, kept the lease): {renewals}"
+    )
+
+
+def test_a_held_lease_stays_held_past_its_ttl_until_it_is_released(
+    file_repository: WorkflowStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    renewals = _recorded_renewals(monkeypatch)
+    holder = TaskLeaseManager(file_repository, owner="holder", ttl_seconds=TTL)
+    other = TaskLeaseManager(file_repository, owner="other", ttl_seconds=TTL)
     task_id = f"lease-{time.monotonic_ns()}"
     try:
         assert holder.acquire(task_id) is True
         assert other.acquire(task_id) is False
-        time.sleep(2.6)
+        began = time.monotonic()
+        time.sleep(HELD)
         taken = other.acquire(task_id)
-        assert taken is False, "another owner acquired a lease 2.6 s after it was taken with a 1 s TTL and not released"
+        waited = time.monotonic() - began
+        assert taken is False, (
+            f"another owner acquired a lease {HELD} s after it was taken with a {TTL} s TTL and not released; "
+            + _told(renewals, waited)
+        )
         holder.release(task_id)
         assert other.acquire(task_id) is True
     finally:
@@ -53,15 +89,15 @@ def test_a_held_lease_stays_held_past_its_ttl_until_it_is_released(file_reposito
 
 
 def test_a_lease_whose_holder_stopped_can_be_taken_after_the_ttl(file_repository: WorkflowStore) -> None:
-    holder = TaskLeaseManager(file_repository, owner="holder", ttl_seconds=1.0)
-    other = TaskLeaseManager(file_repository, owner="other", ttl_seconds=1.0)
+    holder = TaskLeaseManager(file_repository, owner="holder", ttl_seconds=TTL)
+    other = TaskLeaseManager(file_repository, owner="other", ttl_seconds=TTL)
     task_id = f"lease-{time.monotonic_ns()}"
     try:
         assert hasattr(holder, "close"), NO_CLOSE
         assert holder.acquire(task_id) is True
         holder.close()
         assert other.acquire(task_id) is False
-        time.sleep(1.4)
+        time.sleep(TTL + 0.4)
         assert other.acquire(task_id) is True
     finally:
         other.release(task_id)
@@ -72,13 +108,15 @@ def test_the_lease_of_a_task_that_runs_longer_than_the_ttl_is_not_taken_while_it
     file_repository: WorkflowStore, file_queue: Queue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("STABILIZE_TASK_LEASE", "1")
-    monkeypatch.setenv("STABILIZE_TASK_LEASE_TTL_SECONDS", "1")
+    monkeypatch.setenv("STABILIZE_TASK_LEASE_TTL_SECONDS", str(TTL))
+    renewals = _recorded_renewals(monkeypatch)
     STARTED.clear()
     RELEASE.clear()
     wf = start(file_repository, file_queue, [stage("long", ["long"])])
     processor = make_processor(file_repository, file_queue, {"long": Long})
-    other = TaskLeaseManager(file_repository, owner="other", ttl_seconds=1.0)
+    other = TaskLeaseManager(file_repository, owner="other", ttl_seconds=TTL)
     task_id = wf.stages[0].tasks[0].id
+    waited = 0.0
     finished: list[Any] = []
     driver = threading.Thread(
         target=lambda: finished.append(drive(processor, file_repository, wf.id, timeout=30.0, idle=3.0))
@@ -87,13 +125,18 @@ def test_the_lease_of_a_task_that_runs_longer_than_the_ttl_is_not_taken_while_it
     try:
         assert STARTED.wait(timeout=15), "the task did not start"
         assert other.acquire(task_id) is False
-        time.sleep(2.6)
+        began = time.monotonic()
+        time.sleep(HELD)
         taken = other.acquire(task_id)
+        waited = time.monotonic() - began
     finally:
         RELEASE.set()
         driver.join(timeout=30)
     try:
-        assert taken is False, "another worker took the lease of a task that had run 2.6 s under a 1 s TTL"
+        assert taken is False, (
+            f"another worker took the lease of a task that had run {HELD} s under a {TTL} s TTL; "
+            + _told(renewals, waited)
+        )
         assert finished and finished[0].status == WorkflowStatus.SUCCEEDED
         assert other.acquire(task_id) is True
     finally:

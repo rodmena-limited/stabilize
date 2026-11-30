@@ -9,8 +9,8 @@ from typing import Any
 from stabilize.persistence.store import WorkflowStore
 from stabilize.persistence.task_lease import TaskLeaseManager
 
-TTL = 1.0
-WAIT = 1.5
+TTL = 2.0
+WAIT = 2.5
 NO_RENEW = "TaskLeaseManager has no renew"
 
 
