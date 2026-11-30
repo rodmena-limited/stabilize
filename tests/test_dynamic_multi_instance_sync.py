@@ -16,6 +16,7 @@ from stabilize.stages.multi_instance_builder import MultiInstanceBuilder
 from tests.audit_support import drive, stage, start
 from tests.dynamic_instance_support import JOIN, RELEASED, RUNS, add, by_ref, held, processor, reset
 
+
 @pytest.fixture(autouse=True)
 def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STABILIZE_CIRCUIT_BREAKER_ENABLED", "false")

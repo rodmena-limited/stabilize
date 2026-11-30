@@ -3,8 +3,9 @@
 ## [0.37.0] - 2026-11-30
 
 Dynamic multi-instance stages (WCP-15) did not do what the pattern describes. A report listed six
-defects, and each was reproduced on the published 0.36.0 before it was fixed (#131). No schema change is
-needed, and 0.36.0 can be upgraded to 0.37.0 directly.
+defects, and each was reproduced on the published 0.36.0 before it was fixed (#131). The audit of the
+fix found a seventh, in restart, which is also in 0.36.0. No schema change is needed, and 0.36.0 can be
+upgraded to 0.37.0 directly.
 
 ### Fixed
 
@@ -34,6 +35,13 @@ needed, and 0.36.0 can be upgraded to 0.37.0 directly.
   is not dynamic and for a stage with no multi-instance configuration was logged at WARNING and left
   unmarked. The handler now writes `refusal`, `reason` and `instance_type` to the parent's context under
   `_mi_dynamic_refused`, logs at ERROR and marks the message processed, as it did for a missing builder.
+
+- **A workflow completes after a restart of a stage whose later stages had already run.**
+  `RestartStage` resets the stage and its synthetic stages. When the restarted stage completed, the
+  stages after it were already complete, their `StartStage` messages were ignored, and the workflow
+  stayed RUNNING. A `StartStage` that reaches a completed top-level stage of an unfinished workflow now
+  has the workflow evaluated. The same rule completes a workflow in which an added instance finishes
+  before its parent. `tests/test_dynamic_multi_instance_edges.py`.
 
 ### Added
 
