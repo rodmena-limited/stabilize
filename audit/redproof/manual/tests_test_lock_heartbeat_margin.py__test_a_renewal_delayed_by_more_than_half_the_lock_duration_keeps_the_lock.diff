@@ -1,0 +1,12 @@
+test-id: tests/test_lock_heartbeat_margin.py::test_a_renewal_delayed_by_more_than_half_the_lock_duration_keeps_the_lock
+--- a/src/stabilize/queue/processor/lease_guard.py
++++ b/src/stabilize/queue/processor/lease_guard.py
+@@ -84,7 +84,7 @@
+     interval = config.lock_heartbeat_interval_seconds
+     if interval is None:
+         duration = lease_duration(queue)
+-        interval = duration.total_seconds() / 3.0 if duration is not None else 20.0
++        interval = duration.total_seconds() / 2.0 if duration is not None else 30.0
+     interval = max(0.05, float(interval))
+ 
+     stop = threading.Event()

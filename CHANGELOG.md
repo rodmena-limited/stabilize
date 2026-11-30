@@ -3,8 +3,8 @@
 ## [0.38.0] - 2026-11-30
 
 fingerpost-api, CI and PenPost probed 0.37.0 on the day it was published and reported what they
-found. Each claim was reproduced on the published 0.37.0 before it was fixed (#132 to #137). One more
-fault turned up in CI while this release was being tested (#138). No schema change is needed, and
+found. Each claim was reproduced on the published 0.37.0 before it was fixed (#132 to #137). Two more
+faults turned up in CI while this release was being tested (#138, #139). No schema change is needed, and
 0.37.0 can be upgraded to 0.38.0 directly. Four behaviours change, and the upgrade notes below list
 them.
 
@@ -50,6 +50,11 @@ them.
   message whose lock is in force by then. `TaskLeaseManager` had the same fault on both backends and
   now reads the database's clock inside the statement. With the default 60 s lock it took a 30 s wait
   to show. The PostgreSQL queue already used `NOW()` in the statement.
+
+- **The lock heartbeat renews every third of the lock duration (#139).** It renewed every half, and one
+  renewal delayed by more than half the lock lost it. A renewal can now be two thirds of
+  `lock_duration` late, 40 s with the default 60 s lock. `lock_heartbeat_interval_seconds` still
+  overrides the interval.
 
 - **Comments that promised what the code did not do (#133).** `stabilize.audit` listed cancel, pause
   and override events it does not write. A comment in the processor config named a

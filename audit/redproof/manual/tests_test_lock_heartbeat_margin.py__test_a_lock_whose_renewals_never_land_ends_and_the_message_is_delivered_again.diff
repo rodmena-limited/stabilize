@@ -1,0 +1,12 @@
+test-id: tests/test_lock_heartbeat_margin.py::test_a_lock_whose_renewals_never_land_ends_and_the_message_is_delivered_again
+--- a/src/stabilize/queue/sqlite/claim.py
++++ b/src/stabilize/queue/sqlite/claim.py
+@@ -83,7 +83,7 @@
+             FROM {self.table_name}
+             WHERE julianday(deliver_at) <= julianday(:now)
+             AND stabilize_tenant = :tenant
+-            AND (locked_until IS NULL OR julianday(locked_until) < julianday(:now))
++            AND locked_until IS NULL
+             AND {DELIVERABLE}
+             ORDER BY deliver_at
+             LIMIT :limit
