@@ -16,6 +16,7 @@ from stabilize.errors.utils import is_permanent, is_transient, truncate_error
 from stabilize.errors.verification import TransientVerificationError, VerificationError
 from stabilize.errors.workflow import (
     DeadLetterError,
+    MultiInstanceRefusedError,
     QueueError,
     StageError,
     WorkflowError,
@@ -28,6 +29,7 @@ __all__ = [
     "DeadLetterError",
     "DeliveryContractError",
     "DuplicateDeliveryError",
+    "MultiInstanceRefusedError",
     "PermanentError",
     "QueueError",
     "RecoveryError",

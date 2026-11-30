@@ -6,7 +6,6 @@ Uses singleton ConnectionManager for efficient connection pool sharing.
 
 from __future__ import annotations
 
-import json
 import logging
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
@@ -25,7 +24,7 @@ from stabilize.persistence.postgres.converters import (
     row_to_stage,
     row_to_task,
 )
-from stabilize.persistence.postgres.helpers import insert_execution, insert_stage, upsert_tasks_bulk
+from stabilize.persistence.postgres.helpers import insert_execution, insert_stage, update_stage, upsert_tasks_bulk
 from stabilize.persistence.postgres.maintenance import PostgresMaintenanceMixin
 from stabilize.persistence.postgres.queries import get_downstream_stages as _get_downstream_stages
 from stabilize.persistence.postgres.queries import (
@@ -229,36 +228,7 @@ class PostgresWorkflowStore(
         """Implementation of store_stage using a cursor with optimistic locking."""
         from stabilize.errors import ConcurrencyError
 
-        phase_clause = " AND status = %(expected_phase)s" if expected_phase is not None else ""
-        cur.execute(
-            """
-            UPDATE stage_executions SET
-                status = %(status)s,
-                context = %(context)s::jsonb,
-                outputs = %(outputs)s::jsonb,
-                start_time = %(start_time)s,
-                end_time = %(end_time)s,
-                scheduled_time = %(scheduled_time)s,
-                version = version + 1
-            WHERE id = %(id)s AND version = %(version)s AND stabilize_tenant = %(tenant)s"""
-            + phase_clause
-            + """
-            RETURNING version
-            """,
-            {
-                "id": stage.id,
-                "tenant": self.tenant,
-                "status": stage.status.name,
-                "context": json.dumps(stage.context, default=str),
-                "outputs": json.dumps(stage.outputs, default=str),
-                "start_time": stage.start_time,
-                "end_time": stage.end_time,
-                "scheduled_time": stage.scheduled_time,
-                "version": stage.version,
-                "expected_phase": expected_phase,
-            },
-        )
-        result = cur.fetchone()
+        result = update_stage(cur, stage, self.tenant, expected_phase)
         if result:
             stage.version = result[0] if isinstance(result, tuple) else result.get("version", stage.version + 1)
             if stage.tasks:

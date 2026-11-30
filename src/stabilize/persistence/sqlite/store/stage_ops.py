@@ -5,7 +5,6 @@ Provides store_stage, add_stage, remove_stage, and retrieve_stage operations.
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from stabilize.errors import ConcurrencyError
@@ -15,7 +14,7 @@ from stabilize.persistence.sqlite.converters import (
     row_to_stage,
     row_to_task,
 )
-from stabilize.persistence.sqlite.helpers import insert_stage, upsert_task
+from stabilize.persistence.sqlite.helpers import insert_stage, update_stage, upsert_task
 from stabilize.persistence.task_state import capture, commit_captured, restore_versions, versions
 from stabilize.persistence.tenancy import refuse_foreign_row
 
@@ -77,62 +76,9 @@ class SqliteStageOpsMixin:
             exists = held is not None
 
             if exists:
-                # Build update query with optimistic locking
-                # Optionally include phase check
-                if expected_phase is not None:
-                    cursor = conn.execute(
-                        """
-                        UPDATE stage_executions SET
-                            status = :status,
-                            context = :context,
-                            outputs = :outputs,
-                            start_time = :start_time,
-                            end_time = :end_time,
-                            scheduled_time = :scheduled_time,
-                            version = version + 1
-                        WHERE id = :id AND version = :version AND status = :expected_phase
-                          AND stabilize_tenant = :tenant
-                        """,
-                        {
-                            "id": stage.id,
-                            "tenant": self.tenant,
-                            "status": stage.status.name,
-                            "context": json.dumps(stage.context, default=str),
-                            "outputs": json.dumps(stage.outputs, default=str),
-                            "start_time": stage.start_time,
-                            "end_time": stage.end_time,
-                            "scheduled_time": stage.scheduled_time,
-                            "version": stage.version,
-                            "expected_phase": expected_phase,
-                        },
-                    )
-                else:
-                    cursor = conn.execute(
-                        """
-                        UPDATE stage_executions SET
-                            status = :status,
-                            context = :context,
-                            outputs = :outputs,
-                            start_time = :start_time,
-                            end_time = :end_time,
-                            scheduled_time = :scheduled_time,
-                            version = version + 1
-                        WHERE id = :id AND version = :version AND stabilize_tenant = :tenant
-                        """,
-                        {
-                            "id": stage.id,
-                            "tenant": self.tenant,
-                            "status": stage.status.name,
-                            "context": json.dumps(stage.context, default=str),
-                            "outputs": json.dumps(stage.outputs, default=str),
-                            "start_time": stage.start_time,
-                            "end_time": stage.end_time,
-                            "scheduled_time": stage.scheduled_time,
-                            "version": stage.version,
-                        },
-                    )
+                written_rows = update_stage(conn, stage, self.tenant, expected_phase)
 
-                if cursor.rowcount == 0:
+                if written_rows == 0:
                     if expected_phase is not None:
                         raise ConcurrencyError(
                             f"Optimistic lock failed for stage {stage.id} "

@@ -23,6 +23,7 @@ All Stabilize exceptions inherit from a two-tier hierarchy:
         ├── WorkflowError           # Workflow-level issues
         │   └── WorkflowNotFoundError
         ├── StageError              # Stage-level issues
+        │   └── MultiInstanceRefusedError  # A stage cannot take another instance
         ├── QueueError              # Queue operations failed
         │   └── DeadLetterError     # Message moved to DLQ
         └── VerificationError       # Stage verification failed

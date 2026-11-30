@@ -300,6 +300,7 @@ def test_an_add_that_arrives_after_the_parent_completed_is_refused_and_recorded(
 
 
 def test_the_synchronous_add_has_stored_the_instance_when_it_returns(repository: WorkflowStore, queue: Queue) -> None:
+    assert hasattr(Orchestrator, "add_multi_instance"), "Orchestrator has no add_multi_instance"
     processor = _processor(repository, queue)
     parent = _held("mi")
     built = MultiInstanceBuilder.create_dynamic(parent_stage=parent, instance_type="work", initial_count=0)
@@ -363,6 +364,7 @@ def test_the_synchronous_add_raises_for_each_refusal_and_stores_nothing(
 def test_twelve_adds_from_four_threads_make_twelve_instances_the_join_requires(
     file_repository: WorkflowStore, file_queue: Queue
 ) -> None:
+    assert hasattr(Orchestrator, "add_multi_instance"), "Orchestrator has no add_multi_instance"
     processor = _processor(file_repository, file_queue)
     parent = _held("mi")
     built = MultiInstanceBuilder.create_dynamic(parent_stage=parent, instance_type="work", initial_count=0)
@@ -458,9 +460,20 @@ def _upstream(ref: str, status: WorkflowStatus, dynamic: bool | None) -> StageEx
 MARKED = {"_mi_dynamic": True, "_mi_parent_ref_id": "mi", "_mi_instance_index": 1}
 
 
-def test_readiness_lets_a_run_time_instance_past_its_running_dynamic_parent() -> None:
-    result = evaluate_readiness(_instance(dict(MARKED), {"mi"}), [_upstream("mi", WorkflowStatus.RUNNING, True)])
-    assert result.phase == PredicatePhase.READY, result.reason
+@pytest.mark.parametrize(
+    "upstreams",
+    [
+        [("mi", WorkflowStatus.RUNNING, True)],
+        [("mi", WorkflowStatus.RUNNING, True), ("other", WorkflowStatus.SUCCEEDED, None)],
+    ],
+    ids=["parent-only", "other-upstream-succeeded"],
+)
+def test_readiness_lets_a_run_time_instance_past_its_running_dynamic_parent(
+    upstreams: list[tuple[str, WorkflowStatus, bool | None]],
+) -> None:
+    needs = {ref for ref, _, _ in upstreams}
+    result = evaluate_readiness(_instance(dict(MARKED), needs), [_upstream(*u) for u in upstreams])
+    assert result.phase == PredicatePhase.READY, f"the instance waits for its running parent: {result.reason}"
 
 
 @pytest.mark.parametrize(
@@ -489,11 +502,6 @@ def test_readiness_lets_a_run_time_instance_past_its_running_dynamic_parent() ->
             PredicatePhase.SKIP,
         ),
         (
-            MARKED,
-            [("mi", WorkflowStatus.RUNNING, True), ("other", WorkflowStatus.SUCCEEDED, None)],
-            PredicatePhase.READY,
-        ),
-        (
             {**MARKED, "_mi_parent_ref_id": "elsewhere"},
             [("mi", WorkflowStatus.RUNNING, True)],
             PredicatePhase.NOT_READY,
@@ -510,7 +518,6 @@ def test_readiness_lets_a_run_time_instance_past_its_running_dynamic_parent() ->
         "parent-succeeded",
         "other-upstream-running",
         "other-upstream-terminal",
-        "other-upstream-succeeded",
         "marker-names-another-parent",
     ],
 )

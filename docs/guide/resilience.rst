@@ -15,6 +15,11 @@ The database layer uses a ``version`` column to detect concurrent modifications.
         version = version + 1
     WHERE id = :id AND version = :expected_version
 
+From 0.37.0 the update writes the whole stage row: its requisites, join and split settings,
+``mi_config`` and the other fields a stage is built with are stored along with its status, context and
+outputs. Earlier releases wrote status, context, outputs and the three times, and a change to any other
+field of a stored stage was dropped while ``store_stage`` returned normally.
+
 If the ``WHERE`` clause fails (another process modified the row), a ``ConcurrencyError`` is raised:
 
 .. code-block:: python
