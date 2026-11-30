@@ -1,0 +1,6 @@
+probe_or_split_no_match.py|[FAIL] A no branch runs when every condition is false|[PASS] C CONTROL
+probe_timer_stage_builder.py|[FAIL] A a taskless timer stage holds the next stage until it is due|[PASS] B CONTROL
+probe_delivery_state_threads.py|[FAIL] A bare pushes from a task leave nothing on its thread|[PASS] D CONTROL
+probe_suspend_wake_after.py|[FAIL] A a wake_after suspension is woken once under its own signal name|[PASS] C CONTROL
+probe_task_lease_renewal.py|[FAIL] A a held lease is still held after its TTL has passed|[PASS] B CONTROL
+probe_recovery_pass_cost.py|[FAIL] A sqlite: a pass over|[PASS] C CONTROL sqlite
