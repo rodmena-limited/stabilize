@@ -1,0 +1,15 @@
+test-id: tests/test_task_lease_at_write_time.py::test_a_lease_renewed_after_waiting_for_its_row_runs_one_ttl_from_when_it_was_written
+--- a/src/stabilize/persistence/task_lease.py
++++ b/src/stabilize/persistence/task_lease.py
+@@ -151,9 +151,9 @@
+             conn = self._sqlite_connection()
+             with conn:
+                 cursor = conn.execute(
+-                    f"UPDATE task_leases SET expires_at = {SQLITE_NOW_MS} + ? "
++                    "UPDATE task_leases SET expires_at = ? "
+                     "WHERE task_id = ? AND owner = ? AND stabilize_tenant = ?",
+-                    (self.ttl_ms, task_id, self.owner, self._tenant),
++                    (int(__import__("time").time() * 1000) + self.ttl_ms, task_id, self.owner, self._tenant),
+                 )
+             return bool(cursor.rowcount == 1)
+         pool = self._pool()

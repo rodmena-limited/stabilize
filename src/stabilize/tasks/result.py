@@ -7,9 +7,12 @@ of executing a task, including status, context updates, and outputs.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from stabilize.models.status import WorkflowStatus
+
+if TYPE_CHECKING:
+    from datetime import timedelta
 
 
 @dataclass
@@ -25,6 +28,8 @@ class TaskResult:
         outputs: Data available to downstream stages (merged into stage.outputs)
         target_stage_ref_id: For jump_to results, the ref_id of the stage to jump to
         scheduled_time: For RUNNING results, the epoch millisecond the task asks to run again at
+        wake_after_ms: For SUSPENDED results, the milliseconds after which the engine signals the stage itself
+        wake_signal: The signal name that wake arrives under
     """
 
     status: WorkflowStatus
@@ -32,6 +37,8 @@ class TaskResult:
     outputs: dict[str, Any] = field(default_factory=dict)
     target_stage_ref_id: str | None = field(default=None)
     scheduled_time: int | None = field(default=None)
+    wake_after_ms: int | None = field(default=None)
+    wake_signal: str = field(default="wake")
 
     # ========== Factory Methods ==========
 
@@ -180,6 +187,8 @@ class TaskResult:
     def suspend(
         cls,
         context: dict[str, Any] | None = None,
+        wake_after: timedelta | None = None,
+        wake_signal: str = "wake",
     ) -> TaskResult:
         """Create a suspended result (waiting for external signal).
 
@@ -188,13 +197,31 @@ class TaskResult:
 
         Args:
             context: Context to preserve while suspended
+            wake_after: When given, the engine queues a signal for the stage in the
+                transaction that stores it SUSPENDED, due after this long. The task
+                runs again with ``_signal_name`` equal to ``wake_signal`` and
+                ``_signal_data`` equal to ``{}``. A signal that resumes the stage
+                first cancels the wake.
+            wake_signal: The signal name the wake arrives under.
 
         Returns:
             A TaskResult with SUSPENDED status
+
+        Raises:
+            ValueError: ``wake_after`` is not positive, or ``wake_signal`` is empty.
         """
+        wake_after_ms: int | None = None
+        if wake_after is not None:
+            wake_after_ms = int(wake_after.total_seconds() * 1000)
+            if wake_after_ms <= 0:
+                raise ValueError(f"wake_after must be at least one millisecond, got {wake_after!r}")
+            if not isinstance(wake_signal, str) or not wake_signal:
+                raise ValueError("wake_signal must be a non-empty string")
         return cls(
             status=WorkflowStatus.SUSPENDED,
             context=context or {},
+            wake_after_ms=wake_after_ms,
+            wake_signal=wake_signal,
         )
 
     @classmethod

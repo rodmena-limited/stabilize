@@ -1,0 +1,12 @@
+test-id: tests/test_recovery_pass_cost.py::test_start_polls_while_the_first_recovery_pass_is_still_running
+--- a/src/stabilize/queue/processor/processor.py
++++ b/src/stabilize/queue/processor/processor.py
+@@ -246,6 +246,8 @@
+         self._start_listener()
+ 
+         first_pass = bool(self.config.recover_on_start)
++        if first_pass:
++            self.run_recovery()
+         if not first_pass and self._store is not None and self.config.recovery_interval_seconds <= 0:
+             # from_handler_config() does not carry recovery settings, so an
+             # embedder configuring via environment gets recovery silently off.

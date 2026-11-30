@@ -245,12 +245,8 @@ class QueueProcessor(
         self.last_reclaim = reclaim(self.queue)
         self._start_listener()
 
-        # Opt-in: recover interrupted workflows once before we begin polling, so
-        # re-queued work is picked up immediately. Never let recovery failure
-        # prevent the processor from starting.
-        if self.config.recover_on_start:
-            self.run_recovery()
-        elif self._store is not None and self.config.recovery_interval_seconds <= 0:
+        first_pass = bool(self.config.recover_on_start)
+        if not first_pass and self._store is not None and self.config.recovery_interval_seconds <= 0:
             # from_handler_config() does not carry recovery settings, so an
             # embedder configuring via environment gets recovery silently off.
             # Make the state visible at startup instead.
@@ -267,11 +263,10 @@ class QueueProcessor(
         self._poll_thread = threading.Thread(target=in_context(self._watching(self._poll_loop)), daemon=True)
         self._poll_thread.start()
 
-        # Opt-in: periodic background recovery sweeps for long-running/distributed
-        # deployments (catch workflows orphaned by a crashed peer worker).
-        if self.config.recovery_interval_seconds and self.config.recovery_interval_seconds > 0:
+        periodic = bool(self.config.recovery_interval_seconds and self.config.recovery_interval_seconds > 0)
+        if first_pass or periodic:
             self._recovery_thread = threading.Thread(
-                target=in_context(self._watching(self._recovery_loop)), daemon=True
+                target=in_context(self._watching(lambda: self._recovery_loop(first_pass))), daemon=True
             )
             self._recovery_thread.start()
 
@@ -403,11 +398,13 @@ class QueueProcessor(
         self.last_recovery = RecoverySummary.of(results)
         return results
 
-    def _recovery_loop(self) -> None:
-        """Background loop running periodic recovery sweeps until stopped."""
+    def _recovery_loop(self, first_pass: bool = False) -> None:
+        """The recover_on_start sweep, run beside polling, then one sweep per recovery interval until stopped."""
+        if first_pass and self._running and not self._stopping:
+            self.run_recovery()
         interval = self.config.recovery_interval_seconds
-        # Sleep first so the recover_on_start sweep (if any) isn't immediately
-        # duplicated, and so a freshly started processor isn't sweeping at t=0.
+        if not interval or interval <= 0:
+            return
         while self._running:
             slept = 0.0
             # Sleep in small increments so stop() is responsive.

@@ -24,7 +24,7 @@ from stabilize.persistence.tenancy import check_mode_admits, validate_tenant
 from stabilize.queue.interface import Queue, QueueCounts
 from stabilize.queue.message_ids import own_row_ids, row_id
 from stabilize.queue.messages import Message, get_message_type_name
-from stabilize.queue.sqlite.claim import SqliteClaimMixin
+from stabilize.queue.sqlite.claim import LOCK_UNTIL, SqliteClaimMixin, lock_for
 from stabilize.queue.sqlite.dlq import SqliteDLQMixin
 from stabilize.queue.sqlite.lookups import SqliteQueueLookupsMixin
 from stabilize.queue.sqlite.schema import create_queue_tables, ensure_redelivery_columns
@@ -201,17 +201,16 @@ class SqliteQueue(SqliteClaimMixin, SqliteDLQMixin, SqliteQueueLookupsMixin, Que
         logger.debug("Acked message (id=%s)", msg_id)
 
     def extend_lock(self, message: Message, duration: timedelta | None = None) -> bool:
-        """Extend the visibility lock of an in-flight message (heartbeat)."""
+        """Extend the lock of an in-flight message to *duration* after the time the update executes."""
         if not message.message_id:
             return False
         msg_id = row_id(message.message_id)
 
-        locked_until = datetime.now(UTC) + (duration or self.lock_duration)
         conn = self._get_connection()
         cursor = conn.execute(
-            f"UPDATE {self.table_name} SET locked_until = :locked_until WHERE id = :id{_FENCE}{_TENANT}",
+            f"UPDATE {self.table_name} SET locked_until = {LOCK_UNTIL} WHERE id = :id{_FENCE}{_TENANT}",
             {
-                "locked_until": locked_until.isoformat(),
+                "lock_for": lock_for(duration or self.lock_duration),
                 "id": msg_id,
                 "attempts": getattr(message, "attempts", None),
                 "tenant": self.tenant,

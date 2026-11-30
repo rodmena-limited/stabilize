@@ -8,10 +8,12 @@ Implements:
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.signal_refusal import RefusalTracker
+from stabilize.handlers.suspend_wake import clear_wake, wake_is_current, wake_token
 from stabilize.models.status import WorkflowStatus
 from stabilize.queue.messages import RunTask, SignalStage, StartStage
 
@@ -83,10 +85,20 @@ class SignalStageHandler(StabilizeHandler[SignalStage]):
             # sent it, rather than to "system".
             self.set_event_context(message.execution_id, actor=message.user or None)
 
+            token = wake_token(message)
+            delivered = message if token is None else replace(message, signal_data={})
             if stage.status == WorkflowStatus.SUSPENDED:
+                if token is not None and not wake_is_current(stage, token):
+                    logger.info(
+                        "Dropping wake '%s' for stage %s: it was queued for an earlier suspension",
+                        message.signal_name,
+                        stage.name,
+                    )
+                    self._mark_processed(message)
+                    return
                 logger.info("Delivering signal '%s' to suspended stage %s", message.signal_name, stage.name)
                 with self.repository.transaction(self.queue) as txn:
-                    if not self._record_delivery(txn, stage, message):
+                    if not self._record_delivery(txn, stage, delivered):
                         logger.info(
                             "Dropping signal '%s' for stage %s: signal row %s is already consumed",
                             message.signal_name,
@@ -95,8 +107,9 @@ class SignalStageHandler(StabilizeHandler[SignalStage]):
                         )
                         self.mark_in(txn, message, "SignalStage")
                         return
-                    stage.context["_signal_name"] = message.signal_name
-                    stage.context["_signal_data"] = message.signal_data
+                    stage.context["_signal_name"] = delivered.signal_name
+                    stage.context["_signal_data"] = delivered.signal_data
+                    clear_wake(stage)
                     self.set_stage_status(stage, WorkflowStatus.RUNNING)
                     suspended_task = None
                     for task in stage.tasks:

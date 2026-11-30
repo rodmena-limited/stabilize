@@ -87,6 +87,9 @@ SIGNAL_KEYS = frozenset(
         "_buffered_signals",
         "_signal_data",
         "_signal_name",
+        "_wake_at",
+        "_wake_id",
+        "_wake_signal",
     }
 )
 

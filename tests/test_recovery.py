@@ -191,6 +191,10 @@ class TestProcessorRecoverySweeper:
         with patch.object(processor, "run_recovery", wraps=processor.run_recovery) as spy:
             processor.start()
             try:
+                deadline = time.monotonic() + 5
+                while spy.call_count == 0 and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                time.sleep(0.2)
                 assert spy.call_count == 1
             finally:
                 processor.stop()

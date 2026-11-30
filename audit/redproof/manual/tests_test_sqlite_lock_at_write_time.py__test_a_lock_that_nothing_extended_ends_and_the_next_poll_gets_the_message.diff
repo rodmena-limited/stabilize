@@ -1,0 +1,12 @@
+test-id: tests/test_sqlite_lock_at_write_time.py::test_a_lock_that_nothing_extended_ends_and_the_next_poll_gets_the_message
+--- a/src/stabilize/queue/sqlite/claim.py
++++ b/src/stabilize/queue/sqlite/claim.py
+@@ -98,7 +98,7 @@
+         ).fetchall()
+         if not candidates:
+             return []
+-        held_for = lock_for(self.lock_duration)
++        held_for = lock_for(self.lock_duration * -1)
+         claimed: list[Any] = []
+         for row in candidates:
+             cursor = conn.execute(

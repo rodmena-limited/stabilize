@@ -1,0 +1,12 @@
+test-id: tests/test_suspend_wake_after.py::test_suspend_without_wake_after_queues_nothing_and_waits_for_a_signal
+--- a/src/stabilize/handlers/signal_stage.py
++++ b/src/stabilize/handlers/signal_stage.py
+@@ -107,7 +107,7 @@
+                         )
+                         self.mark_in(txn, message, "SignalStage")
+                         return
+-                    stage.context["_signal_name"] = delivered.signal_name
++                    stage.context["_signal_name"] = ""
+                     stage.context["_signal_data"] = delivered.signal_data
+                     clear_wake(stage)
+                     self.set_stage_status(stage, WorkflowStatus.RUNNING)

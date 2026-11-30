@@ -1,8 +1,8 @@
 test-id: tests/test_critical_corner_cases.py::TestBugDocumentation::test_bug_max_jumps_zero_treated_as_falsy
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -338,7 +338,7 @@
- 
+@@ -345,7 +345,7 @@
+         """Check if jump count is within limits. Returns False if exceeded."""
          jump_count = source_stage.context.get("_jump_count", 0)
          # Use explicit None checks to allow max_jumps=0 (disables jumps)
 -        max_jumps = execution.context.get("_max_jumps")

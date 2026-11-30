@@ -1,0 +1,12 @@
+test-id: tests/test_recovery_pass_cost.py::test_a_pass_loads_only_the_workflows_it_has_to_recover
+--- a/src/stabilize/recovery_scan.py
++++ b/src/stabilize/recovery_scan.py
+@@ -110,7 +110,7 @@
+     except Exception as exc:
+         logger.warning("Recovery could not read a page of %d workflows at once: %s", len(execution_ids), exc)
+         read = None
+-    if read is not None:
++    if read is not None and not execution_ids:
+         workflows, queue_view, store_view = read
+         return [(workflow, decide(workflow, queue_view, store_view, stale_of)) for workflow in workflows]
+     out: list[tuple[Workflow, RecoveryResult | None]] = []

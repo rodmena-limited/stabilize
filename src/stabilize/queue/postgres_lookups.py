@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from stabilize.queue.interface import QueueCounts
+from stabilize.queue.pending_targets import PendingTargets
 
 if TYPE_CHECKING:
     from contextlib import AbstractContextManager
@@ -88,6 +89,22 @@ class PostgresQueueLookupsMixin:
                 (execution_id, self.tenant),
             )
             return cur.fetchone() is not None
+
+    def pending_targets(self, execution_ids: list[str]) -> PendingTargets:
+        """The execution, stage and task ids named by the queued messages of *execution_ids*."""
+        targets = PendingTargets()
+        if not execution_ids:
+            return targets
+        with self._borrow() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT payload ->> 'execution_id' AS execution_id, payload ->> 'stage_id' AS stage_id, "
+                f"payload ->> 'task_id' AS task_id FROM {self.table_name} "
+                "WHERE payload ->> 'execution_id' = ANY(%(ids)s) AND stabilize_tenant = %(tenant)s",
+                {"ids": list(execution_ids), "tenant": self.tenant},
+            )
+            for row in cur.fetchall():
+                targets.add(row["execution_id"], row["stage_id"], row["task_id"])
+        return targets
 
     def purge_workflow(self, execution_id: str) -> int:
         """Delete every queued and dead-lettered message for one workflow."""

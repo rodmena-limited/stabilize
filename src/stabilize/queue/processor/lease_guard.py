@@ -84,7 +84,7 @@ def start_lock_heartbeat(
     interval = config.lock_heartbeat_interval_seconds
     if interval is None:
         duration = lease_duration(queue)
-        interval = duration.total_seconds() / 2.0 if duration is not None else 30.0
+        interval = duration.total_seconds() / 3.0 if duration is not None else 20.0
     interval = max(0.05, float(interval))
 
     stop = threading.Event()

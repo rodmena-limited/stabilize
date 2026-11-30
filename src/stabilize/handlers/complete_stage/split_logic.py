@@ -31,7 +31,8 @@ class CompleteStagesSplitMixin:
 
         For AND-split (default): activates all downstream stages.
         For OR-split (WCP-6): evaluates conditions per downstream and only
-        activates matching ones.
+        activates matching ones. A downstream with no condition is activated.
+        When no condition is true, every conditioned downstream is skipped.
 
         Returns:
             Tuple of (activated_stages, skipped_stages).
@@ -73,14 +74,14 @@ class CompleteStagesSplitMixin:
                 )
                 skipped.append(downstream)
 
-        # OR-split must activate at least one branch
-        if not activated and downstream_stages:
+        if not activated:
             logger.warning(
-                "OR-split for stage %s activated no branches, activating first by default",
+                "OR-split for stage %s (ref_id=%s, execution=%s) matched no branch; skipping %s",
                 stage.name,
+                stage.ref_id,
+                stage.execution.id,
+                ", ".join(f"{d.ref_id} [{stage.split_conditions.get(d.ref_id)}]" for d in skipped),
             )
-            activated.append(downstream_stages[0])
-            skipped = list(downstream_stages[1:])
 
         return activated, skipped
 

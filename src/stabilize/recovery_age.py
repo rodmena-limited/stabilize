@@ -25,6 +25,7 @@ def workflow_activity_ms(workflow: Workflow, store: Any) -> int | None:
         add(stage.start_time)
         add(stage.end_time)
         add(stage.scheduled_time)
+        add(stage.context.get("_wake_at"))
         for task in stage.tasks:
             add(task.stabilize_updated_at)
             add(task.start_time)

@@ -1,0 +1,12 @@
+test-id: tests/test_suspend_wake_after.py::test_recovery_reissues_a_due_wake_whose_message_is_gone
+--- a/src/stabilize/recovery_plan.py
++++ b/src/stabilize/recovery_plan.py
+@@ -126,7 +126,7 @@
+     pending = getattr(store, "pending_signals", None)
+     rows = pending(workflow.id, stage.ref_id) if callable(pending) else []
+     if not rows:
+-        wake = due_wake(stage, workflow.type.value, int(time.time() * 1000))
++        wake = None
+         return [wake] if wake is not None else []
+     return [
+         SignalStage(

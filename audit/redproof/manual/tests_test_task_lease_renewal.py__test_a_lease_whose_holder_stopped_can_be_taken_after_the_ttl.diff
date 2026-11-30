@@ -1,0 +1,11 @@
+test-id: tests/test_task_lease_renewal.py::test_a_lease_whose_holder_stopped_can_be_taken_after_the_ttl
+--- a/src/stabilize/persistence/task_lease.py
++++ b/src/stabilize/persistence/task_lease.py
+@@ -78,7 +78,6 @@
+ 
+     def close(self) -> None:
+         """Stop extending held leases. They stay in the table and expire after the TTL."""
+-        self._renewer.close()
+ 
+     # -- table management ---------------------------------------------------
+ 

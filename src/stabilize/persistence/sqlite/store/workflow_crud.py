@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     import sqlite3
 
     from stabilize.models.workflow import Workflow
+    from stabilize.persistence.recovery_page import RecoveryPage
 
 
 class SqliteWorkflowCrudMixin:
@@ -109,6 +110,12 @@ class SqliteWorkflowCrudMixin:
             },
         ).fetchall()
         return [str(r[0]) for r in rows]
+
+    def recovery_page(self, execution_ids: list[str]) -> RecoveryPage:
+        """The workflows named, whole, with their unconsumed signals and processed claims, in five statements."""
+        from stabilize.persistence.sqlite.recovery_page import load_recovery_page
+
+        return load_recovery_page(self, execution_ids)
 
     def retrieve(self, execution_id: str) -> Workflow:
         """Retrieve an execution by ID."""

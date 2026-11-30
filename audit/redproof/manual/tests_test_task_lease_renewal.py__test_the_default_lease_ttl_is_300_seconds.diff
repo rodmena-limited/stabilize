@@ -1,0 +1,12 @@
+test-id: tests/test_task_lease_renewal.py::test_the_default_lease_ttl_is_300_seconds
+--- a/src/stabilize/handlers/run_task/lease.py
++++ b/src/stabilize/handlers/run_task/lease.py
+@@ -24,7 +24,7 @@
+ 
+     from stabilize.persistence.task_lease import TaskLeaseManager, TaskLeaseUnavailableError
+ 
+-    raw_ttl = os.environ.get("STABILIZE_TASK_LEASE_TTL_SECONDS", "300")
++    raw_ttl = os.environ.get("STABILIZE_TASK_LEASE_TTL_SECONDS", "3600")
+     try:
+         ttl = float(raw_ttl)
+         if ttl <= 0:

@@ -12,6 +12,10 @@ correctness guarantee: a worker can still crash after committing a side effect
 but before releasing the lease (the lease then expires and recovery re-queues),
 so tasks with external side effects should still be idempotent.
 
+A holder extends its leases while their tasks run. A lease therefore lasts as
+long as its task, and a worker that stops without releasing leaves each lease
+valid for at most one TTL.
+
 The lease table is created on demand (same pattern as the queue/DLQ tables), so
 enabling the feature requires no migration.
 """
@@ -19,11 +23,11 @@ enabling the feature requires no migration.
 from __future__ import annotations
 
 import sqlite3
-import time
 import uuid
 from typing import TYPE_CHECKING
 
 from stabilize.persistence.factory import detect_backend
+from stabilize.persistence.task_lease_renewal import LeaseRenewer
 from stabilize.persistence.tenancy import refuse_foreign_row
 
 if TYPE_CHECKING:
@@ -41,8 +45,8 @@ class TaskLeaseUnavailableError(RuntimeError):
     """
 
 
-def _now_ms() -> int:
-    return int(time.time() * 1000)
+SQLITE_NOW_MS = "CAST(ROUND((julianday('now') - 2440587.5) * 86400000.0) AS INTEGER)"
+POSTGRES_NOW_MS = "(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)::bigint"
 
 
 class TaskLeaseManager:
@@ -52,15 +56,17 @@ class TaskLeaseManager:
         store: The workflow store (used for its connection/pool and backend).
         owner: Stable identifier for this worker/process. Defaults to a random
             per-instance id.
-        ttl_seconds: How long an acquired lease is valid before it may be stolen
-            by another worker (covers the crash-without-release case).
+        ttl_seconds: How long a lease stays valid after its holder last extended it.
+            The holder extends each lease it has acquired every third of this until
+            it releases the lease or is closed, so the TTL bounds how long a lease
+            outlives a holder that stopped without releasing it.
     """
 
     def __init__(
         self,
         store: WorkflowStore,
         owner: str | None = None,
-        ttl_seconds: float = 3600.0,
+        ttl_seconds: float = 300.0,
     ) -> None:
         self._store = store
         self.owner = owner or f"worker-{uuid.uuid4()}"
@@ -68,6 +74,11 @@ class TaskLeaseManager:
         self._backend = detect_backend(getattr(store, "connection_string", "sqlite"))
         self._tenant: str = getattr(store, "tenant", "")
         self._ensure_table()
+        self._renewer = LeaseRenewer(self.renew, ttl_seconds, self.owner)
+
+    def close(self) -> None:
+        """Stop extending held leases. They stay in the table and expire after the TTL."""
+        self._renewer.close()
 
     # -- table management ---------------------------------------------------
 
@@ -126,26 +137,49 @@ class TaskLeaseManager:
         previous lease had expired, or this worker already held it). Returns
         False if another worker holds a non-expired lease.
         """
-        now = _now_ms()
-        expires = now + self.ttl_ms
-        if self._backend == "sqlite":
-            return self._acquire_sqlite(task_id, now, expires)
-        return self._acquire_postgres(task_id, now, expires)
+        acquired = self._acquire_sqlite(task_id) if self._backend == "sqlite" else self._acquire_postgres(task_id)
+        if acquired:
+            self._renewer.hold(task_id)
+        return acquired
 
-    def _acquire_sqlite(self, task_id: str, now: int, expires: int) -> bool:
+    def renew(self, task_id: str) -> bool:
+        """Extend a lease this worker holds to one TTL after its row is locked; False when it no longer holds it.
+
+        PostgreSQL computes an UPDATE's SET values before it waits for the row lock, so the row is locked first.
+        """
+        if self._backend == "sqlite":
+            conn = self._sqlite_connection()
+            with conn:
+                cursor = conn.execute(
+                    f"UPDATE task_leases SET expires_at = {SQLITE_NOW_MS} + ? "
+                    "WHERE task_id = ? AND owner = ? AND stabilize_tenant = ?",
+                    (self.ttl_ms, task_id, self.owner, self._tenant),
+                )
+            return bool(cursor.rowcount == 1)
+        pool = self._pool()
+        held = "task_id = %(task_id)s AND owner = %(owner)s AND stabilize_tenant = %(tenant)s"
+        row = {"ttl": self.ttl_ms, "task_id": task_id, "owner": self.owner, "tenant": pool.tenant}
+        with pool.connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(f"SELECT 1 FROM task_leases WHERE {held} FOR UPDATE", row)
+                cur.execute(f"UPDATE task_leases SET expires_at = {POSTGRES_NOW_MS} + %(ttl)s WHERE {held}", row)
+                renewed = cur.rowcount == 1
+            conn.commit()
+        return bool(renewed)
+
+    def _acquire_sqlite(self, task_id: str) -> bool:
         conn = self._sqlite_connection()
         try:
-            # Single transaction: clear an expired/owned lease, then claim.
             with conn:
                 conn.execute(
                     "DELETE FROM task_leases "
-                    "WHERE task_id = ? AND (expires_at < ? OR owner = ?) AND stabilize_tenant = ?",
-                    (task_id, now, self.owner, self._tenant),
+                    f"WHERE task_id = ? AND (expires_at < {SQLITE_NOW_MS} OR owner = ?) AND stabilize_tenant = ?",
+                    (task_id, self.owner, self._tenant),
                 )
                 conn.execute(
                     "INSERT INTO task_leases (task_id, owner, acquired_at, expires_at, stabilize_tenant) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (task_id, self.owner, now, expires, self._tenant),
+                    f"VALUES (?, ?, {SQLITE_NOW_MS}, {SQLITE_NOW_MS} + ?, ?)",
+                    (task_id, self.owner, self.ttl_ms, self._tenant),
                 )
         except sqlite3.IntegrityError:
             held = conn.execute("SELECT stabilize_tenant FROM task_leases WHERE task_id = ?", (task_id,)).fetchone()
@@ -154,23 +188,23 @@ class TaskLeaseManager:
         else:
             return True
 
-    def _acquire_postgres(self, task_id: str, now: int, expires: int) -> bool:
+    def _acquire_postgres(self, task_id: str) -> bool:
         pool = self._pool()
         with pool.connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    """
+                    f"""
                     INSERT INTO task_leases (task_id, owner, acquired_at, expires_at, stabilize_tenant)
-                    VALUES (%(task_id)s, %(owner)s, %(now)s, %(expires)s, %(tenant)s)
+                    VALUES (%(task_id)s, %(owner)s, {POSTGRES_NOW_MS}, {POSTGRES_NOW_MS} + %(ttl)s, %(tenant)s)
                     ON CONFLICT (task_id) DO UPDATE
                         SET owner = EXCLUDED.owner,
-                            acquired_at = EXCLUDED.acquired_at,
-                            expires_at = EXCLUDED.expires_at
-                        WHERE (task_leases.expires_at < %(now)s OR task_leases.owner = %(owner)s)
+                            acquired_at = {POSTGRES_NOW_MS},
+                            expires_at = {POSTGRES_NOW_MS} + %(ttl)s
+                        WHERE (task_leases.expires_at < {POSTGRES_NOW_MS} OR task_leases.owner = %(owner)s)
                           AND task_leases.stabilize_tenant = EXCLUDED.stabilize_tenant
                     RETURNING owner
                     """,
-                    {"task_id": task_id, "owner": self.owner, "now": now, "expires": expires, "tenant": pool.tenant},
+                    {"task_id": task_id, "owner": self.owner, "ttl": self.ttl_ms, "tenant": pool.tenant},
                 )
                 row = cur.fetchone()
                 if row is None:
@@ -189,6 +223,7 @@ class TaskLeaseManager:
 
     def release(self, task_id: str) -> None:
         """Release the lease for a task if this worker holds it."""
+        self._renewer.drop(task_id)
         if self._backend == "sqlite":
             conn = self._sqlite_connection()
             with conn:

@@ -28,6 +28,9 @@ The public API of stabilize, as of 0.34.0, is:
 * from 0.37.0, ``Orchestrator.add_multi_instance``, ``stabilize.errors.MultiInstanceRefusedError`` and
   its five ``refusal`` values, and the join stage ``<parent ref_id>_mi_join`` that
   ``MultiInstanceBuilder.create_dynamic`` returns;
+* from 0.38.0, the ``wake_after`` and ``wake_signal`` arguments of ``TaskResult.suspend``,
+  ``stabilize.stages.builder.TimerStageBuilder`` and the stage type ``timer``, and
+  ``TaskLeaseManager.close`` and ``TaskLeaseManager.renew``;
 * tenancy mode, the ``stabilize_tenant`` column, ``Workflow.tenant``,
   ``stabilize.current_tenant()`` and the ``tenant`` argument of every store,
   queue and event store;
@@ -151,7 +154,7 @@ they are stated as measured, not as aspirations.
   handled again. Records older than ``processed_messages_max_age_hours`` are
   removed by the retention sweep.
 * **A task's side effects can repeat in these situations**, and only these:
-  a worker's lock renewal fails for longer than the queue's ``lock_duration``
+  none of a worker's lock renewals lands for a whole ``lock_duration``
   (another worker then takes the message; enable the task lease to exclude
   this); a worker dies after the task's side effect and before its result
   commits; a task returns ``RUNNING`` and is polled again, by design; a task

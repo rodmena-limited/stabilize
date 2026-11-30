@@ -11,7 +11,12 @@ from stabilize.models.stage import StageExecution
 from stabilize.models.status import WorkflowStatus
 from stabilize.models.task import TaskExecution
 from stabilize.models.workflow import Workflow
-from stabilize.persistence.committed_marks import clear_committed, consume_committed, record_committed
+from stabilize.persistence.committed_marks import (
+    begin_delivery,
+    consume_committed,
+    end_delivery,
+    record_committed,
+)
 from stabilize.queue.messages import StartWorkflow
 
 pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")
@@ -22,9 +27,16 @@ class _NoOp(Task):
         return TaskResult.success()
 
 
+def _commit_in_a_delivery(message_id: str) -> None:
+    begin_delivery()
+    try:
+        record_committed([message_id])
+    finally:
+        end_delivery()
+
+
 def test_consume_is_exact_and_one_shot() -> None:
-    clear_committed()
-    record_committed(["m1"])
+    _commit_in_a_delivery("m1")
     assert consume_committed("m2") is False
     assert consume_committed("m1") is True
     assert consume_committed("m1") is False
@@ -87,7 +99,8 @@ def test_handler_that_did_not_mark_is_still_marked_by_the_processor() -> None:
 
 def test_a_stale_committed_id_does_not_suppress_a_different_message() -> None:
     store = _CountingStore()
-    record_committed(["m-stale"])
+    _commit_in_a_delivery("m-stale")
+    assert consume_committed("m-other") is False
     _processor_with(_Handler(commits_mark=False), store)._handle_message(_message("m-new"))
     assert store.marked == ["m-new"]
 

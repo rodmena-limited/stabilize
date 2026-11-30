@@ -1,0 +1,12 @@
+test-id: tests/test_sqlite_lock_at_write_time.py::test_a_lock_extended_after_waiting_for_the_write_lock_lasts_the_whole_duration
+--- a/src/stabilize/queue/sqlite/queue.py
++++ b/src/stabilize/queue/sqlite/queue.py
+@@ -210,7 +210,7 @@
+         cursor = conn.execute(
+             f"UPDATE {self.table_name} SET locked_until = {LOCK_UNTIL} WHERE id = :id{_FENCE}{_TENANT}",
+             {
+-                "lock_for": lock_for(duration or self.lock_duration),
++                "lock_for": lock_for((duration or self.lock_duration) * -1),
+                 "id": msg_id,
+                 "attempts": getattr(message, "attempts", None),
+                 "tenant": self.tenant,

@@ -1,5 +1,95 @@
 # Changelog
 
+## [0.38.0] - 2026-11-30
+
+fingerpost-api, CI and PenPost probed 0.37.0 on the day it was published and reported what they
+found. Each claim was reproduced on the published 0.37.0 before it was fixed (#132 to #137). Two more
+faults turned up in CI while this release was being tested (#138, #139). No schema change is needed, and
+0.37.0 can be upgraded to 0.38.0 directly. Four behaviours change, and the upgrade notes below list
+them.
+
+### Fixed
+
+- **An OR-split that matches nothing starts no conditioned branch (#135).** When every condition was
+  false, the engine started the first downstream stage the store returned, although that stage's own
+  condition was false. It did the same when no condition could be evaluated. The conditioned branches
+  are now all SKIPPED and the workflow carries on, as it already did for the branches a partial match
+  leaves out. A downstream stage with no condition is still started.
+
+- **A recovery pass no longer loads each live workflow on its own (#132).** A pass loaded every
+  RUNNING and NOT_STARTED workflow in full twice, then asked the queue about each task and stage with
+  one statement apiece. On PostgreSQL a pass over 300 waiting workflows took 4.7 s in CI, and PenPost
+  measured 78 s for 10,000. A pass now reads a page of 500 workflows with a fixed number of statements
+  and asks the queue once per page which executions, stages and tasks have a queued message. It loads
+  a workflow on its own only when that page shows a message must be pushed.
+
+- **`start()` polls before the first recovery pass has ended (#132).** With `recover_on_start` the
+  processor ran the pass first and began polling when it finished. The pass now runs beside polling.
+
+- **Delivery state no longer grows on threads that handle no message (#134).** A push from
+  `Task.execute`, and a transaction that pushed from an application thread such as
+  `Orchestrator.start`, added an entry to a per-thread list that only a processor thread ever cleared.
+  The list grew for the life of the thread. The engine now records these only while a delivery is
+  being handled on the thread.
+
+- **A task lease lasts as long as its task (#136).** A lease was taken for 3600 s and never extended.
+  A task that ran longer lost its lease while running, and a lease left by a worker that had stopped
+  kept its task from running again for up to an hour. The holder now extends each lease every third of
+  the TTL while the task runs, and the default TTL is 300 s. The skip of a `RunTask` whose lease is
+  held is logged at INFO.
+
+- **A stage typed `timer` waits (#137).** `noop` and `wait` each had a stage builder and `timer` had
+  none. A stage of type `timer` with no task completed at once, and the stage after it ran early. The
+  task guide already showed such a stage as a timer. `TimerStageBuilder` now gives it a `TimerTask`.
+
+- **A SQLite queue lock and a task lease run from when they are written (#138).** `SqliteQueue` read
+  the clock before a claim or a lock extension waited for the database's write lock. A claim that
+  waited longer than `lock_duration` handed out a message whose lock had already ended, and the next
+  poll delivered it again. A claim that had read a message as unlocked also took it after its holder's
+  extension had landed. The lock now runs from the time the write executes, and a claim leaves a
+  message whose lock is in force by then. `TaskLeaseManager` had the same fault on both backends and
+  now reads the database's clock inside the statement. With the default 60 s lock it took a 30 s wait
+  to show. The PostgreSQL queue already used `NOW()` in the statement.
+
+- **The lock heartbeat renews every third of the lock duration (#139).** It renewed every half, and one
+  renewal delayed by more than half the lock lost it. A renewal can now be two thirds of
+  `lock_duration` late, 40 s with the default 60 s lock. `lock_heartbeat_interval_seconds` still
+  overrides the interval.
+
+- **Comments that promised what the code did not do (#133).** `stabilize.audit` listed cancel, pause
+  and override events it does not write. A comment in the processor config named a
+  `RunTaskHandler(task_lease=...)` argument that does not exist.
+
+### Added
+
+- **`TaskResult.suspend(wake_after=..., wake_signal=...)`.** The engine queues a wake for the stage in
+  the transaction that stores it SUSPENDED. The task runs again with `_signal_name` equal to
+  `wake_signal` and `_signal_data` equal to `{}`. A signal that resumes the stage first cancels the
+  wake, and recovery re-issues a wake that is due and has no queued message.
+- **`TaskLeaseManager.renew` and `TaskLeaseManager.close`.**
+- **`stabilize.stages.builder.TimerStageBuilder`.**
+
+### Changed
+
+- The flow control guide states what `keepWaitingPipelines` does: with the default, `False`, a freed
+  slot starts the waiting workflows that fit and cancels the others.
+
+### Upgrade notes
+
+- **OR-split.** A workflow that relied on the first branch running when no condition matched now runs
+  no conditioned branch. Give the fallback stage no condition.
+- **Timer stages.** A taskless stage of type `timer` now waits for `until` or `duration_seconds` and
+  fails when it has neither. If you used `timer` as a label for an empty stage, change its type to
+  `noop`.
+- **Task lease.** The default `STABILIZE_TASK_LEASE_TTL_SECONDS` is 300, down from 3600. A 0.38.0
+  worker times a lease by the database's clock and a 0.37.0 worker by its own. While both run, keep
+  the workers' clocks within a few seconds of the database's.
+- **`start()`.** Code that expects recovery to have finished when `start()` returns should call
+  `processor.run_recovery()` first.
+- **Mixed fleets.** A 0.37.0 processor delivers a wake as an ordinary signal: it does not drop a wake
+  left by an earlier suspension, and it passes the engine's token to the task in `_signal_data`.
+  Upgrade every processor before a task uses `wake_after`.
+
 ## [0.37.0] - 2026-11-30
 
 Dynamic multi-instance stages (WCP-15) did not do what the pattern describes. A report listed six

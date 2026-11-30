@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Any
+
+from stabilize.queue.pending_targets import PendingTargets
 
 if TYPE_CHECKING:
     import sqlite3
@@ -60,6 +63,26 @@ class SqliteQueueLookupsMixin:
             .fetchone()
         )
         return row is not None
+
+    def pending_targets(self, execution_ids: list[str]) -> PendingTargets:
+        """The execution, stage and task ids named by the queued messages of *execution_ids*."""
+        targets = PendingTargets()
+        if not execution_ids:
+            return targets
+        rows = (
+            self._get_connection()
+            .execute(
+                "SELECT json_extract(payload, '$.execution_id'), json_extract(payload, '$.stage_id'), "
+                f"json_extract(payload, '$.task_id') FROM {self.table_name} "
+                "WHERE CASE WHEN json_valid(payload) THEN json_extract(payload, '$.execution_id') END "
+                "IN (SELECT value FROM json_each(?)) AND stabilize_tenant = ?",
+                (json.dumps(list(execution_ids)), self.tenant),
+            )
+            .fetchall()
+        )
+        for row in rows:
+            targets.add(row[0], row[1], row[2])
+        return targets
 
     def purge_workflow(self, execution_id: str) -> int:
         """Delete every queued and dead-lettered message for one workflow."""

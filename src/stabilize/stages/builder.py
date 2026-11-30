@@ -169,6 +169,24 @@ class WaitStageBuilder(StageDefinitionBuilder):
         ]
 
 
+class TimerStageBuilder(StageDefinitionBuilder):
+    """Builder for timer stages: one TimerTask that reads until or duration_seconds from the stage context."""
+
+    @property
+    def type(self) -> str:
+        return "timer"
+
+    def build_tasks(self, stage: StageExecution) -> list[TaskExecution]:
+        return [
+            TaskExecution.create(
+                name="Timer",
+                implementing_class="TimerTask",
+                stage_start=True,
+                stage_end=True,
+            ),
+        ]
+
+
 logger = logging.getLogger(__name__)
 
 STRICT_STAGE_TYPE_ENV = "STABILIZE_STRICT_STAGE_TYPES"
@@ -232,6 +250,7 @@ class StageDefinitionBuilderFactory:
         # Register built-in builders
         self.register(NoOpStageBuilder())
         self.register(WaitStageBuilder())
+        self.register(TimerStageBuilder())
 
     def register(self, builder: StageDefinitionBuilder) -> None:
         """Register a stage definition builder.

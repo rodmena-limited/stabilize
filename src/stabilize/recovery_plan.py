@@ -7,8 +7,10 @@ handled) names the task, the stage or the workflow.
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING, Any
 
+from stabilize.handlers.suspend_wake import due_wake
 from stabilize.models.stage.completion_records import recorded_completion
 from stabilize.models.stage.stage import CLAIM_MESSAGE
 from stabilize.models.status import WorkflowStatus
@@ -118,11 +120,14 @@ def _plan_running_stage(
 
 
 def _plan_suspended_stage(workflow: Workflow, stage: StageExecution, queue: Queue, store: Any) -> list[Message]:
-    """A SignalStage for the oldest unconsumed signal row of a suspended stage nothing is about to deliver to."""
-    pending = getattr(store, "pending_signals", None)
-    if not callable(pending) or queue.has_pending_message_for_stage(stage.id):
+    """What a suspended stage with no queued message is owed: its oldest unconsumed signal row, else its due wake."""
+    if queue.has_pending_message_for_stage(stage.id):
         return []
-    rows = pending(workflow.id, stage.ref_id)
+    pending = getattr(store, "pending_signals", None)
+    rows = pending(workflow.id, stage.ref_id) if callable(pending) else []
+    if not rows:
+        wake = due_wake(stage, workflow.type.value, int(time.time() * 1000))
+        return [wake] if wake is not None else []
     return [
         SignalStage(
             execution_type=workflow.type.value,

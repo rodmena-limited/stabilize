@@ -172,3 +172,9 @@ because a lease that runs out has the same effect.
 
 A shorter ``lock_duration`` also resumes work sooner. Its cost is that a database failover longer than
 the lock makes every running message visible to another worker.
+
+While a handler runs, the processor renews its message's lock every third of ``lock_duration``, which
+is every 20 s with the default. Up to 0.37.0 it renewed every half. A renewal can therefore land up to
+two thirds of ``lock_duration`` late, 40 s with the default, before the lock ends and the message is
+delivered to another worker. Set ``lock_heartbeat_interval_seconds`` on the processor config to choose
+the interval yourself.

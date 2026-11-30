@@ -1,15 +1,10 @@
-"""Audit logging for Stabilize.
+"""Audit log lines for Stabilize.
 
-Provides an immutable, structured audit trail for compliance-critical operations.
-Audits are distinct from operational logs:
-- Operational logs: Debugging, performance, errors (for engineers)
-- Audit logs: "Who did what and when" (for compliance/security officers)
-
-Events recorded:
-- Workflow creation/start
-- Workflow cancellation/pause/resume
-- Critical configuration changes
-- Manual overrides (skip stage, force success)
+``audit()`` writes one structured line through the configured AuditLogger. The engine
+calls it when a workflow starts, from handlers/start_workflow.py and, for a workflow that
+waited for a concurrency slot, from handlers/start_waiting_workflows.py. It writes no line
+for cancellation, pause, resume or skip. The event store records those
+(stabilize.events).
 """
 
 from __future__ import annotations

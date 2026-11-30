@@ -38,6 +38,7 @@ from stabilize.models.status import WorkflowStatus
 from stabilize.persistence.committed_marks import delivery_exempt
 from stabilize.queue.ownership import DEFAULT_TABLE, queue_table_name, workflow_queue_table
 from stabilize.recovery_plan import plan_running_workflow
+from stabilize.recovery_scan import scan
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -129,6 +130,7 @@ class WorkflowRecovery:
         self.batch_size = batch_size
         self.page_size = 500
         self._cutoff_ms = 0
+        self._decided: dict[str, RecoveryResult] = {}
 
     def recover_pending_workflows(
         self,
@@ -290,21 +292,19 @@ class WorkflowRecovery:
             ids = candidates(own_table, after_id, self.page_size)
             if not ids:
                 return
-            for workflow_id in ids:
-                try:
-                    workflow = self.store.retrieve(workflow_id)
-                except Exception as e:
-                    logger.warning("Recovery could not load workflow %s: %s", workflow_id, e)
-                    continue
+            self._decided = {}
+            for workflow, decided in scan(self.store, self.queue, ids, self._stale):
                 if application is not None and workflow.application != application:
                     continue
+                if decided is not None:
+                    self._decided[workflow.id] = decided
                 yield workflow
             after_id = ids[-1]
 
-    def _stale(self, workflow: Workflow) -> RecoveryResult | None:
+    def _stale(self, workflow: Workflow, store: Any = None) -> RecoveryResult | None:
         from stabilize.recovery_age import workflow_activity_ms
 
-        activity = workflow_activity_ms(workflow, self.store)
+        activity = workflow_activity_ms(workflow, self.store if store is None else store)
         if activity is not None and activity < self._cutoff_ms:
             age_hours = (int(time.time() * 1000) - activity) / 3_600_000
             return RecoveryResult(
@@ -375,15 +375,10 @@ class WorkflowRecovery:
         return RecoveryResult(workflow_id=workflow.id, status="recovered", message="Re-queued workflow start")
 
     def _recover_workflow(self, workflow: Workflow) -> RecoveryResult:
-        """Recover a single workflow.
-
-        Args:
-            workflow: The workflow to recover
-
-        Returns:
-            RecoveryResult describing what happened
-        """
-        # Check if workflow is actually in a state needing recovery
+        """Recover one workflow: the result its page settled, else an examination under the recovery lock."""
+        decided = self._decided.pop(workflow.id, None)
+        if decided is not None:
+            return decided
         if workflow.status.is_complete:
             return RecoveryResult(
                 workflow_id=workflow.id,

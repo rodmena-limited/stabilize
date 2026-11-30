@@ -1,0 +1,12 @@
+test-id: tests/test_or_split_no_match.py::test_what_follows_the_skipped_branches_is_skipped_and_the_workflow_ends
+--- a/src/stabilize/handlers/complete_stage/split_logic.py
++++ b/src/stabilize/handlers/complete_stage/split_logic.py
+@@ -65,7 +65,7 @@
+                 if result:
+                     activated.append(downstream)
+                 else:
+-                    skipped.append(downstream)
++                    activated.append(downstream)
+             except ExpressionError:
+                 logger.warning(
+                     "Failed to evaluate split condition '%s' for downstream %s, skipping",

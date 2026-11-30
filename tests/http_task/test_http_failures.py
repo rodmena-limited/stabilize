@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import socket
+import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -77,6 +78,11 @@ class CountingServer(ThreadingHTTPServer):
     def get_request(self) -> Any:
         self.accepted += 1
         return super().get_request()
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
 
 
 @pytest.fixture

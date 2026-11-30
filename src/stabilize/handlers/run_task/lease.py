@@ -24,13 +24,15 @@ def build_task_lease(repository: WorkflowStore) -> TaskLeaseManager | None:
 
     from stabilize.persistence.task_lease import TaskLeaseManager, TaskLeaseUnavailableError
 
-    raw_ttl = os.environ.get("STABILIZE_TASK_LEASE_TTL_SECONDS", "3600")
+    raw_ttl = os.environ.get("STABILIZE_TASK_LEASE_TTL_SECONDS", "300")
     try:
         ttl = float(raw_ttl)
+        if ttl <= 0:
+            raise ValueError(raw_ttl)
     except ValueError as e:
         raise TaskLeaseUnavailableError(
             f"STABILIZE_TASK_LEASE is set but STABILIZE_TASK_LEASE_TTL_SECONDS={raw_ttl!r} "
-            "is not a number, so single-execution leasing cannot be configured"
+            "is not a positive number, so single-execution leasing cannot be configured"
         ) from e
 
     try:

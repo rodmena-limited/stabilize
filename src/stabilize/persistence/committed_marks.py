@@ -54,8 +54,10 @@ def _state() -> _Delivery:
 
 
 def record_committed(message_ids: Iterable[str], pushed: bool = False) -> None:
-    """Record a committed transaction: the ids it marked processed, and whether it pushed."""
+    """Record a committed transaction of the delivery being handled on this thread: its marks, and whether it pushed."""
     state = _state()
+    if not state.active:
+        return
     marked = tuple(message_ids)
     state.marked.update(marked)
     if pushed:
@@ -63,9 +65,9 @@ def record_committed(message_ids: Iterable[str], pushed: bool = False) -> None:
 
 
 def record_bare_push(message_type: str) -> None:
-    """Record a push made on the queue's own connection, outside any store transaction."""
+    """Record a push made on the queue's own connection while a delivery is handled on this thread."""
     state = _state()
-    if state.exempt == 0:
+    if state.active and state.exempt == 0:
         state.bare_pushes.append(message_type)
 
 
