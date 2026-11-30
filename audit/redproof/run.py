@@ -26,7 +26,9 @@ from tests.mg_support import require_gate_cluster  # noqa: E402
 
 PER_LINE_CAP = 12
 PER_TEST_TRIES = 30
-BATCH_CAP = 400
+BATCH_CAP = 60
+BROAD_EVERY = 4
+FALLBACK_SHARE = 1 / 3
 SPECIFIC_BATCH = 50
 PG = os.environ.get("REDPROOF_PG", "postgresql://postgres:gate@127.0.0.1:55432")
 PYTHON = os.environ.get("REDPROOF_PYTHON", sys.executable)
@@ -345,7 +347,7 @@ def prove(out: Path, workers: int, budget_s: float) -> None:
                 counter["n"] += 1
                 recent = state.broad_results[-5:]
                 paying = len(recent) < 5 or sorted(recent)[2] >= 10
-                broad = counter["n"] % 2 == 1 and paying
+                broad = counter["n"] % BROAD_EVERY == 1 and paying
             picked = state.pick(broad)
             if picked is None:
                 return
@@ -458,7 +460,7 @@ def main() -> int:
         import fallback
 
         state = State(a.out)
-        fallback.run(state, a.out, a.workers, a.budget_hours * 3600, try_mutant, wait_host, log)
+        fallback.run(state, a.out, a.workers, a.budget_hours * 3600 * FALLBACK_SHARE, try_mutant, wait_host, log)
         report(a.out, state)
     if a.command == "export-known":
         import replay
