@@ -262,6 +262,8 @@ jobs:
         run: uv venv .old && uv pip install -p .old/bin/python --no-cache --refresh 'stabilize[postgres,cli,observability]==0.34.6' pytest && uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
       - name: Installed old package is the published one
         run: .old/bin/python -c "import stabilize, sys; print(stabilize.__version__, stabilize.__file__); sys.exit(0 if stabilize.__version__ == '0.34.6' and 'site-packages' in stabilize.__file__ else 1)"
+      - name: Every round trip of one workflow on this checkout (#117)
+        run: STABILIZE_CIRCUIT_BREAKER_ENABLED=false STABILIZE_PROBE_DSN="$DATABASE_URL" .venv/bin/python audit/evaluations/bench_trace.py
       - name: Benchmark on published 0.34.6
         run: STABILIZE_CIRCUIT_BREAKER_ENABLED=false STABILIZE_PROBE_DSN="$DATABASE_URL" .old/bin/python audit/evaluations/bench_processor.py --out bench-old.json
       - name: Benchmark on this checkout, with two and four processes
