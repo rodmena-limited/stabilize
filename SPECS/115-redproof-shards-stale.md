@@ -46,3 +46,23 @@ because 54 proofs for four shards of 90 minutes puts 2280 tests about 40 passes 
 rest, for the reason given above.
 
 Not measured yet: how many proofs a pass yields with this search.
+
+## First pass with the corrected search (pipeline 7723, 2026-12-01)
+
+The four shards proved 1211 tests through the search: 164 new, and 3 known proofs were not confirmed for the
+second pass in a row and are removed from the list. Violations went from 2280 to 2141. Each shard took 97 to
+105 minutes of 130.
+
+- 478 picks, of which 31 proved a test. 1644 of 2239 unproven tests still had 0 mutants tried, because a pick
+  took 18 to 53 seconds.
+- The picks landed on fixture code: `persistence/connection.py`, `queue/sqlite/schema.py`, and the `clear`
+  functions of the queues that fixtures call in teardown. The coverage map joins the setup, call and teardown
+  contexts of a test, so the line the fewest tests execute is often one that only a fixture reaches.
+
+Changed: the baseline also writes `coverage_call.json`, the tests that executed each line in their call phase
+(pytest-cov's `|run` context). A narrow pick takes the mutant on the target's call-phase lines that the fewest
+tests execute in their call phase, and runs it against those tests. It uses the all-phase map only for a target
+with no untried mutant on a call-phase line. The baseline stops with an error when no line is recorded under a
+call phase.
+
+Not measured yet: the yield of a pass with the call-phase map.

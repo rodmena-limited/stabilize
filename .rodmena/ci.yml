@@ -305,7 +305,7 @@ jobs:
           export PROBE_PG_STOP="su postgres -c '/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -m fast -w stop'"
           export PROBE_PG_START="su postgres -c '/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -l /tmp/pg-restart.log -w start'"
           bad=0
-          for probe in probe_task_lease_under_contention probe_sigkill_before_ack probe_sigkill_mid_chain probe_two_processes_execute_once probe_heartbeat_survives_blip probe_lost_message_recovery probe_recovery_pass_cost probe_processor_stop_bounded probe_mixed_fleet probe_stop_during_outage; do
+          for probe in probe_task_lease_under_contention probe_sigkill_before_ack probe_sigkill_mid_chain probe_timer_and_split_survive_kill probe_two_processes_execute_once probe_heartbeat_survives_blip probe_lost_message_recovery probe_recovery_pass_cost probe_processor_stop_bounded probe_mixed_fleet probe_stop_during_outage; do
             echo "=================================================================== $probe"
             .venv/bin/python "audit/evaluations/$probe.py"; rc=$?
             echo "--- $probe: exit $rc"
@@ -415,7 +415,7 @@ jobs:
     needs: [lint, tests]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
-    timeout_minutes: 60
+    timeout_minutes: 80
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
@@ -437,7 +437,7 @@ jobs:
     needs: [lint, tests]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
-    timeout_minutes: 60
+    timeout_minutes: 80
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
@@ -459,7 +459,7 @@ jobs:
     needs: [lint, tests]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
-    timeout_minutes: 60
+    timeout_minutes: 80
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |

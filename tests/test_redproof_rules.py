@@ -285,6 +285,27 @@ def test_the_narrow_search_runs_a_parametrized_tests_siblings_before_other_tests
     assert set(siblings) <= set(ids), f"{len(set(siblings) - set(ids))} of the target's siblings were left out"
 
 
+def test_the_narrow_search_prefers_a_line_the_test_executes_in_its_call_phase(tmp_path: Path) -> None:
+    from search import State
+
+    source = tmp_path / "ws-0" / "src" / "stabilize"
+    source.mkdir(parents=True)
+    (source / "x.py").write_text("def fixture(a, b):\n    return a == b\n\n\ndef subject(a, b):\n    return a > b\n")
+    tests = [f"tests/test_d.py::test_{n:03d}" for n in range(30)]
+    target = tests[0]
+    (tmp_path / "baseline.json").write_text(json.dumps({t: {"outcome": "passed"} for t in tests}))
+    (tmp_path / "coverage_map.json").write_text(
+        json.dumps({"src/stabilize/x.py:2": [target], "src/stabilize/x.py:6": tests})
+    )
+    (tmp_path / "coverage_call.json").write_text(json.dumps({"src/stabilize/x.py:6": tests}))
+    picked = State(tmp_path).pick(False)
+    assert picked is not None
+    mutant, ids, chosen = picked
+    assert chosen == target
+    assert mutant.line == 6, f"the search chose line {mutant.line}, which the test executes only outside its call phase"
+    assert ids == tests
+
+
 def test_the_fallback_leaves_export_list_strings_alone(tmp_path: Path) -> None:
     from fallback import export_list_lines
 

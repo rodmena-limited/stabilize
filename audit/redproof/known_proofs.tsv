@@ -18,7 +18,6 @@ tests/events/test_event_coverage.py::test_task_retry_is_recorded	src/stabilize/e
 tests/events/test_event_store.py::TestEventQuery::test_default_values	src/stabilize/events/store/interface.py:EventQuery:bool-const:1566bfbd9d:0
 tests/events/test_event_store.py::TestSqliteEventStore::test_append_assigns_sequence	src/stabilize/events/store/sqlite/events.py:SqliteEventStoreMixin.append:return-none:0a421848bf:0
 tests/events/test_event_store.py::TestSqliteEventStore::test_append_increments_sequence	src/stabilize/events/store/sqlite/events.py:SqliteEventStoreMixin.append:return-none:0a421848bf:0
-tests/events/test_event_store.py::TestSqliteEventStore::test_get_events_for_workflow	src/stabilize/persistence/connection.py:SingletonMeta.reset:cmp-flip:4963d4c263:0
 tests/events/test_events.py::TestEvent::test_event_from_dict	src/stabilize/events/base.py:Event.from_dict:return-none:b697928050:0
 tests/events/test_events.py::TestEvent::test_event_has_id	src/stabilize/events/base.py:_generate_event_id:return-none:ed2456e0d7:0
 tests/events/test_events.py::TestEvent::test_event_has_timestamp	src/stabilize/events/base.py:_utc_now:return-none:018b5a6af5:0
@@ -74,16 +73,23 @@ tests/http_task/test_http_failures.py::test_a_restarted_stage_that_succeeds_show
 tests/http_task/test_http_failures.py::test_a_status_the_stage_does_not_accept_is_http_status	src/stabilize/tasks/result.py:TaskResult.terminal:str-const:ae0415a694:0
 tests/http_task/test_http_failures.py::test_an_address_refused_before_the_request_is_a_blocked_address	src/stabilize/tasks/result.py:TaskResult.terminal:str-const:ae0415a694:0
 tests/http_task/test_http_failures.py::test_no_answer_within_the_timeout_is_a_timeout	src/stabilize/tasks/result.py:TaskResult.terminal:str-const:ae0415a694:0
+tests/http_task/test_http_keep_alive.py::test_a_body_over_the_cap_closes_its_connection_and_the_next_answer_is_clean	src/stabilize/tasks/http/task.py:HTTPTask._execute:str-const:4d714bbe9c:0
 tests/http_task/test_http_keep_alive.py::test_a_chunked_answer_and_a_head_answer_leave_the_connection_kept	src/stabilize/tasks/http/kept.py:KeptSession.body_read:bool-const:1566bfbd9d:0
+tests/http_task/test_http_keep_alive.py::test_a_connection_idle_for_longer_than_the_limit_is_not_used_again	src/stabilize/tasks/http/task.py:HTTPTask._execute:str-const:4d714bbe9c:0
+tests/http_task/test_http_keep_alive.py::test_a_connection_the_server_closed_without_saying_is_not_used_again	src/stabilize/tasks/http/task.py:HTTPTask._execute:str-const:4d714bbe9c:0
 tests/http_task/test_http_keep_alive.py::test_a_connection_the_server_said_it_would_close_is_not_kept	src/stabilize/tasks/http/kept.py:spent:bool-const:6339bb21d2:0
 tests/http_task/test_http_keep_alive.py::test_a_failed_status_whose_body_was_read_leaves_the_connection_kept	src/stabilize/tasks/http/kept.py:KeptSession.body_read:bool-const:1566bfbd9d:0
 tests/http_task/test_http_keep_alive.py::test_a_forked_process_does_not_use_its_parents_kept_connections	src/stabilize/tasks/http/kept.py:KeptConnections._own_process:cond-negate:79fdeb0cf5:0
+tests/http_task/test_http_keep_alive.py::test_a_get_on_a_dead_kept_connection_is_sent_again_on_a_new_one	src/stabilize/tasks/http/task.py:HTTPTask._execute:str-const:4d714bbe9c:0
+tests/http_task/test_http_keep_alive.py::test_a_kept_connection_made_without_the_address_check_never_serves_a_checked_request	src/stabilize/tasks/http/task.py:HTTPTask._execute:str-const:4d714bbe9c:0
 tests/http_task/test_http_keep_alive.py::test_a_post_after_a_get_gets_its_own_answer_on_the_kept_connection	src/stabilize/tasks/http/kept.py:KeptSession.body_read:bool-const:1566bfbd9d:0
 tests/http_task/test_http_keep_alive.py::test_a_post_on_a_dead_kept_connection_is_reported_and_not_sent_again	src/stabilize/tasks/http/kept.py:KeptSession.body_read:bool-const:1566bfbd9d:0
+tests/http_task/test_http_keep_alive.py::test_a_truncated_body_closes_its_connection	src/stabilize/tasks/http/task.py:HTTPTask._execute:str-const:4d714bbe9c:0
 tests/http_task/test_http_keep_alive.py::test_five_requests_to_one_host_use_one_connection	src/stabilize/tasks/http/kept.py:KeptSession.body_read:bool-const:1566bfbd9d:0
 tests/http_task/test_http_keep_alive.py::test_no_more_idle_connections_are_kept_than_the_limit	src/stabilize/tasks/http/kept.py:KeptSession.handlers.KeptHTTPHandler:base-drop:8e20faffeb:0
 tests/http_task/test_http_keep_alive.py::test_requests_in_threads_each_get_their_own_answer	src/stabilize/tasks/http/kept.py:KeptSession.handlers.KeptHTTPHandler:base-drop:8e20faffeb:0
 tests/http_task/test_http_keep_alive.py::test_two_redirected_requests_open_two_connections_and_not_four	src/stabilize/tasks/http/kept.py:KeptSession.body_read:bool-const:1566bfbd9d:0
+tests/http_task/test_http_keep_alive.py::test_without_keep_alive_each_request_opens_a_connection	src/stabilize/tasks/http/task.py:HTTPTask._execute:str-const:4d714bbe9c:0
 tests/http_task/test_http_requests.py::TestAuthentication::test_basic_auth	src/stabilize/tasks/result.py:TaskResult.success:return-none:196b24fcdf:0
 tests/http_task/test_http_requests.py::TestAuthentication::test_bearer_token	src/stabilize/tasks/result.py:TaskResult.success:return-none:196b24fcdf:0
 tests/http_task/test_http_requests.py::TestBasicRequests::test_delete_request	src/stabilize/tasks/result.py:TaskResult.success:return-none:196b24fcdf:0
@@ -118,6 +124,10 @@ tests/http_task/test_http_responses.py::TestRedirects::test_redirect_followed	sr
 tests/http_task/test_http_responses.py::TestResponseSizeLimits::test_max_response_size	src/stabilize/tasks/result.py:TaskResult.terminal:return-none:e53945f379:0
 tests/http_task/test_http_responses.py::TestRetries::test_retry_on_503	src/stabilize/tasks/result.py:TaskResult.terminal:return-none:e53945f379:0
 tests/http_task/test_http_responses.py::TestSSLConfiguration::test_verify_ssl_disabled	src/stabilize/tasks/result.py:TaskResult.terminal:return-none:e53945f379:0
+tests/http_task/test_http_restart_request.py::test_a_jump_into_a_failed_http_stage_sends_the_declared_headers_and_the_body_the_jump_sets	src/stabilize/tasks/http/request.py:build_request:str-const:8e501d7028:0
+tests/http_task/test_http_restart_request.py::test_a_request_value_changed_between_the_failure_and_the_restart_is_sent	src/stabilize/tasks/http/request.py:build_request:str-const:8e501d7028:0
+tests/http_task/test_http_restart_request.py::test_a_restarted_http_stage_sends_its_declared_body	src/stabilize/tasks/http/request.py:build_request:str-const:8e501d7028:0
+tests/http_task/test_http_restart_request.py::test_a_restarted_http_stage_sends_its_declared_headers_and_not_the_failed_response	src/stabilize/tasks/http/request.py:build_request:str-const:bad6b63c59:0
 tests/stage_data_flow/test_stage_data_flow_docker_http.py::TestDockerTaskDataFlow::test_docker_to_shell_pipeline	src/stabilize/tasks/docker.py:DockerTask.execute:return-none:afca76a2d4:0
 tests/stage_data_flow/test_stage_data_flow_docker_http.py::TestDockerTaskDataFlow::test_shell_to_docker_pipeline	src/stabilize/tasks/docker.py:DockerTask.execute:return-none:afca76a2d4:0
 tests/stage_data_flow/test_stage_data_flow_edge_cases.py::TestDataFlowWithInputs::test_upstream_merged_with_inputs	src/stabilize/models/stage/stage.py:StageExecution.has_execution:bool-const:1566bfbd9d:0
@@ -137,8 +147,13 @@ tests/test_a3_misc_fixes.py::TestHTTPNonIdempotentRetryOptOut::test_post_retry_o
 tests/test_a3_misc_fixes.py::TestRegistryStrictRegistration::test_strict_raises_on_duplicate	src/stabilize/tasks/registry.py:TaskRegistry.register:stmt-drop:f42b125e84:0
 tests/test_a4_triage_fixes.py::TestDockerRunAutoName::test_run_without_name_gets_generated_name	src/stabilize/tasks/docker_commands.py:DockerCommandMixin._build_run_command:str-const:f78c58dd5c:0
 tests/test_a4_triage_fixes.py::TestHTTPResponseContentLength::test_malformed_content_length_does_not_crash	src/stabilize/tasks/result.py:TaskResult.success:return-none:196b24fcdf:0
+tests/test_a4_triage_fixes.py::TestProcessExecutorLargeResult::test_large_result_is_not_misreported_as_timeout	src/stabilize/resilience/process_executor.py:_worker_wrapper:call-drop:4e69bb1de0:0
 tests/test_a4_triage_fixes.py::TestTransientVerificationErrorContext::test_context_update_accepted_and_stored	src/stabilize/errors/verification.py:TransientVerificationError.__init__:bool-flip:5642ccbd9e:0
 tests/test_a4_triage_fixes.py::TestTransientVerificationErrorContext::test_defaults_to_empty_dict	src/stabilize/errors/verification.py:TransientVerificationError.__init__:bool-flip:5642ccbd9e:0
+tests/test_ack_in_transaction.py::test_a_first_delivery_is_not_looked_up_in_processed_messages[postgres]	src/stabilize/persistence/borrow.py:EngineBorrower.__init__:attr-assign-drop:eaa5b65d67:0
+tests/test_ack_in_transaction.py::test_a_handler_called_with_no_delivery_bound_leaves_the_row_to_the_caller[postgres]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_ack_in_transaction.py::test_a_handler_that_marks_nothing_is_still_acknowledged[postgres]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_ack_in_transaction.py::test_the_queue_row_is_gone_when_the_handler_returns[postgres]	src/stabilize/persistence/borrow.py:EngineBorrower.__init__:attr-assign-drop:eaa5b65d67:0
 tests/test_additional_coverage.py::TestStatusTransitions::test_workflow_status_progression[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_additional_coverage.py::TestTaskInterfaceEdgeCases::test_task_with_cancel_handler[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
 tests/test_additional_coverage.py::TestTaskInterfaceEdgeCases::test_task_with_timeout_handler[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
@@ -472,8 +487,68 @@ tests/test_config_versioning.py::TestHandlerConfig::test_get_backoff_config_retu
 tests/test_config_versioning.py::TestResilienceConfig::test_bulkheads_dict	src/stabilize/resilience/config.py:ResilienceConfig.bulkheads_dict:return-none:b1875d9152:0
 tests/test_config_versioning.py::TestResilienceConfig::test_bulkheads_is_tuple	src/stabilize/resilience/config.py:_default_bulkheads:return-none:ec61d0309d:0
 tests/test_config_versioning.py::TestResilienceConfig::test_frozen_instance	src/stabilize/resilience/config.py:ResilienceConfig:bool-const:1566bfbd9d:0
+tests/test_conninfo_parse_redaction.py::test_an_unquoted_password_with_a_space_is_not_echoed[host=127.0.0.1 port=1 dbname=d user=u password=Zq7Sentinel Pw9xK-fragments0]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_an_unquoted_password_with_a_space_is_not_echoed[host=h password=Zq7Sentinel Pw9xK dbname=d-fragments1]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_an_unquoted_password_with_a_space_is_not_echoed[host=h password=ab cd dbname=d-fragments2]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
 tests/test_conninfo_parse_redaction.py::test_detector_can_see_the_secret[postgres!!!://u:Zq7SentinelPw9xK@127.0.0.1:1/db]	src/stabilize/redaction.py:redact_text:return-none:2a1ba2bf0d:0
 tests/test_conninfo_parse_redaction.py::test_detector_can_see_the_secret[postgresql+psycopg://u:Zq7SentinelPw9xK@127.0.0.1:1/db]	src/stabilize/redaction.py:redact_text:return-none:2a1ba2bf0d:0
+tests/test_conninfo_parse_redaction.py::test_keyword_form_is_accepted	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_malformed_dsn_raises_without_the_password[postgres!!!://u:Zq7SentinelPw9xK@127.0.0.1:1/db]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[//u:Zq7Sentinel Pw9xK@/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[//u:Zq7Sentinel Pw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[//u:Zq7SentinelPw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[:///u:Zq7Sentinel Pw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[:///u:Zq7SentinelPw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[://u:Zq7Sentinel Pw9xK@/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[://u:Zq7Sentinel Pw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[://u:Zq7Sentinel Pw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[://u:Zq7SentinelPw9xK@h/d?x=1]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[://u:Zq7SentinelPw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[:/u:Zq7Sentinel Pw9xK@/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[:/u:Zq7Sentinel Pw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[:/u:Zq7SentinelPw9xK@/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[:/u:Zq7SentinelPw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[:u:Zq7Sentinel Pw9xK@/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[:u:Zq7SentinelPw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[:u:Zq7SentinelPw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQL//u:Zq7SentinelPw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQL:///u:Zq7Sentinel Pw9xK@h/d?x=1]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQL://u:Zq7SentinelPw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQL://u:Zq7SentinelPw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQL:/u:Zq7SentinelPw9xK@h/d?x=1]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQL:u:Zq7Sentinel Pw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQL:u:Zq7Sentinel Pw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQL:u:Zq7SentinelPw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQLu:Zq7Sentinel Pw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[POSTGRESQLu:Zq7SentinelPw9xK@/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[pg//u:Zq7SentinelPw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[pg://u:Zq7Sentinel Pw9xK@/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[pg://u:Zq7Sentinel Pw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[pg://u:Zq7SentinelPw9xK@h/d?x=1]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[pg:u:Zq7SentinelPw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[pgu:Zq7SentinelPw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres!!!//u:Zq7Sentinel Pw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres!!!//u:Zq7Sentinel Pw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres!!!:///u:Zq7SentinelPw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres!!!://u:Zq7Sentinel Pw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres!!!:/u:Zq7Sentinel Pw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres!!!:u:Zq7SentinelPw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres//u:Zq7Sentinel Pw9xK@/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres:///u:Zq7Sentinel Pw9xK@h/d?x=1]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres:///u:Zq7Sentinel Pw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres:/u:Zq7Sentinel Pw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgres:u:Zq7Sentinel Pw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresql+asyncpg:///u:Zq7SentinelPw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresql+asyncpg:/u:Zq7SentinelPw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresql+asyncpg:u:Zq7Sentinel Pw9xK@h/d?x=1]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresql//u:Zq7Sentinel Pw9xK@/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresql//u:Zq7Sentinel Pw9xK@h/d?x=1]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresql//u:Zq7SentinelPw9xK@h/d extra]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresql:u:Zq7Sentinel Pw9xK@h/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresql:u:Zq7Sentinel Pw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresqlu:Zq7Sentinel Pw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[postgresu:Zq7Sentinel Pw9xK@h/d?x=1]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
+tests/test_conninfo_parse_redaction.py::test_no_generated_malformed_dsn_echoes_the_password[u:Zq7SentinelPw9xK@h:5432/d]	src/stabilize/persistence/connection.py:SingletonMeta.__call__:return-none:cfb493b277:0
 tests/test_conninfo_parse_redaction.py::test_queue_construction_surfaces_the_redacted_error	src/stabilize/redaction.py:redact_text:return-none:2a1ba2bf0d:0
 tests/test_continuation.py::test_a_chain_yields_after_its_hop_limit[sqlite]	src/stabilize/queue/sqlite/queue.py:SqliteQueue.__init__:attr-assign-drop:27aedce365:0
 tests/test_continuation.py::test_a_delayed_successor_is_never_claimed[sqlite]	src/stabilize/queue/sqlite/queue.py:SqliteQueue.__init__:attr-assign-drop:27aedce365:0
@@ -520,13 +595,17 @@ tests/test_critical_corner_cases_stress.py::TestStressAndBoundaryConditions::tes
 tests/test_critical_corner_cases_stress.py::TestStressAndBoundaryConditions::test_many_tasks_in_single_stage[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_critical_corner_cases_stress.py::TestStressAndBoundaryConditions::test_very_long_stage_name[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_delete_owned_rows.py::test_delete_and_purge_remove_only_that_workflows_rows[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
+tests/test_delete_owned_rows.py::test_delete_and_purge_remove_only_that_workflows_rows[sqlite]	src/stabilize/queue/sqlite/dlq.py:SqliteDLQMixin.dlq_size:return-none:e930794a1a:0
 tests/test_delivery_state_threads.py::test_starting_workflows_from_an_application_thread_leaves_nothing_on_it[postgres]	src/stabilize/persistence/schema_check.py:_shape_for:cond-negate:4bd7945a30:0
+tests/test_delivery_state_threads.py::test_starting_workflows_from_an_application_thread_leaves_nothing_on_it[sqlite]	src/stabilize/queue/sqlite/dlq.py:SqliteDLQMixin.clear_dlq:call-drop:ccb5335dc5:0
 tests/test_diamond_pattern.py::TestOutputMerging::test_merge_winner_is_stable_across_processes	src/stabilize/models/status.py:WorkflowStatus:base-drop:500f020753:0
 tests/test_dlq_atomicity.py::TestDLQAtomicity::test_check_and_move_expired_atomicity[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_dlq_atomicity.py::TestDLQAtomicity::test_concurrent_move_to_dlq_same_message[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_dlq_atomicity.py::TestDLQAtomicity::test_dlq_operations_under_load[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_dlq_atomicity.py::TestDLQAtomicity::test_dlq_operations_under_load[sqlite]	src/stabilize/queue/sqlite/dlq.py:SqliteDLQMixin.dlq_size:return-none:e930794a1a:0
 tests/test_dlq_atomicity.py::TestDLQAtomicity::test_move_to_dlq_basic[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
+tests/test_dlq_atomicity.py::TestDLQAtomicity::test_move_to_dlq_is_atomic_on_crash[postgres]	src/stabilize/queue/dlq.py:dlq_size:return-none:c3364db8f2:0
+tests/test_dlq_atomicity.py::TestDLQAtomicity::test_replay_dlq_is_atomic_on_crash[postgres]	src/stabilize/queue/dlq.py:dlq_size:return-none:c3364db8f2:0
 tests/test_dlq_atomicity.py::TestDLQAtomicity::test_replay_dlq_is_atomic_on_crash[sqlite]	src/stabilize/queue/sqlite/dlq.py:SqliteDLQMixin.dlq_size:return-none:e930794a1a:0
 tests/test_dlq_atomicity.py::TestDLQEdgeCases::test_clear_dlq_while_replay_in_progress[postgres]	src/stabilize/queue/message_contract.py:_adapter_for:cmp-flip:7566b812f5:0
 tests/test_dlq_atomicity.py::TestDLQEdgeCases::test_clear_dlq_while_replay_in_progress[sqlite]	src/stabilize/queue/sqlite/dlq.py:SqliteDLQMixin.clear_dlq:call-drop:fe7c0e47fc:0
@@ -559,6 +638,8 @@ tests/test_dynamic_routing.py::TestTaskResultJumpTo::test_jump_to_with_all_param
 tests/test_dynamic_routing.py::TestTaskResultJumpTo::test_jump_to_with_context	src/stabilize/tasks/result.py:TaskResult.jump_to:bool-flip:a18de7f6a7:0
 tests/test_dynamic_routing.py::TestTaskResultJumpTo::test_jump_to_with_outputs	src/stabilize/tasks/result.py:TaskResult.jump_to:return-none:71f5426922:0
 tests/test_dynamic_routing.py::TestTaskResultJumpTo::test_regular_redirect_has_no_target	src/stabilize/tasks/result.py:TaskResult.redirect:return-none:5fd3dd6c40:0
+tests/test_emitted_events.py::test_a_failed_storing_transaction_leaves_no_status_change_behind[postgres]	src/stabilize/events/store/postgres/store.py:PostgresEventStore.__init__:attr-assign-drop:ee23b4189f:0
+tests/test_engine_columns.py::test_postgres_catalog_equals_the_column_lists	src/stabilize/cli/history_location.py:current_schema:call-drop:325a033b50:0
 tests/test_engine_context_keys.py::test_caller_context_removes_exactly_the_engine_keys	src/stabilize/models/stage/engine_keys.py:caller_context:return-none:4789362c48:0
 tests/test_engine_context_keys.py::test_hidden_keys_are_excluded_from_task_input[_activated_branches]	src/stabilize/tasks/result.py:TaskResult.success:return-none:196b24fcdf:0
 tests/test_engine_context_keys.py::test_hidden_keys_are_excluded_from_task_input[_blocking_failure]	src/stabilize/tasks/result.py:TaskResult.success:return-none:196b24fcdf:0
@@ -622,9 +703,19 @@ tests/test_event_attribution_plumbing.py::test_execute_atomic_runs_during_txn_ho
 tests/test_event_attribution_plumbing.py::test_signal_stage_payload_without_user_still_deserializes	src/stabilize/queue/sqlite/serialization.py:deserialize_message:return-none:3f201832e4:0
 tests/test_event_contract.py::test_an_event_recorded_inside_a_transaction_is_not_reported[postgres]	src/stabilize/persistence/committed_marks.py:recent_defects:return-none:6b1a7520eb:0
 tests/test_event_contract.py::test_an_event_recorded_inside_a_transaction_is_not_reported[sqlite]	src/stabilize/persistence/committed_marks.py:recent_defects:return-none:6b1a7520eb:0
-tests/test_event_contract.py::test_an_event_recorded_outside_a_transaction_is_reported[sqlite]	src/stabilize/persistence/committed_marks.py:clear_recent_defects:call-drop:fd5e38b30d:0
-tests/test_event_contract.py::test_recording_outside_any_delivery_is_not_reported[postgres]	src/stabilize/persistence/committed_marks.py:clear_recent_defects:call-drop:fd5e38b30d:0
 tests/test_event_contract.py::test_recording_outside_any_delivery_is_not_reported[sqlite]	src/stabilize/persistence/committed_marks.py:recent_defects:return-none:6b1a7520eb:0
+tests/test_event_transaction_order.py::test_a_completion_that_rolls_back_leaves_no_event[postgres]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_a_refused_append_commits_neither_the_state_nor_the_successor[postgres-cancel_stage]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_a_refused_append_commits_neither_the_state_nor_the_successor[postgres-start_stage]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_a_refused_append_commits_neither_the_state_nor_the_successor[postgres-start_task]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_a_refused_append_commits_neither_the_state_nor_the_successor[postgres-start_waiting]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_a_refused_append_commits_neither_the_state_nor_the_successor[postgres-start_workflow]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_a_skip_that_rolls_back_leaves_no_event[postgres]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_the_event_is_appended_before_another_connection_can_see_the_successor[postgres-cancel_stage]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_the_event_is_appended_before_another_connection_can_see_the_successor[postgres-start_stage]	src/stabilize/persistence/borrow.py:EngineBorrower.__init__:attr-assign-drop:eaa5b65d67:0
+tests/test_event_transaction_order.py::test_the_event_is_appended_before_another_connection_can_see_the_successor[postgres-start_task]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_the_event_is_appended_before_another_connection_can_see_the_successor[postgres-start_waiting]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
+tests/test_event_transaction_order.py::test_the_event_is_appended_before_another_connection_can_see_the_successor[postgres-start_workflow]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
 tests/test_event_txn_consistency.py::TestCompleteStageNoPhantomEvents::test_failed_completion_txn_leaves_no_phantom_event	src/stabilize/persistence/sqlite/store/workflow_crud.py:SqliteWorkflowCrudMixin.retrieve:call-drop:1a123a8ad1:0
 tests/test_event_upcasting.py::TestGlobalMigrator::test_singleton_identity_and_reset	src/stabilize/events/base.py:get_event_migrator:cmp-flip:d444cc527e:0
 tests/test_event_upcasting.py::TestMigrateSemantics::test_lenient_returns_partial	src/stabilize/events/base.py:get_event_migrator:cmp-flip:d444cc527e:0
@@ -666,11 +757,62 @@ tests/test_jump_fanin_traversal.py::TestGetSkippedStagesWithFanIn::test_forward_
 tests/test_lock_heartbeat.py::TestHeartbeatPreventsDuplicateExecution::test_long_handler_does_not_get_message_redelivered	src/stabilize/queue/sqlite/queue.py:SqliteQueue.__init__:attr-assign-drop:27aedce365:0
 tests/test_message_deduplication_race.py::TestMessageDeduplicationRace::test_claim_message_admits_exactly_one_worker[postgres]	src/stabilize/persistence/schema_check.py:_shape_for:cond-negate:4bd7945a30:0
 tests/test_message_deduplication_race.py::TestMessageDeduplicationRace::test_concurrent_mark_same_message_id[postgres]	src/stabilize/events/txn_scope.py:begin_store_transaction:cmp-flip:c656c93e88:0
+tests/test_mg_tenancy.py::test_disable_refuses_a_schema_with_rows	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_tenancy.py::test_enable_flips_the_record_on_an_empty_schema_and_names_the_stop_rule	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_tenancy.py::test_enable_refuses_a_schema_with_rows_and_changes_nothing	src/stabilize/cli/migrate.py:_take_over:cond-negate:6d26cec834:1
+tests/test_mg_tenancy.py::test_enable_refuses_rows_in_a_custom_queue_table	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_tenancy.py::test_status_reports_single_after_mg_up	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_tenancy.py::test_the_engine_follows_the_flipped_mode	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[10]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[11]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[12]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[13]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[14]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[15]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[16]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[17]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[18]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[19]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[1]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[20]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[21]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[22]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[23]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[24]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[25]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[26]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[2]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[4]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[5]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[6]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[7]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[8]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_mg_up_adoption.py::test_a_schema_without_history_is_adopted_and_completed[9]	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
 tests/test_mg_up_engine_tables.py::test_a_dml_only_runtime_role_can_lease_tasks_after_mg_up	src/stabilize/persistence/factory.py:detect_backend:cond-negate:e46d1fcfd7:0
 tests/test_mg_up_engine_tables.py::test_task_leasing_on_an_old_database_names_mg_up_and_creates_nothing	src/stabilize/persistence/factory.py:detect_backend:cond-negate:e46d1fcfd7:0
 tests/test_mg_up_engine_tables.py::test_the_event_store_constructs_on_a_database_set_up_by_mg_up	src/stabilize/persistence/connection.py:SingletonMeta.__call__:cmp-flip:5bda78709e:0
 tests/test_mg_up_engine_tables.py::test_the_event_store_refusal_names_mg_up	src/stabilize/persistence/connection.py:SingletonMeta.__call__:cmp-flip:5bda78709e:0
 tests/test_mg_up_engine_tables.py::test_the_event_store_tables_follow_the_target_schema	src/stabilize/persistence/connection.py:SingletonMeta.__call__:cmp-flip:5bda78709e:0
+tests/test_mg_up_handoff.py::test_a_held_migration_lock_stops_mg_up_and_releasing_it_lets_mg_up_run	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_handoff.py::test_a_target_schema_named_after_the_connecting_role_is_refused	src/stabilize/cli/migrate.py:_refuse_role_shadow:stmt-drop:278f7d6a66:0
+tests/test_mg_up_handoff.py::test_another_projects_migretti_history_in_the_same_schema_is_refused	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_handoff.py::test_mg_status_reports_migrettis_state_and_creates_nothing	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_handoff.py::test_mg_up_applies_every_migration_through_migretti	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_handoff.py::test_mg_up_keeps_migretti_history_in_the_target_schema	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_handoff.py::test_mg_variables_meant_for_another_project_do_not_redirect_mg_up	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_history_schema.py::test_a_fresh_install_with_a_history_schema_lets_the_host_migrate_after_it	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_history_schema.py::test_a_history_schema_equal_to_the_target_is_refused	src/stabilize/cli/history_location.py:resolve:stmt-drop:6960582ccd:0
+tests/test_mg_up_history_schema.py::test_a_history_schema_of_any_name_is_found_on_later_runs	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_history_schema.py::test_a_history_schema_that_belongs_elsewhere_is_refused	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_history_schema.py::test_a_host_history_without_a_way_to_keep_them_apart_is_refused_naming_the_remedy	src/stabilize/cli/history_location.py:resolve:stmt-drop:725b165000:0
+tests/test_mg_up_history_schema.py::test_an_existing_install_beside_a_host_history_is_taken_over_in_place	src/stabilize/cli/history_location.py:resolve:return-none:3d157d663d:1
+tests/test_mg_up_history_schema.py::test_moving_history_that_already_lives_in_the_target_is_refused	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_history_schema.py::test_the_host_first_then_stabilize_with_a_history_schema	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_history_schema.py::test_two_stabilize_schemas_in_one_database_keep_their_own_histories	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_mg_up_takeover.py::test_a_history_row_for_a_file_stabilize_never_shipped_stops_the_takeover	src/stabilize/cli/legacy_history.py:_check_legacy_rows:call-drop:3a2293b1e8:0
+tests/test_mg_up_takeover.py::test_a_history_row_with_an_unknown_checksum_stops_the_takeover_before_any_change	src/stabilize/cli/legacy_history.py:_check_legacy_rows:call-drop:aa208b641a:0
+tests/test_mg_up_takeover.py::test_an_interrupted_takeover_is_completed_by_the_next_run	src/stabilize/cli/legacy_history.py:plan_takeover:cmp-flip:b792cd7947:1
+tests/test_mg_up_takeover.py::test_retired_and_superseded_history_from_early_releases_is_accepted	src/stabilize/cli/migrate.py:_take_over:call-drop:21949698a8:0
 tests/test_multi_merge.py::test_and_join_over_the_same_graph_still_fires_once[sqlite]	src/stabilize/models/workflow.py:Workflow.initial_stages:not-drop:de3f2a5817:0
 tests/test_multi_merge.py::test_each_upstream_is_consumed_exactly_once[postgres]	src/stabilize/handlers/start_stage/starting.py:StartStageStarting._start_if_ready:not-drop:e5b5235e48:0
 tests/test_multi_merge.py::test_firings_are_archived[sqlite]	src/stabilize/handlers/start_stage/starting.py:StartStageStarting._start_if_ready:not-drop:e5b5235e48:0
@@ -720,6 +862,9 @@ tests/test_poison_message_quarantine.py::test_poison_row_is_quarantined_and_the_
 tests/test_poison_message_quarantine.py::test_poison_row_is_quarantined_and_the_queue_keeps_flowing[postgres-not-an-object]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_poison_message_quarantine.py::test_poison_row_is_quarantined_and_the_queue_keeps_flowing[postgres-unknown-type]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_poison_message_quarantine.py::test_process_all_does_not_raise_on_a_poison_row[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.__init__:attr-assign-drop:6ba304f8d6:0
+tests/test_pool_hooks.py::test_an_on_borrow_error_reaches_the_caller_and_returns_the_connection	src/stabilize/cli/history_location.py:current_schema:call-drop:325a033b50:0
+tests/test_pool_hooks.py::test_on_borrow_runs_on_every_engine_borrow_before_its_statements	src/stabilize/cli/history_location.py:current_schema:call-drop:325a033b50:0
+tests/test_processed_at_zone.py::test_mg_up_refuses_a_foreign_writer_zone_unless_told_which_to_assume	src/stabilize/cli/migrate_zone.py:writer_timezones:bool-flip:b28f57c64d:0
 tests/test_processed_mark_once.py::test_consume_is_exact_and_one_shot	src/stabilize/persistence/committed_marks.py:consume_committed:return-none:f314cbf66d:0
 tests/test_processed_mark_once.py::test_one_stage_workflow_marks_each_message_once_in_postgres	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_processor_wake.py::test_a_committed_push_is_taken_without_waiting_for_the_poll_interval[sqlite]	src/stabilize/queue/sqlite/queue.py:SqliteQueue.__init__:attr-assign-drop:27aedce365:0
@@ -779,17 +924,21 @@ tests/test_recovery_examines_all.py::test_recovery_examines_beyond_batch_size[sq
 tests/test_recovery_examines_all.py::test_retrieve_by_application_honours_start_time_window[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
 tests/test_recovery_pass_cost.py::test_start_polls_while_the_first_recovery_pass_is_still_running[sqlite]	src/stabilize/queue/sqlite/queue.py:SqliteQueue.__init__:attr-assign-drop:27aedce365:0
 tests/test_recovery_window.py::test_raising_the_window_recovers_and_completes_it[postgres]	src/stabilize/models/workflow.py:_generate_execution_id:return-none:ed2456e0d7:0
+tests/test_recovery_window.py::test_raising_the_window_recovers_and_completes_it[sqlite]	src/stabilize/persistence/connection.py:ConnectionManager.get_sqlite_connection:attr-assign-drop:017b2780ce:0
 tests/test_recovery_window.py::test_workflow_started_before_the_window_is_skipped[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
 tests/test_repository.py::TestWorkflowStore::test_cancel_execution[postgres]	src/stabilize/models/workflow.py:_generate_execution_id:return-none:ed2456e0d7:0
 tests/test_repository.py::TestWorkflowStore::test_dag_with_requisites[postgres]	src/stabilize/models/workflow.py:_generate_execution_id:return-none:ed2456e0d7:0
 tests/test_repository.py::TestWorkflowStore::test_health_check[sqlite]	src/stabilize/persistence/sqlite/store/store.py:SqliteWorkflowStore.is_healthy:str-const:5ab95c3b83:0
 tests/test_repository.py::TestWorkflowStore::test_json_context_roundtrip[postgres]	src/stabilize/models/workflow.py:_generate_execution_id:return-none:ed2456e0d7:0
 tests/test_repository.py::TestWorkflowStore::test_json_context_roundtrip[sqlite]	src/stabilize/persistence/sqlite/store/workflow_crud.py:SqliteWorkflowCrudMixin.retrieve:call-drop:1a123a8ad1:0
+tests/test_repository.py::TestWorkflowStore::test_pause_and_resume[postgres]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineCursor.execute:return-none:0f8fe5797f:0
+tests/test_repository.py::TestWorkflowStore::test_retrieve_by_application[postgres]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineCursor.execute:return-none:0f8fe5797f:0
 tests/test_repository.py::TestWorkflowStore::test_store_and_retrieve_execution[postgres]	src/stabilize/models/workflow.py:_generate_execution_id:return-none:ed2456e0d7:0
 tests/test_repository.py::TestWorkflowStore::test_store_and_retrieve_execution[sqlite]	src/stabilize/persistence/sqlite/store/workflow_crud.py:SqliteWorkflowCrudMixin.retrieve:call-drop:1a123a8ad1:0
 tests/test_repository.py::TestWorkflowStore::test_store_execution_with_tasks[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
 tests/test_repository.py::TestWorkflowStore::test_store_execution_with_tasks[sqlite]	src/stabilize/persistence/sqlite/store/workflow_crud.py:SqliteWorkflowCrudMixin.retrieve:call-drop:1a123a8ad1:0
 tests/test_repository.py::TestWorkflowStore::test_store_stage[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
+tests/test_repository.py::TestWorkflowStore::test_update_status[postgres]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineCursor.execute:return-none:0f8fe5797f:0
 tests/test_requeue_marks_source.py::test_failed_processed_mark_after_requeue_does_not_fork[postgres-flaky]	src/stabilize/models/workflow.py:Workflow.initial_stages:not-drop:de3f2a5817:0
 tests/test_requeue_marks_source.py::test_failed_processed_mark_after_requeue_does_not_fork[postgres-poller]	src/stabilize/models/workflow.py:Workflow.initial_stages:not-drop:de3f2a5817:0
 tests/test_requeue_marks_source.py::test_failed_processed_mark_after_requeue_does_not_fork[sqlite-flaky]	src/stabilize/models/workflow.py:Workflow.initial_stages:not-drop:de3f2a5817:0
@@ -982,6 +1131,7 @@ tests/test_submit_time_dag_validation.py::TestValidGraphsStillPass::test_single_
 tests/test_subscription_cursor.py::test_a_full_batch_does_not_skip_the_rest[sqlite]	src/stabilize/persistence/connection.py:ConnectionManager.get_sqlite_connection:attr-assign-drop:017b2780ce:0
 tests/test_subscription_cursor.py::test_a_sequence_start_delivers_everything_after_it[sqlite]	src/stabilize/persistence/connection.py:ConnectionManager.get_sqlite_connection:attr-assign-drop:017b2780ce:0
 tests/test_subscription_cursor.py::test_latest_delivers_the_new_event_and_skips_nothing_after_creation[sqlite]	src/stabilize/persistence/connection.py:ConnectionManager.get_sqlite_connection:attr-assign-drop:017b2780ce:0
+tests/test_subscription_cursor.py::test_the_cli_purges_events_and_counts_first	src/stabilize/cli/main.py:main:cmp-flip:eb6db26582:0
 tests/test_synthetic_stage_edge_cases.py::TestSyntheticStageEdgeCases::test_nested_synthetic_stages[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_synthetic_stage_edge_cases.py::TestSyntheticStageOrdering::test_after_stage_runs_after_main_tasks[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
 tests/test_synthetic_stage_edge_cases.py::TestSyntheticStageOrdering::test_before_stage_runs_before_main_tasks[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
@@ -995,6 +1145,7 @@ tests/test_task_after_failure.py::test_no_task_starts_after_a_task_fails_its_sta
 tests/test_task_after_failure.py::test_no_task_starts_after_a_task_fails_its_stage[postgres-stopped]	src/stabilize/models/workflow.py:_generate_execution_id:return-none:ed2456e0d7:0
 tests/test_task_after_failure.py::test_no_task_starts_after_a_task_fails_its_stage[postgres-terminal]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
 tests/test_task_after_failure.py::test_no_task_starts_after_a_task_fails_its_stage[sqlite-canceled]	src/stabilize/queue/sqlite/queue.py:SqliteQueue.__init__:attr-assign-drop:cb284f1d28:0
+tests/test_task_after_failure.py::test_no_task_starts_after_a_task_fails_its_stage[sqlite-continue-on-failure-terminal]	src/stabilize/queue/sqlite/queue.py:SqliteQueue.__init__:attr-assign-drop:a76281093e:0
 tests/test_task_after_failure.py::test_no_task_starts_after_a_task_fails_its_stage[sqlite-raises]	src/stabilize/persistence/sqlite/store/workflow_crud.py:SqliteWorkflowCrudMixin.retrieve:call-drop:1a123a8ad1:0
 tests/test_task_after_failure.py::test_no_task_starts_after_a_task_fails_its_stage[sqlite-stopped]	src/stabilize/persistence/sqlite/store/workflow_crud.py:SqliteWorkflowCrudMixin.retrieve:call-drop:1a123a8ad1:0
 tests/test_task_after_failure.py::test_no_task_starts_after_a_task_fails_its_stage[sqlite-terminal]	src/stabilize/persistence/sqlite/store/workflow_crud.py:SqliteWorkflowCrudMixin.retrieve:call-drop:1a123a8ad1:0
@@ -1008,7 +1159,16 @@ tests/test_task_dirty_writes.py::test_a_task_changed_and_changed_back_is_persist
 tests/test_task_dirty_writes.py::test_only_the_changed_task_is_written[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
 tests/test_task_dirty_writes.py::test_storing_a_stage_leaves_unchanged_task_rows_alone[postgres]	src/stabilize/models/workflow.py:_generate_execution_id:return-none:ed2456e0d7:0
 tests/test_task_lease.py::TestRunTaskHandlerLeaseWiring::test_normal_execution_unaffected_with_lease_enabled[postgres]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
+tests/test_task_lease_renewal.py::test_the_lease_of_a_task_that_runs_longer_than_the_ttl_is_not_taken_while_it_runs[postgres]	src/stabilize/persistence/borrow_hook.py:engine_connection_class.EngineConnection.commit:call-drop:2199ab8387:0
 tests/test_task_lease_renewal.py::test_the_lease_of_a_task_that_runs_longer_than_the_ttl_is_not_taken_while_it_runs[sqlite]	src/stabilize/queue/sqlite/queue.py:SqliteQueue.__init__:attr-assign-drop:a76281093e:0
+tests/test_tenant_api.py::test_a_mode_table_with_no_row_is_refused_not_defaulted	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_tenant_api.py::test_a_role_without_select_on_the_mode_table_is_told_the_grant	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_tenant_api.py::test_constructing_a_postgres_store_or_queue_does_not_borrow_a_connection	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_tenant_api.py::test_single_tenant_mode_refuses_a_named_tenant_on_postgres_at_first_use	src/stabilize/cli/adoption.py:read_catalog:call-drop:76ad96f6e9:0
+tests/test_tenant_cli_scope.py::test_prune_signals_needs_a_tenant_choice_in_tenancy_mode	src/stabilize/persistence/postgres/store.py:PostgresWorkflowStore.__init__:attr-assign-drop:6f8df9ab81:0
+tests/test_tenant_cli_scope.py::test_setup_ddl_matches_the_mg_up_catalog	src/stabilize/cli/migrate.py:_take_over:cmp-flip:ebdb7c6301:1
+tests/test_tenant_events_scope.py::test_mg_queue_table_creates_a_fenced_custom_queue	src/stabilize/cli/main.py:main:call-drop:70e94778b3:0
+tests/test_tenant_schema.py::test_mg_up_leaves_the_column_and_the_seeded_mode_row_in_postgres	src/stabilize/cli/history_location.py:current_schema:call-drop:325a033b50:0
 tests/test_tenant_schema_check.py::test_a_sqlite_file_missing_its_fence_is_repaired_at_first_use	src/stabilize/persistence/sqlite/tenant_schema.py:ensure_tenant_schema:call-drop:ccb5335dc5:1
 tests/test_thread_safety.py::TestConnectionManagerEdgeCases::test_thread_safe_singleton_creation	src/stabilize/persistence/connection.py:SingletonMeta.__call__:cmp-flip:5bda78709e:0
 tests/test_thread_safety.py::TestSQLiteThreadSafety::test_concurrent_writes_file_db	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0
@@ -1046,5 +1206,6 @@ tests/test_workflow_control_flow_patterns_readiness.py::TestModelFields::test_st
 tests/test_workflow_control_flow_patterns_sync.py::TestTransientTrigger::test_transient_signal_delivered_when_suspended[postgres]	src/stabilize/queue/postgres.py:PostgresQueue.push:call-drop:cf557b16fe:1
 tests/test_workflow_status_guard.py::test_handlers_completing_one_workflow_at_once_complete_it_once[sqlite-2]	src/stabilize/persistence/connection.py:ConnectionManager.get_sqlite_connection:attr-assign-drop:017b2780ce:0
 tests/test_workflow_status_guard.py::test_handlers_completing_one_workflow_at_once_complete_it_once[sqlite-4]	src/stabilize/persistence/connection.py:ConnectionManager.get_sqlite_connection:attr-assign-drop:017b2780ce:0
+tests/test_workflow_status_guard.py::test_two_deliveries_starting_one_workflow_at_once_start_it_once[sqlite]	src/stabilize/events/store/sqlite/store.py:SqliteEventStore.__init__:call-drop:788c4d6d26:0
 tests/test_zombie_stage_recovery.py::TestZombieStageRecovery::test_zombie_running_stage_is_replanned_not_wedged[postgres]	src/stabilize/handlers/start_stage/starting.py:StartStageStarting._start_if_ready:not-drop:e5b5235e48:0
 tests/test_zombie_stage_recovery.py::TestZombieStageRecovery::test_zombie_running_stage_is_replanned_not_wedged[sqlite]	src/stabilize/models/stage/enums.py:_generate_stage_id:return-none:ed2456e0d7:0

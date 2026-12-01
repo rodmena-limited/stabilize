@@ -74,10 +74,14 @@ their timings. They passed in each of the 16 runs listed above.
 | 7700 | PostgreSQL | no | 178 | 0.37 s | 0.04 s |
 | 7704 | SQLite | no | 173 | 0.36 s | 0.03 s |
 | 7704 | PostgreSQL | no | 174 | 0.35 s | 0.02 s |
+| 7723 | SQLite | no | 176 | 0.78 s | 0.45 s |
+| 7723 | PostgreSQL | no | 177 | 0.45 s | 0.12 s |
 
-A 1 s lease is lost after a gap of about 0.67 s. Neither run came near it, and neither ran beside a second
-pipeline as 7663 did. The delay behind the failure on 7663 is still not measured. The probe prints these figures
-on each pipeline.
+A 1 s lease is lost when no renewal lands within 1 s of the one before. With renewals a third of a second apart
+that takes a pause of about 0.67 s. On pipeline 7723 two renewals on SQLite started 0.78 s apart and one took
+0.45 s, and the lease was kept. The CI host therefore produces pauses of the size that loses a 1 s lease. That
+fits the failure on 7663 and does not prove its cause, which was on PostgreSQL and was not measured. The 3 s
+lease of the tests tolerates a 2 s pause. The probe prints these figures on each pipeline.
 
 The tests job took between 14.0 and 26.1 minutes over pipelines 7609 to 7704 and was stopped at 32. Its limit
 and that of the Python 3.11 job are 40 minutes now.

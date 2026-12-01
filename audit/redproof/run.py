@@ -169,7 +169,8 @@ def run_pytest(
     return json.loads(result_file.read_text())
 
 
-def coverage_map(out: Path, ws: Path) -> dict[str, list[str]]:
+def coverage_map(out: Path, ws: Path, phase: str | None = None) -> dict[str, list[str]]:
+    """The tests that executed each engine line, in any phase or only in *phase* (setup, run or teardown)."""
     from coverage import CoverageData
 
     data = CoverageData(basename=str(out / ".coverage"))
@@ -182,8 +183,8 @@ def coverage_map(out: Path, ws: Path) -> dict[str, list[str]]:
         rel = "src/stabilize/" + measured.split(marker, 1)[1]
         for lineno, contexts in (data.contexts_by_lineno(measured) or {}).items():
             for ctx in contexts:
-                nodeid = ctx.rsplit("|", 1)[0]
-                if nodeid:
+                nodeid, _, when = ctx.rpartition("|")
+                if nodeid and phase in (None, when):
                     lines[f"{rel}:{lineno}"].add(nodeid)
     return {k: sorted(v) for k, v in lines.items()}
 
@@ -220,6 +221,8 @@ def try_mutant(ws: Path, worker: int, m: Mutant, ids: list[str]) -> tuple[dict[s
 def prove(out: Path, workers: int, budget_s: float) -> None:
     state = State(out)
     log(f"mutants {len(state.mutants)}, passing tests {len(state.passing)}, proven so far {len(state.proven)}")
+    in_call = sum(1 for tests in state.call_cover.values() if tests)
+    log(f"mutants on a line some test executes in its call phase: {in_call}")
     import replay
 
     replay.run(state, out, workers, try_mutant, wait_host, log)
