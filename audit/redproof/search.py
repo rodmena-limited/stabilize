@@ -25,9 +25,6 @@ class State:
         self.passing = {k for k, v in self.baseline.items() if v["outcome"] == "passed"}
         cmap = json.loads((out / "coverage_map.json").read_text())
         self.line_tests = {k: set(v) & self.passing for k, v in cmap.items()}
-        call_file = out / "coverage_call.json"
-        in_call = json.loads(call_file.read_text()) if call_file.exists() else {}
-        call_tests = {k: set(v) & self.passing for k, v in in_call.items()}
         src_root = out / "ws-0" / "src" / "stabilize"
         by_line: dict[str, list[Mutant]] = defaultdict(list)
         for m in all_mutants(src_root):
@@ -35,13 +32,11 @@ class State:
         rng = random.Random(1978)
         self.mutants: dict[str, Mutant] = {}
         self.cover: dict[str, set[str]] = {}
-        self.call_cover: dict[str, set[str]] = {}
         for line_key, ms in by_line.items():
             rng.shuffle(ms)
             for m in ms[:PER_LINE_CAP]:
                 self.mutants[m.key] = m
                 self.cover[m.key] = self.line_tests.get(line_key, set())
-                self.call_cover[m.key] = call_tests.get(line_key, set())
         self.proven: dict[str, str] = {}
         self.tries: dict[str, int] = defaultdict(int)
         self.tried: set[str] = set()
@@ -73,18 +68,15 @@ class State:
     def active(self) -> set[str]:
         return {t for t in self.passing if t not in self.proven and self.tries[t] < PER_TEST_TRIES}
 
-    def _most_specific(self, target: str) -> tuple[str | None, dict[str, set[str]]]:
-        for cover in (self.call_cover, self.cover):
-            best_key, best_rank = None, None
-            for k, cov in cover.items():
-                if k in self.tried or k in self.in_flight or target not in cov:
-                    continue
-                rank = (self.mutants[k].operator in WEAK_OPERATORS, len(cov), k)
-                if best_rank is None or rank < best_rank:
-                    best_key, best_rank = k, rank
-            if best_key is not None:
-                return best_key, cover
-        return None, self.cover
+    def _most_specific(self, target: str) -> str | None:
+        best_key, best_rank = None, None
+        for k, cov in self.cover.items():
+            if k in self.tried or k in self.in_flight or target not in cov:
+                continue
+            rank = (self.mutants[k].operator in WEAK_OPERATORS, len(cov), k)
+            if best_rank is None or rank < best_rank:
+                best_key, best_rank = k, rank
+        return best_key
 
     def _broadest(self, act: set[str]) -> str | None:
         best_key, best_score = None, 0.0
@@ -98,8 +90,8 @@ class State:
                 best_key, best_score = k, score
         return best_key
 
-    def _batch(self, key: str, act: set[str], target: str | None, cover: dict[str, set[str]]) -> list[str]:
-        ids = sorted(cover[key] & act)
+    def _batch(self, key: str, act: set[str], target: str | None) -> list[str]:
+        ids = sorted(self.cover[key] & act)
         if len(ids) <= BATCH_CAP:
             return ids
         if target is None:
@@ -116,27 +108,25 @@ class State:
         with self.lock:
             target: str | None = None
             key: str | None = None
-            cover = self.cover
             while key is None and not broad:
                 act = self.active()
                 if not act:
                     return None
                 target = min(act, key=lambda t: (self.tries[t], t))
-                key, cover = self._most_specific(target)
+                key = self._most_specific(target)
                 if key is None:
                     self.no_candidates.add(target)
                     self.tries[target] = PER_TEST_TRIES
             act = self.active()
             if key is None:
                 target = None
-                cover = self.cover
                 key = self._broadest(act) if act else None
             if key is None:
                 return None
             if target is not None:
                 self.tries[target] += 1
             self.in_flight.add(key)
-            return self.mutants[key], self._batch(key, act, target, cover), target
+            return self.mutants[key], self._batch(key, act, target), target
 
     def record(
         self, m: Mutant, ran: list[str], confirmed: dict[str, str], discarded: bool, target: str | None = None

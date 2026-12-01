@@ -95,13 +95,6 @@ def run(out: Path, workers: int, runner: Any) -> None:
     (out / "baseline.json").write_text(json.dumps(results))
     cmap = runner.coverage_map(out, ws0)
     (out / "coverage_map.json").write_text(json.dumps(cmap))
-    in_call = runner.coverage_map(out, ws0, "run")
-    (out / "coverage_call.json").write_text(json.dumps(in_call))
-    runner.log(f"coverage map: {len(in_call)} of {len(cmap)} lines are executed in the call phase of a test")
-    if not in_call:
-        raise SystemExit(
-            "no line is recorded under the call phase of a test; the search would not know a test's own lines"
-        )
     passing = {k for k, v in results.items() if v["outcome"] == "passed"}
     covered = set().union(*cmap.values()) & passing if cmap else set()
     runner.log(f"coverage map: {len(cmap)} lines, {len(covered)}/{len(passing)} passing tests with at least one line")

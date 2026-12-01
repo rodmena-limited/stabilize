@@ -54,4 +54,11 @@ import PenPost's runtime and cannot run in this harness.
 
 ## Probe
 
-`audit/evaluations/probe_timer_and_split_survive_kill.py`, checks T0 to T4 and S0 to S2. Not run yet.
+`audit/evaluations/probe_timer_and_split_survive_kill.py`, checks T0 to T4 and S0 to S2.
+
+Pipeline 7748, fleet job 37624: every check passed on SQLite and PostgreSQL. The stage after a timer ran once in
+each case, 0.03 to 0.07 s after its time when a worker was up (T0 to T2), 3.37 and 3.40 s after when no worker
+was up at the due second (T3), and 6.35 and 6.40 s after for the timer recovery called stale (T4c). Recovery
+reported a timer 3 s before its time as skipped after 8.6 s idle (T4a) and one 6 s past its time as stale (T4b).
+After a kill between the judge's task and the split, the matching verdict ran both branches once and the other
+verdict left the conditioned branch SKIPPED with 0 executions (S1, S2). No case was PROBE INVALID.

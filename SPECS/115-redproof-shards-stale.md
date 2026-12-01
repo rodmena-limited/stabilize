@@ -66,3 +66,14 @@ with no untried mutant on a call-phase line. The baseline stops with an error wh
 call phase.
 
 Not measured yet: the yield of a pass with the call-phase map.
+
+## The call-phase map did not work (pipeline 7748, reverted)
+
+pytest-cov recorded almost no engine line under a test's `|run` context: 2 of 1478 and 2 of 1060 lines in
+shards 1 and 2, and 0 in shards 3 and 4, which stopped at the baseline's guard after 10 and 12 minutes. The
+coveragerc sets `dynamic_context = test_function` beside pytest-cov's `--cov-context=test`, and I have not found
+out which of the two writes the contexts the map reads. The change is reverted to the search of 247f63c.
+Shards 1 and 2 ran that search in effect and added 63 proofs, so the list holds 1274 rows.
+
+Open: the hit rate of a narrow pick (31 of 478 on pipeline 7723) and the 1644 tests with no mutant tried.
+
