@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import socket
+import struct
 import sys
 import threading
 import time
@@ -83,6 +84,38 @@ class CountingServer(ThreadingHTTPServer):
         if isinstance(sys.exc_info()[1], ConnectionError):
             return
         super().handle_error(request, client_address)
+
+
+class JoinedPlain(ThreadingHTTPServer):
+    daemon_threads = False
+
+
+class JoinedCounting(CountingServer):
+    daemon_threads = False
+
+
+def _stderr_after_a_client_hangs_up(kind: type[ThreadingHTTPServer], capsys: pytest.CaptureFixture[str]) -> str:
+    instance = kind(("127.0.0.1", 0), Routes)
+    threading.Thread(target=instance.serve_forever, daemon=True).start()
+    client = socket.create_connection(("127.0.0.1", instance.server_address[1]))
+    try:
+        client.sendall(b"GET /slow HTTP/1.1\r\nHost: test\r\n\r\n")
+        time.sleep(0.3)
+        client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    finally:
+        client.close()
+        instance.shutdown()
+        instance.server_close()
+    return capsys.readouterr().err
+
+
+def test_the_test_server_writes_nothing_to_stderr_when_a_client_hangs_up(capsys: pytest.CaptureFixture[str]) -> None:
+    plain = _stderr_after_a_client_hangs_up(JoinedPlain, capsys)
+    counting = _stderr_after_a_client_hangs_up(JoinedCounting, capsys)
+    assert "ConnectionResetError" in plain or "BrokenPipeError" in plain, (
+        f"the stock server printed no connection error for a client that hung up, so this run shows nothing: {plain!r}"
+    )
+    assert counting == "", f"the test server wrote to stderr for a client that hung up: {counting!r}"
 
 
 @pytest.fixture

@@ -529,7 +529,12 @@ releases it afterward; a worker that cannot acquire the lease skips the duplicat
 and logs it at INFO.
 
 The worker that holds a lease extends it every third of the TTL while the task
-runs, from 0.38.0. A lease therefore lasts as long as its task, whatever the TTL.
+runs, from 0.38.0. A lease lasts as long as its task while those extensions reach
+the database. A worker that cannot extend a lease for two thirds of the TTL can
+lose it to another worker. When another worker has taken the lease, the first one
+logs an ERROR that names the task and counts ``stabilize.task_lease.lost``, and its
+task keeps running. Set the TTL to several times the longest pause you expect
+between a worker and its database.
 The TTL is how long a lease stays valid after a worker stops without releasing
 it. During that time a re-queued ``RunTask`` for the task is skipped. The task
 runs again within the TTL plus one recovery interval after the worker stopped.

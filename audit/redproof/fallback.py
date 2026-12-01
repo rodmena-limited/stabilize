@@ -79,6 +79,20 @@ def defining_sources(test_file: Path, ws: Path) -> list[str]:
     return sorted({"src/" + f[len(marker) :] for f in files if f.startswith(marker)})
 
 
+def export_list_lines(path: Path) -> set[int]:
+    lines: set[int] = set()
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.Assign):
+            targets: list[Any] = list(node.targets)
+        elif isinstance(node, ast.AnnAssign | ast.AugAssign):
+            targets = [node.target]
+        else:
+            continue
+        if any(isinstance(target, ast.Name) and target.id == "__all__" for target in targets):
+            lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+    return lines
+
+
 def plan(state: Any, ws0: Path) -> list[tuple[Mutant, list[str]]]:
     remaining = sorted(t for t in state.passing if t not in state.proven)
     by_file: dict[str, list[str]] = defaultdict(list)
@@ -92,7 +106,13 @@ def plan(state: Any, ws0: Path) -> list[tuple[Mutant, list[str]]]:
     jobs: list[tuple[Mutant, list[str]]] = []
     for test_file, tests in sorted(by_file.items()):
         sources = sorted(set(imported_sources(ws0 / test_file, src_root)) | set(defining_sources(ws0 / test_file, ws0)))
-        pool = [m for p in sources for m in by_path.get(p, []) if m.key not in state.tried]
+        exports = {p: export_list_lines(ws0 / p) for p in sources}
+        pool = [
+            m
+            for p in sources
+            for m in by_path.get(p, [])
+            if m.key not in state.tried and not (m.operator == "str-const" and m.line in exports[p])
+        ]
         pool.sort(key=lambda m: (f"{m.path}:{m.line}" in covered_lines, OPERATOR_ORDER.get(m.operator, 9), m.key))
         jobs.extend((m, tests) for m in pool[:PER_FILE_MUTANTS])
     return jobs

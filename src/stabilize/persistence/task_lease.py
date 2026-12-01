@@ -12,9 +12,10 @@ correctness guarantee: a worker can still crash after committing a side effect
 but before releasing the lease (the lease then expires and recovery re-queues),
 so tasks with external side effects should still be idempotent.
 
-A holder extends its leases while their tasks run. A lease therefore lasts as
-long as its task, and a worker that stops without releasing leaves each lease
-valid for at most one TTL.
+A holder extends its leases every third of the TTL while their tasks run. A
+holder that cannot extend a lease for two thirds of the TTL can lose it to
+another worker. A worker that stops without releasing leaves each lease valid
+for at most one TTL.
 
 The lease table is created on demand (same pattern as the queue/DLQ tables), so
 enabling the feature requires no migration.
