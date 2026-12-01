@@ -21,7 +21,7 @@ jobs:
     needs: [lint]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
-    timeout_minutes: 30
+    timeout_minutes: 40
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
@@ -65,7 +65,7 @@ jobs:
     needs: [lint]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.12
     services: [postgres]
-    timeout_minutes: 30
+    timeout_minutes: 40
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |

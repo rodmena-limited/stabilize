@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import random
 import shutil
 import signal
 import subprocess
@@ -15,8 +14,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mutants import Mutant, all_mutants, apply  # noqa: E402
+from mutants import Mutant, apply  # noqa: E402
 from proofs import confirm_with_control  # noqa: E402
+from search import State  # noqa: E402
 from shards import shard_suites  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -24,12 +24,8 @@ sys.path.insert(0, str(REPO))
 
 from tests.mg_support import require_gate_cluster  # noqa: E402
 
-PER_LINE_CAP = 12
-PER_TEST_TRIES = 30
-BATCH_CAP = 60
 BROAD_EVERY = 4
 FALLBACK_SHARE = 1 / 3
-SPECIFIC_BATCH = 50
 PG = os.environ.get("REDPROOF_PG", "postgresql://postgres:gate@127.0.0.1:55432")
 PYTHON = os.environ.get("REDPROOF_PYTHON", sys.executable)
 NO_VENV = os.environ.get("REDPROOF_NO_VENV") == "1"
@@ -199,115 +195,6 @@ def baseline(out: Path, workers: int) -> None:
     baseline.run(out, workers, sys.modules[__name__])
 
 
-class State:
-    def __init__(self, out: Path) -> None:
-        self.out = out
-        self.lock = threading.RLock()
-        self.baseline = json.loads((out / "baseline.json").read_text())
-        self.passing = {k for k, v in self.baseline.items() if v["outcome"] == "passed"}
-        cmap = json.loads((out / "coverage_map.json").read_text())
-        self.line_tests = {k: set(v) & self.passing for k, v in cmap.items()}
-        src_root = out / "ws-0" / "src" / "stabilize"
-        by_line: dict[str, list[Mutant]] = defaultdict(list)
-        for m in all_mutants(src_root):
-            by_line[f"{m.path}:{m.line}"].append(m)
-        rng = random.Random(1978)
-        self.mutants: dict[str, Mutant] = {}
-        self.cover: dict[str, set[str]] = {}
-        for line_key, ms in by_line.items():
-            rng.shuffle(ms)
-            for m in ms[:PER_LINE_CAP]:
-                self.mutants[m.key] = m
-                self.cover[m.key] = self.line_tests.get(line_key, set())
-        self.proven: dict[str, str] = {}
-        self.tries: dict[str, int] = defaultdict(int)
-        self.tried: set[str] = set()
-        self.in_flight: set[str] = set()
-        self.no_candidates: set[str] = set()
-        self.file_tries: dict[str, int] = defaultdict(int)
-        self.file_proofs: dict[str, int] = defaultdict(int)
-        self.broad_results: list[int] = []
-        self.file_recent: dict[str, list[int]] = {}
-        self._resume()
-
-    def _resume(self) -> None:
-        proof = self.out / "proof.tsv"
-        if proof.exists():
-            for line in proof.read_text().splitlines()[1:]:
-                nodeid, mkey = line.split("\t")[:2]
-                self.proven[nodeid] = mkey
-                self.file_proofs[mkey.split(":", 1)[0]] += 1
-        tried = self.out / "tried.tsv"
-        if tried.exists():
-            for line in tried.read_text().splitlines():
-                mkey, *ids = line.split("\t")
-                self.tried.add(mkey)
-                self.file_tries[mkey.split(":", 1)[0]] += 1
-                if len(ids) <= SPECIFIC_BATCH:
-                    for t in ids:
-                        self.tries[t] += 1
-
-    def active(self) -> set[str]:
-        return {t for t in self.passing if t not in self.proven and self.tries[t] < PER_TEST_TRIES}
-
-    def pick(self, broad: bool) -> tuple[Mutant, list[str]] | None:
-        with self.lock:
-            act = self.active()
-            if not act:
-                return None
-            best_key, best_score, best_size = None, 0, 0
-            if broad:
-                for k, cov in self.cover.items():
-                    if k in self.tried or k in self.in_flight:
-                        continue
-                    recent = self.file_recent.get(self.mutants[k].path)
-                    weight = 1 + (sum(recent) / len(recent) if recent else 5)
-                    score = len(cov & act) * weight
-                    if score > best_score:
-                        best_key, best_score = k, score
-            else:
-                target = min(act, key=lambda t: (self.tries[t], t))
-                for k, cov in self.cover.items():
-                    if k in self.tried or k in self.in_flight or target not in cov:
-                        continue
-                    if best_key is None or len(cov) < best_size:
-                        best_key, best_size = k, len(cov)
-                if best_key is None:
-                    self.no_candidates.add(target)
-                    self.tries[target] = PER_TEST_TRIES
-                    return self.pick(True) if self.active() else None
-            if best_key is None:
-                return None
-            ids = sorted(self.cover[best_key] & act)
-            if len(ids) > BATCH_CAP:
-                ids = sorted(random.Random(best_key).sample(ids, BATCH_CAP))
-            self.in_flight.add(best_key)
-            return self.mutants[best_key], ids
-
-    def record(self, m: Mutant, ran: list[str], confirmed: dict[str, str], discarded: bool) -> None:
-        with self.lock:
-            self.in_flight.discard(m.key)
-            self.tried.add(m.key)
-            self.file_tries[m.path] += 1
-            with open(self.out / "tried.tsv", "a") as fh:
-                fh.write("\t".join([m.key, *([] if discarded else ran)]) + "\n")
-            if discarded:
-                return
-            if len(ran) <= SPECIFIC_BATCH:
-                for t in ran:
-                    self.tries[t] += 1
-            proof = self.out / "proof.tsv"
-            new = not proof.exists()
-            with open(proof, "a") as fh:
-                if new:
-                    fh.write("test\tmutant\toperator\treplacement\tfailure\n")
-                for t, kind in confirmed.items():
-                    if t not in self.proven:
-                        self.proven[t] = m.key
-                        self.file_proofs[m.path] += 1
-                        fh.write(f"{t}\t{m.stable_key}\t{m.operator}\t{m.replacement[:80]}\t{kind}\n")
-
-
 def try_mutant(ws: Path, worker: int, m: Mutant, ids: list[str]) -> tuple[dict[str, str], bool]:
     """Proofs for *m* among *ids*: red twice with the mutant, green without it, by the test's own check."""
     target = ws / m.path
@@ -351,9 +238,9 @@ def prove(out: Path, workers: int, budget_s: float) -> None:
             picked = state.pick(broad)
             if picked is None:
                 return
-            m, ids = picked
+            m, ids, target = picked
             confirmed, discarded = try_mutant(ws, i, m, ids)
-            state.record(m, ids, confirmed, discarded)
+            state.record(m, ids, confirmed, discarded, target)
             with state.lock:
                 if broad:
                     state.broad_results.append(len(confirmed))

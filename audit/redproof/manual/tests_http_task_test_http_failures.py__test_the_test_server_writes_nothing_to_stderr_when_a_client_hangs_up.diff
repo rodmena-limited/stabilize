@@ -1,0 +1,12 @@
+test-id: tests/http_task/test_http_failures.py::test_the_test_server_writes_nothing_to_stderr_when_a_client_hangs_up
+--- a/tests/http_task/test_http_failures.py
++++ b/tests/http_task/test_http_failures.py
+@@ -81,8 +81,6 @@
+         return super().get_request()
+ 
+     def handle_error(self, request: Any, client_address: Any) -> None:
+-        if isinstance(sys.exc_info()[1], ConnectionError):
+-            return
+         super().handle_error(request, client_address)
+ 
+ 

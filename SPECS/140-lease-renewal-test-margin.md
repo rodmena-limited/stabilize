@@ -62,3 +62,22 @@ Ticket: issuedb #140. No release: nothing here changes how the engine behaves. F
 
 The queue lock tests (`tests/test_sqlite_lock_at_write_time.py`, `tests/test_lock_heartbeat_margin.py`) keep
 their timings. They passed in each of the 16 runs listed above.
+
+## Measured
+
+`probe_task_lease_under_contention` in the fleet job, a 1 s lease held for 60 s while a second owner asked every
+50 ms:
+
+| Pipeline | Backend | Lost | Renewals | Longest gap between renewals | Slowest renewal |
+|---|---|---|---|---|---|
+| 7700 | SQLite | no | 178 | 0.34 s | 0.01 s |
+| 7700 | PostgreSQL | no | 178 | 0.37 s | 0.04 s |
+| 7704 | SQLite | no | 173 | 0.36 s | 0.03 s |
+| 7704 | PostgreSQL | no | 174 | 0.35 s | 0.02 s |
+
+A 1 s lease is lost after a gap of about 0.67 s. Neither run came near it, and neither ran beside a second
+pipeline as 7663 did. The delay behind the failure on 7663 is still not measured. The probe prints these figures
+on each pipeline.
+
+The tests job took between 14.0 and 26.1 minutes over pipelines 7609 to 7704 and was stopped at 32. Its limit
+and that of the Python 3.11 job are 40 minutes now.

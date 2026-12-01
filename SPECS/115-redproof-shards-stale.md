@@ -19,3 +19,30 @@ audit/redproof/known_proofs.tsv (2262 lines) was last changed in a522583 at 0.34
 Synthesis: solution domain mutation testing; concepts a stored proof per test (known_proofs.tsv), replayed first, with a fallback search (audit/redproof/run.py, replay.py, rebaseline.py). No new component. Alternatives: run rebaseline.py in a CI job with a longer budget and commit its artefact, then fix what stays unproven [CHOSEN]; raise the shard timeout and keep searching from scratch each run [REJECTED: 105 minutes already proves 39 percent]; allowlist the unproven tests [REJECTED: 2020 entries would empty the gate]; rebaseline locally [REJECTED: test runs are barred on vm-1].
 
 Related: #112 (manual red-proofs). Not a gate on the 0.34.6 wheel, which the product jobs cover.
+
+## Why most tests had 0 mutants tried (found 2026-12-01, pipeline 7704)
+
+The four shards of pipeline 7704 proved 1047 tests through the search (54 new, 3 known ones not confirmed) and
+left 2280 violations. 2123 of the 2399 unproven tests had 0 mutants tried. About 120 tests had 60 or more.
+
+- The narrow search chose the least-tried unproven test as its target and counted a try only when the batch held
+  50 tests or fewer (`SPECIFIC_BATCH`). The batch cap was 400, then 60 from 8719885. A batch at the cap counted
+  no try, so the target stayed on the first test by name for the whole budget.
+- With more tests on the mutant than the cap, the batch was a random sample that could leave the target out.
+- The search made 768 picks and ran about 44,500 tests against them. 20 picks proved a test.
+- The fallback spent 1309 of its 1582 runs on string constants, many of them `__all__` entries, for 6 proofs.
+
+Changed in `audit/redproof/search.py` (the search state, moved out of `run.py`):
+
+- A narrow pick counts a try for its target when it is made, and the target is in its own batch.
+- The batch takes the target's parametrized siblings first, then tests of the same file, then the rest.
+- Among the untried mutants on the target's lines the search takes the one the fewest tests execute, and takes a
+  string or integer constant only when nothing else is left.
+- A target with no untried mutant on its lines is passed over and the next target is tried in the same pick.
+- The fallback skips string constants inside an `__all__` assignment.
+
+Alternatives. Give each target a turn in the existing search. **Chosen**. Rejected: raise the budget again,
+because 54 proofs for four shards of 90 minutes puts 2280 tests about 40 passes away. Rejected: allowlist the
+rest, for the reason given above.
+
+Not measured yet: how many proofs a pass yields with this search.

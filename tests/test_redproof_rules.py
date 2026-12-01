@@ -229,3 +229,65 @@ def test_combining_shard_data_files_keeps_every_test_context(tmp_path: Path) -> 
     assert cmap["src/stabilize/x.py:1"] == ["tests/t1.py::test_one", "tests/t2.py::test_two"]
     assert cmap["src/stabilize/x.py:2"] == ["tests/t1.py::test_one"]
     assert cmap["src/stabilize/x.py:3"] == ["tests/t2.py::test_two"]
+
+
+def test_the_narrow_search_gives_each_unproven_test_a_turn_and_runs_it(tmp_path: Path) -> None:
+    from search import BATCH_CAP, State
+
+    source = tmp_path / "ws-0" / "src" / "stabilize"
+    source.mkdir(parents=True)
+    (source / "x.py").write_text(
+        textwrap.dedent(
+            """
+            def go(a, b):
+                if a == b:
+                    return 1
+                if a > b:
+                    return 2
+                if not a:
+                    return 3
+                return None
+            """
+        )
+    )
+    tests = [f"tests/test_a.py::test_{n:03d}" for n in range(BATCH_CAP + 40)]
+    (tmp_path / "baseline.json").write_text(json.dumps({t: {"outcome": "passed"} for t in tests}))
+    (tmp_path / "coverage_map.json").write_text(json.dumps({f"src/stabilize/x.py:{n}": tests for n in range(1, 10)}))
+    state = State(tmp_path)
+    turns: list[str] = []
+    for _ in range(5):
+        picked = state.pick(False)
+        assert picked is not None, f"the search stopped after {len(turns)} picks with {len(state.mutants)} mutants"
+        mutant, ids, target = picked
+        assert target is not None and target in ids, f"{target} was chosen and is not among the {len(ids)} tests run"
+        assert len(ids) == BATCH_CAP
+        state.record(mutant, ids, {}, False, target)
+        turns.append(target)
+    assert len(set(turns)) == 5, f"five picks that proved nothing were made for {sorted(set(turns))}"
+    assert sum(1 for t in tests if state.tries[t]) == 5
+
+
+def test_the_narrow_search_runs_a_parametrized_tests_siblings_before_other_tests(tmp_path: Path) -> None:
+    from search import BATCH_CAP, State
+
+    source = tmp_path / "ws-0" / "src" / "stabilize"
+    source.mkdir(parents=True)
+    (source / "x.py").write_text("def go(a, b):\n    return a == b\n")
+    siblings = [f"tests/test_b.py::test_parse[{n:03d}]" for n in range(BATCH_CAP - 10)]
+    others = [f"tests/test_c.py::test_{n:03d}" for n in range(BATCH_CAP)]
+    tests = siblings + others
+    (tmp_path / "baseline.json").write_text(json.dumps({t: {"outcome": "passed"} for t in tests}))
+    (tmp_path / "coverage_map.json").write_text(json.dumps({f"src/stabilize/x.py:{n}": tests for n in range(1, 3)}))
+    picked = State(tmp_path).pick(False)
+    assert picked is not None
+    _, ids, target = picked
+    assert target == siblings[0]
+    assert set(siblings) <= set(ids), f"{len(set(siblings) - set(ids))} of the target's siblings were left out"
+
+
+def test_the_fallback_leaves_export_list_strings_alone(tmp_path: Path) -> None:
+    from fallback import export_list_lines
+
+    module = tmp_path / "m.py"
+    module.write_text('NAME = "kept"\n__all__ = [\n    "A",\n    "B",\n]\nOTHER: str = "kept"\n')
+    assert export_list_lines(module) == {2, 3, 4, 5}
