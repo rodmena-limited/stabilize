@@ -81,6 +81,17 @@ class TestExpressionEvaluator:
         assert evaluate_expression("a or b", ctx) is True
         assert evaluate_expression("not b", ctx) is True
 
+    def test_boolean_operators_short_circuit(self) -> None:
+        assert evaluate_expression("score is not None and score > 5", {"score": None}) is False
+        assert evaluate_expression("score is not None and score > 5", {}) is False
+        assert evaluate_expression("score is None or score > 5", {"score": None}) is True
+        assert evaluate_expression("score is None or score > 5", {}) is True
+        assert evaluate_expression("items is not None and 'a' in items", {}) is False
+        assert evaluate_expression("a and b and c > 0", {"a": True, "b": False, "c": None}) is False
+        assert evaluate_expression("a or b or c > 0", {"a": False, "b": True, "c": None}) is True
+        assert evaluate_expression("score is not None and score > 5", {"score": 10}) is True
+        assert evaluate_expression("score is None or score > 5", {"score": 3}) is False
+
     def test_nested_dict_access(self) -> None:
         ctx = {"config": {"enabled": True, "threshold": 5}}
         assert evaluate_expression("config.enabled", ctx) is True
@@ -318,6 +329,81 @@ class TestORSplit:
         assert a.status == WorkflowStatus.SUCCEEDED
         assert b.status == WorkflowStatus.SKIPPED
         assert c.status == WorkflowStatus.SUCCEEDED
+
+    def test_or_split_short_circuits_guarded_conditions(
+        self, repository: WorkflowStore, queue: Queue, backend: str
+    ) -> None:
+        """OR-split conditions with None guards should short-circuit instead of erroring."""
+        processor, runner, _ = setup_stabilize(
+            repository,
+            queue,
+            extra_tasks={"output": OutputTask},
+        )
+
+        wf = Workflow.create(
+            application="wcp-test",
+            name="or-split-short-circuit",
+            stages=[
+                StageExecution(
+                    ref_id="root",
+                    name="Root (OR-split)",
+                    context={"outputs_to_produce": {"score": None}},
+                    split_type=SplitType.OR,
+                    split_conditions={
+                        "branch_high": "score is not None and score >= 10",
+                        "branch_fallback": "score is None or score < 10",
+                    },
+                    tasks=[
+                        TaskExecution.create(
+                            "Root Task",
+                            "output",
+                            stage_start=True,
+                            stage_end=True,
+                        )
+                    ],
+                ),
+                StageExecution(
+                    ref_id="branch_high",
+                    name="High Score",
+                    requisite_stage_ref_ids={"root"},
+                    context={"outputs_to_produce": {"took_high": True}},
+                    tasks=[
+                        TaskExecution.create(
+                            "High Task",
+                            "output",
+                            stage_start=True,
+                            stage_end=True,
+                        )
+                    ],
+                ),
+                StageExecution(
+                    ref_id="branch_fallback",
+                    name="Fallback",
+                    requisite_stage_ref_ids={"root"},
+                    context={"outputs_to_produce": {"took_fallback": True}},
+                    tasks=[
+                        TaskExecution.create(
+                            "Fallback Task",
+                            "output",
+                            stage_start=True,
+                            stage_end=True,
+                        )
+                    ],
+                ),
+            ],
+        )
+
+        repository.store(wf)
+        runner.start(wf)
+        processor.process_all(timeout=15.0)
+
+        result = repository.retrieve(wf.id)
+        assert result.status == WorkflowStatus.SUCCEEDED
+
+        high = result.stage_by_ref_id("branch_high")
+        fallback = result.stage_by_ref_id("branch_fallback")
+        assert high.status == WorkflowStatus.SKIPPED
+        assert fallback.status == WorkflowStatus.SUCCEEDED
 
 
 # =============================================================================

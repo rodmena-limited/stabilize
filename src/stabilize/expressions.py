@@ -142,11 +142,10 @@ def _eval_node(node: ast.AST, context: dict[str, Any]) -> Any:
         return True
 
     if isinstance(node, ast.BoolOp):
-        values = [_eval_node(v, context) for v in node.values]
         func = _SAFE_BOOL_OPS.get(type(node.op))
         if func is None:
             raise ExpressionError(f"Unsupported boolean operator: {type(node.op).__name__}")
-        return func(values)
+        return func(_eval_node(v, context) for v in node.values)
 
     if isinstance(node, ast.UnaryOp):
         operand = _eval_node(node.operand, context)
