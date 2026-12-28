@@ -35,6 +35,8 @@ _NAMES = re.compile(r"!([A-Za-z_]\w*)(?:\[[@*]\]|[@*])\}", re.ASCII)
 _INDIRECT = re.compile(r"!([A-Za-z_]\w*|\d+|#)\}", re.ASCII)
 _OPERATOR = re.compile(r":[-=+?]|[-=+?]|:|##?|%%?|//?|\^\^?|,,?|~~?|@[A-Za-z]")
 _NUMBER_START = re.compile(r"\s*\(?\s*[-+]?[0-9]")
+_BEHIND_OPERATOR = re.compile(r"[\w./\"'$-]")
+_OVER_LINES = re.compile(r"(?![0-9])(?:[\w./:,%@#-]|\\\n)+")
 _NUL = re.compile(r"\\(?:0{1,3}(?![0-7])|x0{1,2}(?![0-9A-Fa-f])|[uU]0+(?![0-9A-Fa-f])|c@)")
 
 
@@ -87,11 +89,23 @@ class Expansions:
     def at(self, text: str) -> bool:
         return self.text.startswith(text, self.pos)
 
+    def go_on(self) -> None:
+        """Refuse a backslash and a line end here if they stand inside a word or an operator, such as ``((``."""
+        before, end = self.text[self.pos - 1 : self.pos], self.pos
+        while self.text.startswith("\\\n", end):
+            end += 2
+        after = self.text[end : end + 1]
+        if before.strip() and after.strip() and not (before in ";&|(" and _BEHIND_OPERATOR.match(after)):
+            raise UnreadableError("a word or an operator over two lines")
+
     def ended(self) -> bool:
         return self.pos >= len(self.text)
 
-    def word(self, *, pattern: bool = False, expression: bool = False) -> Word:
-        """The word that starts here. *pattern* takes groups such as ``+(a|b)``, and *expression* any group."""
+    def word(self, *, pattern: bool = False, expression: bool = False, argument: bool = False) -> Word:
+        """The word that starts here. *pattern* takes groups such as ``+(a|b)``, and *expression* any group.
+
+        A plain *argument* can go on behind a backslash and a line end.
+        """
         parts: list[Part] = []
         start = self.pos
         while not self.ended():
@@ -102,9 +116,11 @@ class Expansions:
                 self.pos = plain.end()
             elif char == "\\":
                 following = self.text[self.pos + 1 : self.pos + 2]
-                self.pos += 2
                 if following != "\n":
                     parts.append(Part(TEXT, following or "\\", True))
+                elif not (argument and _OVER_LINES.fullmatch(self.text, start, self.pos + 3)):
+                    self.go_on()
+                self.pos += 2
             elif char == MARK or self.placeholder.match(self.text, self.pos):
                 parts.append(self.given("plain"))
             elif char in "$`" or self.at("<(") or self.at(">("):
@@ -265,7 +281,9 @@ class Expansions:
         if name is not None or (following and following in "0123456789@*#?!$-"):
             self.pos = name.end() if name else self.pos + 2
             behind = text[self.pos : self.pos + 1]
-            if self.at("\\\n") or (self.foreign and (behind == "[" or re.match(r":[A-Za-z&]", text[self.pos :]))):
+            if self.at("\\\n"):
+                self.go_on()
+            if self.foreign and (behind == "[" or re.match(r":[A-Za-z&]", text[self.pos :])):
                 raise UnreadableError("an expansion that goes on")
             if self.foreign and following == "#" and (behind in tuple("{@*") or behind.isalnum() or behind == "_"):
                 raise UnreadableError("a length without braces")
@@ -331,6 +349,8 @@ class Expansions:
             raise UnreadableError("an unknown expansion")
         operator = found.group()
         self.pos = found.end()
+        if self.at("\\\n"):
+            raise UnreadableError("an operator over two lines")
         word: Word = ()
         other: Word = ()
         if operator == ":":
@@ -417,6 +437,8 @@ class Expansions:
                 parts += [Part(TEXT, "["), *self.arithmetic("]"), Part(TEXT, "]")]
             elif char == "\\":
                 following = self.text[self.pos + 1 : self.pos + 2]
+                if following == "\n":
+                    self.go_on()
                 parts.append(Part(TEXT, "" if following == "\n" else following, True))
                 self.pos += 2
             elif char == MARK or self.placeholder.match(self.text, self.pos):

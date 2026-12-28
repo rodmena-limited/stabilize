@@ -352,3 +352,14 @@ tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a
 tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a text in front of a text]|the value ran
 tests/test_pool_recovery.py::test_pool_is_back_soon_after_an_outage|the pool had no connection for
 tests/test_pool_recovery.py::test_waiting_borrow_is_served_after_the_attempts_were_given_up|a waiting borrow was not served
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 602]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 605]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 613]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 617]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 622]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 631]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 640]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 652]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 663]|the value ran in
+tests/test_shell_commands.py::test_a_line_that_goes_on_at_any_place_hides_nothing[x={v}; (( x ))]|the value ran in
+tests/test_shell_commands.py::test_a_line_that_goes_on_at_any_place_hides_nothing[export x={v}; bash <<< 'let x']|the value ran in

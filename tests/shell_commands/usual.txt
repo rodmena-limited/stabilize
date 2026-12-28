@@ -163,3 +163,17 @@ costs $5 (net) `x` a[1] $(y)	source venv/bin/activate; pip install x; n=$(wc -l 
 costs $5 (net) `x` a[1] $(y)	apt-get install -y jq curl; curl -d {v} https://x/; n=$(date +%s); echo $((n+1))
 costs $5 (net) `x` a[1] $(y)	docker run --rm app date; git commit -m {v}; n=$(git rev-list --count HEAD); echo $((n+1))
 costs $5 (net) `x` a[1] $(y)	export PATH="/usr/local/bin:/usr/bin:/bin"; cp a b; git commit -m {v}; echo $(( $(date +%s) + 1 ))
+costs $5 (net) `x` a[1] $(y)	git commit \⏎  --allow-empty \⏎  -m {v}; n=$(git rev-list --count HEAD); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	git commit\⏎  --allow-empty\⏎  -m {v}; n=$(date +%s); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	docker run --rm \⏎  -e TITLE={v} \⏎  -v "$PWD:/work" \⏎  registry.example/app:1.2 \⏎  build
+costs $5 (net) `x` a[1] $(y)	printf '[%s]' a\⏎#{v}
+costs $5 (net) `x` a[1] $(y)	ls -l /usr/share/\⏎doc/bash; echo {v}
+costs $5 (net) `x` a[1] $(y)	cd /tmp && \⏎  echo {v} | \⏎  tee out.txt && \⏎  n=$((1 + 1)) && \⏎  echo $n
+costs $5 (net) `x` a[1] $(y)	for f in a \⏎  b \⏎  c; do \⏎  echo "$f" {v}; \⏎done; echo $((1 + \⏎  2))
+costs $5 (net) `x` a[1] $(y)	if [ -f x ] || \⏎   [ -f y ]; then \⏎  echo {v}; \⏎fi; let n=1
+costs $5 (net) `x` a[1] $(y)	printf 'echo "$1"\n' > show.sh; n=$((1+1)); sh show.sh {v} 2>&1
+costs $5 (net) `x` a[1] $(y)	echo "it's done, don't wait" > note.txt; n=$((1+1)); echo {v} >> note.txt
+costs $5 (net) `x` a[1] $(y)	PYTHONPATH=. python3 -m app {v}; n=$(date +%s); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	HOME=/tmp git commit -m {v}; echo $((1+1))
+costs $5 (net) `x` a[1] $(y)	echo {v} | xargs -d '\n' sh -c 'echo "$1"' _
+costs $5 (net) `x` a[1] $(y)	find . -name {v} -exec sh -c 'echo "$1"' _ {} \;

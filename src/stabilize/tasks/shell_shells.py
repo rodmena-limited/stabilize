@@ -12,20 +12,28 @@ from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, OPEN, Held, either, i
 from stabilize.tasks.shell_names import ANY, Argument
 from stabilize.tasks.shell_outputs import options
 from stabilize.tasks.shell_parts import PROCESS, VALUE, EndlessError, UnreadableError
+from stabilize.tasks.shell_spelled import INTEGERS
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
 SHELL = re.compile(r"(?:r?ba|da|a|z|k|mk|pdk|ok|lk|ya|po|hu|fi|c|tc)?sh[-.\d]*")
 _BASH = re.compile(r"(?:(?:r?ba|da|a)?sh)[-.\d]*")
-EVALUATES = re.compile(
+_EVALUATES = re.compile(
     r"\(\(|\$\[|\$\{|\[|@P|(?<![\w-])(?:let|declare|typeset|local|export|readonly|read|mapfile|readarray|getopts|unset"
-    r"|printf|test|wait|PS\d|BASH_ENV|ENV)(?![\w-])"
+    rf"|printf|test|wait|PS\d|BASH_ENV|ENV)(?![\w-])|(?<!\w)(?:{'|'.join(sorted(INTEGERS))})\+?="
 )
+_QUOTED = re.compile(r"\\\n|['\"\\]")
+_CAN_NAME_ANYTHING = re.compile(r"[$`{*?]")
 _START_FILES = (".bashrc", ".bash_profile", ".bash_login", ".profile", ".bash_logout")
 CODE_OPTION = frozenset(("su", "flock", "script", "runuser"))
 CODE_WORDS = frozenset(("watch", "parallel"))
 CODE_INPUT = frozenset(("at", "batch"))
+
+
+def evaluates(text: str) -> bool:
+    """Whether *text* has a word or a sign with which a shell evaluates a text, also one in parts such as ``l'e't``."""
+    return _EVALUATES.search(text) is not None or _EVALUATES.search(_QUOTED.sub("", text)) is not None
 
 
 class Shells(Fields):
@@ -65,7 +73,7 @@ class Shells(Fields):
             found = options(words, "nIjN")
             code = arguments[found.others[0] :] if found.others else ()
             if name == "parallel":
-                if any(one.text is None or EVALUATES.search(one.text) for one in code):
+                if any(one.text is None or evaluates(one.text) for one in code):
                     self.expose(given)
                 self.mark("shifts all")
             self.in_shell("", (Argument(frozenset({ANY}), given, True),), given, lambda: self.code(code))
@@ -142,7 +150,7 @@ class Shells(Fields):
         """
         if self.running:
             return OPEN
-        if code.made or any(EVALUATES.search(text) for text in self.seen):
+        if code.made or any(evaluates(text) for text in self.seen):
             self.expose(code)
         if code.made:
             self.expose(Held(names=ALL_NAMES))
@@ -159,7 +167,7 @@ class Shells(Fields):
                     raise
                 except UnreadableError:
                     self.anytime, self.function, self.fixed, self.input, self.level = state
-                    if EVALUATES.search(text):
+                    if evaluates(text) or _CAN_NAME_ANYTHING.search(text):
                         raise
         finally:
             self.running = False

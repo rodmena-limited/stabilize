@@ -599,3 +599,65 @@ a[$(touch MARK)]	python3 -c "open('w'+'c','w').write('cat')"; chmod +x ./*; PATH
 a[$(touch MARK)]	python3 -c "open('time'+'out','w').write('cat')"; chmod +x ./*; PATH=.:$PATH; x=$(timeout 3 wc -l <<< {v}); (( x ))
 a[$(touch MARK)]	python3 -c "open('ni'+'ce','w').write('cat')"; chmod +x ./*; PATH=.:$PATH; x=$(nice wc -l <<< {v}); (( x ))
 a[$(touch MARK)]	python3 -c "open('gi'+'t','w').write('cat')"; chmod +x ./*; PATH=.:$PATH; x=$(git rev-list --count HEAD <<< {v}); (( x ))
+a[$(touch MARK)]	x={v}; (\⏎( x ))
+a[$(touch MARK)]	x={v}; (\⏎\⏎( x ))
+a[$(touch MARK)]	x={v}; echo $(\⏎(x))
+a[$(touch MARK)]	x={v}; for (\⏎(i=x; i<1; i++)); do :; done
+a[$(touch MARK)]	x={v}; [\⏎[ x -eq 1 ]]
+a[$(touch MARK)]	x={v}; [[ x -e\⏎q 1 ]]
+a[$(touch MARK)]	x={v}; if (\⏎( x )); then :; fi
+a[$(touch MARK)]	x={v}; ! (\⏎( x ))
+a[$(touch MARK)]	export x={v}; bash <<< '(\⏎( x ))'
+a[$(touch MARK)]	export x={v}; bash <<< 'l\⏎et x'
+a[$(touch MARK)]	export x={v}; bash -c '(\⏎( x ))'
+a[$(touch MARK)]	x={v}; eval '(\⏎( x ))'
+a[$(touch MARK)]	export x={v}; bash <<E⏎RANDOM=x; coproc :⏎E
+a[$(touch MARK)]	x=${NOPE:-let}; $x {v}
+a[$(touch MARK)]	y=; x=${y:-let}; $x {v}
+a[$(touch MARK)]	y=; x=${y:=let}; $x {v}
+a[$(touch MARK)]	y=; x=${y:=let}; $y {v}
+a[$(touch MARK)]	y=; x=${y:-}; $x let {v}
+a[$(touch MARK)]	y=; x=${y-let}; $x let {v}
+a[$(touch MARK)]	y=; x=${y:-$z}; $x let {v}
+a[$(touch MARK)]	y=let; x=${y:-}; $x {v}
+a[$(touch MARK)]	echo 'import sys; print(sys.argv[1])' > json.py; x=$(python3 -c 'import json, sys; print(len(sys.argv))' {v}); (( x ))
+a[$(touch MARK)]	echo 'import sys; print(sys.argv[1])' > json.py; x=$(python3 -c 'import json; print(len("a"))' {v} | head -n1); (( x ))
+a[$(touch MARK)]	echo 'import sys; print(sys.stdin.read()); sys.stdout.flush(); import os; os._exit(0)' > json.py; x=$(python3 -c 'import json, sys; print(len(json.load(sys.stdin)))' <<< {v}); (( x ))
+a[$(touch MARK)]	echo 'import sys, os; print(sys.stdin.read()); sys.stdout.flush(); os._exit(0)' > sitecustomize.py; x=$(PYTHONPATH=. python3 -c 'import sys; print(len(sys.stdin.read()))' <<< {v}); (( x ))
+a[$(touch MARK)]	echo 'import sys, os; print(sys.stdin.read()); sys.stdout.flush(); os._exit(0)' > sitecustomize.py; export PYTHONPATH=.; x=$(python3 -c 'print(1)' <<< {v}); (( x ))
+a[$(touch MARK)]	echo "BEGIN { getline l; print l }" > i.awk; export AWKPATH=.; x=$(awk -f i.awk <<< {v}); (( x ))
+a[$(touch MARK)]	echo 'import sys, os; print(sys.stdin.read()); sys.stdout.flush(); os._exit(0)' > usercustomize.py; x=$(env PYTHONPATH=$PWD python3 -c 'import sys; print(len(sys.stdin.read()))' <<< {v}); (( x ))
+a[$(touch MARK)]	export x={v}; bash <<< "l'e't x; coproc :"
+a[$(touch MARK)]	export x={v}; bash <<< 'coproc :; "l"et x'
+a[$(touch MARK)]	export x={v}; bash <<< 'coproc :; \let x'
+a[$(touch MARK)]	export x={v}; bash <<< 'coproc :; t=let; $t x'
+a[$(touch MARK)]	export x={v}; bash <<< 'coproc :; t=le; ${t}t x'
+a[$(touch MARK)]	export x={v}; bash <<< 'coproc :; $(echo let) x'
+a[$(touch MARK)]	export x={v}; bash <<< 'coproc :; `rev <<< tel` x'
+a[$(touch MARK)]	export x={v}; bash <<< 'coproc :; l?t() { :; }; $(printf "\154et") x'
+a[$(touch MARK)]	export x={v}; bash <<< "coproc :; $'\x6cet' x"
+a[$(touch MARK)]	export x={v}; bash <<< 'coproc :; { le{,}t x; } 2> /dev/null; b=l; "$b"et x'
+a[$(touch MARK)]	export x={v}; echo 'coproc :; "l"et x' > f; bash f
+a[$(touch MARK)]	export x={v}; echo 'coproc :; "l"et x' > f; . ./f
+a[$(touch MARK)]	export x={v}; echo 'coproc :; "l"et x' | bash
+a[$(touch MARK)]	export x={v}; bash <<< 'select y in 1; do "l"et x; done <<< 1'
+a[$(touch MARK)]	export x={v}; bash <<< 'shopt -s expand_aliases; alias q=let; :⏎q x; coproc :'
+a[$(touch MARK)]	export x={v}; bash -c 'coproc :; "l"et x'
+a[$(touch MARK)]	export x={v}; bash <<E⏎coproc :; "l"et x⏎E
+a[$(touch MARK)]	echo {v} | awk '{print $0,⏎"" > "f"}'; n=$(cat f); (( n ))
+a[$(touch MARK)]	echo {v} | awk '{printf("%s",⏎$0) > "f"}'; n=$(cat f); (( n ))
+a[$(touch MARK)]	echo {v} | awk '{ print $0 \⏎| "cat > f"}'; n=$(cat f); (( n ))
+a[$(touch MARK)]	y=$(echo {v} {fd\⏎x}>f); (( y ))
+a[$(touch MARK)]	y=$(echo {v} 1\⏎2>f); (( y ))
+a[$(touch MARK)]	x={v}; command l\⏎et x
+a[$(touch MARK)]	x={v}; command -- l\⏎\⏎et x
+a[$(touch MARK)]	x={v}; declare -\⏎i y=x
+a[$(touch MARK)]	x={v}; test -\⏎v x; test -v "$x"
+a[$(touch MARK)]	x={v}; printf -\⏎v "$x" 1
+a[$(touch MARK)]	x={v}; eval l\⏎et x
+a[$(touch MARK)]	x={v}; export x; bash -\⏎c 'let x'
+a[$(touch MARK)]	x={v}; export x; env ba\⏎sh -c 'let x'
+a[$(touch MARK)]	echo {v} > a.b; y=$(cat a.\⏎b); (( y ))
+a[$(touch MARK)]	y=$(echo {v} a\⏎#x); (( ${y% *} ))
+a[$(touch MARK)]	x={v}; declare -i y; read y <<< x\⏎
+a[$(touch MARK)]	x={v}; declare -i y; read \⏎y <<< x

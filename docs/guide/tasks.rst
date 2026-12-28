@@ -99,7 +99,8 @@ anything: ``n=$((n + 1)); echo "$n: {value}"`` takes any text, and so do ``bash 
 function ``run() { "$@"; }`` that is called with ``run git commit -m {value}``. The error names the key and the
 reason. To pass such a value anyway, put it in ``env`` and check it in the command.
 
-Some forms the task does not read, such as a coprocess, ``select``, ``alias``, ``mapfile -C`` or ``${ cmd; }``. It
+Some forms the task does not read, such as a coprocess, ``select``, ``alias``, ``mapfile -C`` or ``${ cmd; }``, or a
+backslash and a line end in the middle of an operator. Behind a word or a blank they are fine. The task
 also stops where shells read a text in different ways, for example at ``((`` in a command for ``dash``. Such a
 command takes values of letters, digits, blanks and harmless punctuation only, and the error says what the task
 could not follow. The same is true of a command whose texts hold each other without an end. The task does not read a
@@ -126,6 +127,11 @@ few harmless characters only.
    ``python3``. That program reads the value as a part of its code. Give the value as an argument, as in
    ``sh -c 'echo "$1"' _ {value}``, or through ``env``. A variable that a program runs as a command, such as
    ``PROMPT_COMMAND``, ``PAGER`` or ``GIT_SSH_COMMAND``, is code as well.
+
+   Some programs build code out of their input themselves: ``xargs -I% sh -c 'echo %'``,
+   ``find -exec sh -c 'echo {}' \;``, the flag ``e`` of ``sed``, ``system()`` in ``awk`` and ``make NAME={value}``.
+   A value that reaches them runs as code too. Let ``xargs`` pass it on as an argument, as in
+   ``xargs -d '\n' sh -c 'echo "$1"' _``.
 
    The same is true of a command that takes its name from the value (``$x`` or ```echo $x``` at the start of
    a command) or that splits the output of a program into options, as in ``[ $(echo "-v $x") ]``. Pass such a

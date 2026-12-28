@@ -53,6 +53,8 @@ class Reader(Expansions):
 
     def blanks(self) -> None:
         start = self.pos
+        if self.at("\\\n"):
+            self.go_on()
         self.pos = _BLANK.match(self.text, self.pos).end()  # type: ignore[union-attr]
         if self.at("#"):
             if start == self.pos and self.text[self.pos - 1 : self.pos] == ")":
@@ -323,8 +325,10 @@ class Reader(Expansions):
             return False
         self.pos = match.end()
         operator = match[2]
-        if self.at("\\\n") or (self.sh and operator in ("&>", "&>>", "<<<")):
-            raise UnreadableError("an operator over two lines or of another shell")
+        if self.sh and operator in ("&>", "&>>", "<<<"):
+            raise UnreadableError("an operator of another shell")
+        if self.at("\\\n"):
+            self.go_on()
         redirect = Redirect(match[1] or "", operator, ())
         if operator in ("<<", "<<-"):
             name = _END_OF_DOCUMENT.match(self.text, self.pos)
@@ -360,7 +364,7 @@ class Reader(Expansions):
                 operator = "+=" if "+" in listed[0] else ""
                 command.words.append((Part(LIST, listed[1], operator=operator, items=self.items()),))
                 continue
-            command.words.append(self.word())
+            command.words.append(self.word(argument=bool(command.words)))
             if len(command.words) == 1:
                 self.check_first(command.words[0])
         if not (command.words or command.assignments or command.redirects):

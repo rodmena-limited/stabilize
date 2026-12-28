@@ -37,6 +37,33 @@ def test_a_hidden_command_does_not_run(command: str, value: str, tmp_path: Path)
     assert result.status is S.TERMINAL and "{v}" in error, error
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "x={v}; (( x ))",
+        "x={v}; let x",
+        "x={v}; [[ x -eq 1 ]]",
+        "x={v}; for ((i=x;i<1;i++)); do :; done",
+        "declare -i y; y={v}",
+        "x={v}; echo $((x)) ${y:x}",
+        "export x={v}; bash <<< 'let x'",
+        'echo {v} > f; x=$(cat f); test -v "$x"',
+        "f() { (( $1 )); }; f {v} 2> e",
+    ],
+)
+def test_a_line_that_goes_on_at_any_place_hides_nothing(command: str, tmp_path: Path) -> None:
+    value = "a[$(touch MARK)]"
+    assert runs_unchecked(command, value, tmp_path), "the hidden command does not run here, the case is empty"
+    for at in range(len(command) + 1):
+        if "{v}" in command[max(at - 2, 0) : at + 2]:
+            continue
+        path = tmp_path / str(at)
+        path.mkdir()
+        text = f"{command[:at]}\\\n{command[at:]}"
+        run(text, path, v=value)
+        assert not any(path.rglob("MARK")), f"the value ran in {text!r}"
+
+
 @pytest.mark.parametrize(("command", "value"), _cases("evaluated_with_more_programs"))
 def test_a_value_for_more_programs_is_refused(command: str, value: str) -> None:
     with pytest.raises(PlaceholderError):
@@ -50,4 +77,4 @@ def test_a_usual_command_takes_its_value(command: str, value: str, environment: 
 
 
 def test_the_lists_are_not_empty() -> None:
-    assert [len(_cases(name)) for name in ("evaluated", "evaluated_with_more_programs", "usual")] >= [600, 40, 160]
+    assert [len(_cases(name)) for name in ("evaluated", "evaluated_with_more_programs", "usual")] >= [660, 50, 175]

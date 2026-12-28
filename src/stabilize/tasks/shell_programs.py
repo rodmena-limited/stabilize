@@ -33,7 +33,7 @@ from stabilize.tasks.shell_outputs import (
     reads_codes,
 )
 from stabilize.tasks.shell_parts import PROCESS, UnreadableError
-from stabilize.tasks.shell_shells import CODE_INPUT, CODE_OPTION, CODE_WORDS, EVALUATES, SHELL, Shells
+from stabilize.tasks.shell_shells import CODE_INPUT, CODE_OPTION, CODE_WORDS, SHELL, Shells, evaluates
 from stabilize.tasks.shell_spelled import PATH
 from stabilize.tasks.shell_texts import NAMES, OPENED, OWN_FILES, OWN_PROCESS, PROMPTS, side_by_side
 
@@ -41,9 +41,21 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 _SHELLS = ("sh", "bash", "dash", "ash", "rbash", "zsh", "ksh", "mksh", "busybox")
-_REACHES_MORE = re.compile(r"ENVIRON|\bARG[VC]|getline|system|FILENAME|\benv\b|\$ENV|\$__|input|print[^;}\n]*[|>]")
+_REACHES_MORE = re.compile(r"ENVIRON|\bARG[VC]|getline|system|FILENAME|\benv\b|\$ENV|\$__|input|print[\s\S]*[|>]")
 _PLACES = ("/bin/", "/usr/bin/", "/usr/local/bin/", "/sbin/", "/usr/sbin/", "/opt/homebrew/bin/")
 _CAN_BE_WRITTEN = re.compile(r"\A(?![/" + LOADED + r"])|\A[/.]*(?:tmp|var/tmp|dev|proc)\b|\.\.")
+_LOADED = {
+    re.compile(program): (re.compile(names), re.compile(files))
+    for program, names, files in (
+        (r".*", r"(?:LD_|DYLD_)(?!LIBRARY_PATH).*|GCONV_PATH|LOCPATH", r".*\.so"),
+        (r"python[\d.]*", r"PYTHON.*|HOME", r".*\.(?:py|pth)"),
+        (r"jq", r"HOME", r".*\.jq"),
+        (r"curl", r"CURL_.*|HOME|XDG_.*", r".*curlrc"),
+        (r"git", r"GIT_.*|HOME|XDG_.*", r"\.?git.*|config"),
+        (r"[gmn]?awk", r"G?AWK.*", r".*\.awk"),
+        (r"[ef]?grep|zgrep", r"GREP_.*", r"grep"),
+    )
+}
 _ASSIGNS = re.compile(r"(\w+)=")
 _IN_OPTION = re.compile(r"\A(?:--[\w-]+=|-\w*?[oO](?=.))")
 _WRAPPERS = {"env": "uSCP", "timeout": "ks", "nice": "n", "nohup": "", "stdbuf": "ioe", "setsid": "", "busybox": "",
@@ -110,25 +122,39 @@ class Programs(Shells):
         return either(output, started) if started != NOTHING else output
 
     def is_own(self, name: str) -> bool:
-        """Whether a program can be another one than its name says.
+        """Whether a program can do something else than its name says.
 
-        The command can make a file with that name, or look for programs in a directory that it can write into.
+        The command can make a file with that name, look for programs in a directory that it can write into, or give the
+        program code or settings to load.
         """
+        if "/" in name and (not name.startswith(_PLACES) or can_be(name, "..")):
+            return True
+        used = [mark.partition(" ")[2] for mark in self.marks if mark.startswith(("made ", "file "))]
+        if self.loads_own(name.rpartition("/")[2], used):
+            return True
         if "/" in name:
-            return not name.startswith(_PLACES) or can_be(name, "..")
+            return any(can_be_file(name, one) for one in used if is_known(one.rpartition("/")[2]))
         given = set(self.environment.get("PATH", PATH).split(":"))
         if "named any" in self.marks or any(place[:1] != "/" for place in given):
             return True
         places = {place for text in self.spelled.get("PATH", ()) for place in text.split(":")}
         if any(_CAN_BE_WRITTEN.search(place) or not is_known(place) for place in places - given):
             return True
-        used = [mark.partition(" ")[2] for mark in self.marks if mark.startswith(("made ", "file "))]
         begins = tuple(f"{place}/" for place in given)
         made = [one for one in used if can_be_file(name, one)]
         if not places:
             made = [one for one in made if is_known(one.rpartition("/")[2]) or one.startswith(begins)]
         used += [mark.removeprefix("enters ") for mark in self.marks if mark.startswith("enters ")]
         return bool(made) and (bool(places) or any(reaches(one, place) for one in used for place in given))
+
+    def loads_own(self, name: str, files: Sequence[str]) -> bool:
+        """Whether the program *name* can load code or settings that the command gives it."""
+        lasts = [file.rpartition("/")[2] for file in files]
+        return any(
+            any(map(names.fullmatch, self.spelled)) or any(map(own.fullmatch, lasts))
+            for program, (names, own) in _LOADED.items()
+            if program.fullmatch(name)
+        )
 
     def started(self, arguments: Sequence[Argument], given: Held) -> Held:
         """What a shell prints that one of *arguments* starts, as in ``docker exec app sh -c code``."""
@@ -289,7 +315,7 @@ class Programs(Shells):
         self.mark(*(f"enters {text}" for text in texts if text[:1] == "/" and is_known(text)))
         names = held.names | extra.names if given == OPEN or not given.names else ALL_NAMES
         made = bool(given.names) or CODES.fullmatch(name) is not None
-        made = made or any(word and " " in word and EVALUATES.search(word) for word in words)
+        made = made or any(word and " " in word and evaluates(word) for word in words)
         if not held.keys:
             return Held(signs=extra.signs, open=True, names=names, made=made)
         hidden = held.hidden or extra.hidden
@@ -381,7 +407,7 @@ class Programs(Shells):
         if any(SHELL.fullmatch(word.rpartition("/")[2]) for word in words[at:] if word):
             marks = {"{}", *(words[one] or "{}" for one in found.words if not (words[one] or "").isdigit())}
             marks |= {word[2:] for word in words[:at] if word and re.match("-I.", word)}
-            if any(mark in word and EVALUATES.search(word) for word in words[at:] if word for mark in marks):
+            if any(mark in word and evaluates(word) for word in words[at:] if word for mark in marks):
                 self.expose(extra)
             self.mark("shifts all")
         if name == "xargs" and prints_digits(words[at] or "", [None if w == "{}" else w for w in words[at + 1 :]]):
