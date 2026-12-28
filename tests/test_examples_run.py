@@ -23,7 +23,7 @@ HEADLESS = [
 NEEDS = {
     "http-example.py": "a public HTTP endpoint",
     "docker-example.py": "the docker daemon",
-    "llama-example.py": "an Ollama server",
+    "llm-example.py": "an LLM endpoint",
     "lats-coding-agent.py": "an LLM endpoint",
     "highway-integration-example.py": "the Highway service",
     "ssh-example.py": "an SSH server",
@@ -47,7 +47,7 @@ def test_every_example_is_accounted_for() -> None:
     on_disk = sorted(
         p.name for p in EXAMPLES.glob("*.py") if p.name != "__init__.py" and not p.name.endswith("_pipelines.py")
     )
-    helpers = {"llama_example_support.py", "python_servers.py"}
+    helpers = {"llm_example_support.py", "python_servers.py"}
     unaccounted = [n for n in on_disk if n not in HEADLESS and n not in NEEDS and n not in helpers]
     assert unaccounted == [], f"examples neither run nor named with a reason: {unaccounted}"
     for name in HEADLESS + list(NEEDS):

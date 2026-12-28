@@ -67,8 +67,8 @@ milestones and deferred choices, and a task can jump back to an earlier stage to
 form a bounded loop. The [flow control guide](https://stabilize.readthedocs.io/en/latest/guide/flow_control.html)
 names the patterns it has and those it does not have.
 
-**A toolkit for agents is included.** It has a chat client for the OpenAI and
-Ollama APIs, a tool-calling agent that runs as one task and stores its steps,
+**A toolkit for agents is included.** It has a chat client for any
+server that speaks the OpenAI chat format, a tool-calling agent that runs as one task and stores its steps,
 approvals that survive restarts, progress streaming, and reducers that combine
 the results of parallel branches.
 
@@ -110,11 +110,10 @@ workflow uses; the processor registers the built-in handlers for you.
 
 ## Building agentic workflows
 
-The examples below use the built-in LLM toolkit with a cloud model served over
-an Ollama-compatible endpoint. The client is provider-agnostic — set
-`api="openai"` with a `base_url` for any OpenAI-compatible gateway. API keys are
-read from the environment (`OLLAMA_API_KEY` or `OPENAI_API_KEY`); never hard-code
-them.
+The examples below use the built-in LLM toolkit. Its client works with any server
+that offers `/chat/completions` in the OpenAI format, whichever company or machine
+runs the model. The address comes from `base_url` or `OPENAI_BASE_URL`, and the key
+from `OPENAI_API_KEY`. Do not write a key into the code.
 
 ### Simple: a single model call
 
@@ -128,7 +127,7 @@ from stabilize import (
 )
 from stabilize.llm import LLMClient, LLMTask
 
-client = LLMClient(model="glm-5.2", base_url="https://ollama.com", api="ollama")
+client = LLMClient(model="your-model", base_url="https://llm.example.com/v1")
 
 store = SqliteWorkflowStore("sqlite:///agent.db", create_tables=True)
 queue = SqliteQueue("sqlite:///agent.db")
@@ -202,7 +201,7 @@ def account_balance(user_id: str) -> str:
     return lookup_balance(user_id)
 
 
-client = LLMClient(model="glm-5.2", base_url="https://ollama.com", api="ollama")
+client = LLMClient(model="your-model", base_url="https://llm.example.com/v1")
 tools = ToolRegistry().add(account_balance)
 
 store = SqliteWorkflowStore("sqlite:///agent.db", create_tables=True)
@@ -367,8 +366,8 @@ the state of a run at an earlier point in time.
 
 All of the following are additive and opt-in.
 
-**LLM toolkit** (`stabilize.llm`). `LLMClient` speaks the OpenAI and Ollama chat
-APIs. `LLMTask` is a one-shot call; `AgentLoopTask` is a bounded ReAct
+**LLM toolkit** (`stabilize.llm`). `LLMClient` speaks the OpenAI chat
+format. `LLMTask` is a one-shot call; `AgentLoopTask` is a bounded ReAct
 tool-calling loop. `@tool` and `ToolRegistry` turn functions into model tools and
 dispatch the model's calls back to them. The toolkit is standard-library only and
 is never imported by the core engine.

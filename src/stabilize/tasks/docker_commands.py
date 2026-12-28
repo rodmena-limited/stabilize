@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 from typing import Any
 
-from stabilize.tasks.docker_guard import refusal
+from stabilize.tasks.docker_guard import checked
 from stabilize.tasks.worker_policy import GuardedTask
 
 
@@ -60,7 +60,9 @@ class DockerCommandMixin(GuardedTask):
         image = context.get("image")
         if not image:
             raise ValueError("'image' is required for run action")
-        if refusal("run", context, self.worker_policy()) is not None:
+        try:
+            context = {**context, **checked("run", context, self.worker_policy())}
+        except ValueError:
             return []
 
         cmd = ["docker", "run"]

@@ -20,7 +20,9 @@ if TYPE_CHECKING:
     from stabilize.tasks.worker_policy import WorkerPolicy
 
 
-class _NoRedirect(HTTPRedirectHandler):
+class NoRedirect(HTTPRedirectHandler):
+    """Raises the answer of a server that redirects as an ``HTTPError``."""
+
     def redirect_request(
         self, req: Request, fp: IO[bytes], code: int, msg: str, headers: HTTPMessage, newurl: str
     ) -> Request | None:
@@ -44,7 +46,7 @@ def stage_opener(policy: WorkerPolicy, key: str, url: str) -> OpenerDirector:
     """
     try:
         if policy.lists_host(host_of(url)):
-            return build_opener(_NoRedirect())
+            return build_opener(NoRedirect())
         validate_url_safety(url, policy.refuses)
     except UnresolvedHostError as error:
         raise URLError(str(error)) from error
@@ -52,4 +54,4 @@ def stage_opener(policy: WorkerPolicy, key: str, url: str) -> OpenerDirector:
         web = urlsplit(url).scheme.lower() in {"http", "https"}
         hint = f" The worker allows private hosts in {PRIVATE_HOSTS}." if web else ""
         raise NotAllowedError(f"'{key}': {error}.{hint}") from error
-    return build_opener(_NoRedirect(), *build_guarded_handlers(policy.refuses, None))
+    return build_opener(NoRedirect(), *build_guarded_handlers(policy.refuses, None))

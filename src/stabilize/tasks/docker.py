@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from stabilize.models.stage.planned_digests import guarded_context
 from stabilize.tasks.docker_commands import DockerCommandMixin
-from stabilize.tasks.docker_guard import refusal
+from stabilize.tasks.docker_guard import checked
 from stabilize.tasks.output_text import output_text
 from stabilize.tasks.result import TaskResult
 
@@ -158,9 +158,10 @@ class DockerTask(DockerCommandMixin):
                 error=f"Unsupported action '{action}'. Supported: {sorted(self.SUPPORTED_ACTIONS)}"
             )
 
-        refused = refusal(action, context, self.worker_policy())
-        if refused is not None:
-            return TaskResult.terminal(error=refused)
+        try:
+            context.update(checked(action, context, self.worker_policy()))
+        except ValueError as e:
+            return TaskResult.terminal(error=str(e))
 
         # Check Docker availability
         try:

@@ -1,4 +1,4 @@
-from llama_example_support import setup_pipeline_runner
+from llm_example_support import setup_pipeline_runner
 
 from stabilize import (
     SqliteQueue,
@@ -34,25 +34,24 @@ def example_processing_pipeline() -> None:
     """
 
     workflow = Workflow.create(
-        application="llama-example",
+        application="llm-example",
         name="Processing Pipeline",
         stages=[
             # Step 1: Summarize
             StageExecution(
                 ref_id="1",
-                type="ollama",
+                type="generate",
                 name="Summarize",
                 context={
                     "system": "You are a technical writer. Summarize text into bullet points.",
                     "prompt": f"Summarize this into 3 key bullet points:\n\n{original_text}",
-                    "model": "qwen3-coder-next:cloud",
                     "temperature": 0.3,
                     "max_tokens": 150,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Summarize",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -61,20 +60,19 @@ def example_processing_pipeline() -> None:
             # Step 2: Extract keywords
             StageExecution(
                 ref_id="2",
-                type="ollama",
+                type="generate",
                 name="Extract Keywords",
                 requisite_stage_ref_ids={"1"},
                 context={
                     "system": "Extract technical keywords. Output only a comma-separated list.",
                     "prompt": f"Extract 5 technical keywords from:\n\n{original_text}",
-                    "model": "qwen3-coder-next:cloud",
                     "temperature": 0.2,
                     "max_tokens": 50,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Keywords",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -83,20 +81,19 @@ def example_processing_pipeline() -> None:
             # Step 3: Generate tagline
             StageExecution(
                 ref_id="3",
-                type="ollama",
+                type="generate",
                 name="Generate Tagline",
                 requisite_stage_ref_ids={"2"},
                 context={
                     "system": "You are a marketing copywriter. Be concise and catchy.",
                     "prompt": f"Create a one-line tagline (max 10 words) for this product:\n\n{original_text}",
-                    "model": "qwen3-coder-next:cloud",
                     "temperature": 0.8,
                     "max_tokens": 30,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Tagline",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -144,22 +141,21 @@ def example_parallel_generation() -> None:
     #     Compare
 
     workflow = Workflow.create(
-        application="llama-example",
+        application="llm-example",
         name="Parallel Generation",
         stages=[
             StageExecution(
                 ref_id="start",
-                type="ollama",
+                type="generate",
                 name="Setup",
                 context={
                     "prompt": "Say 'Starting parallel generation' in exactly 3 words.",
-                    "model": "qwen3-coder-next:cloud",
                     "max_tokens": 10,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Setup",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -168,20 +164,19 @@ def example_parallel_generation() -> None:
             # Parallel variations
             StageExecution(
                 ref_id="formal",
-                type="ollama",
+                type="generate",
                 name="Formal Style",
                 requisite_stage_ref_ids={"start"},
                 context={
                     "system": "Write in a formal, professional tone.",
                     "prompt": base_prompt,
-                    "model": "qwen3-coder-next:cloud",
                     "temperature": 0.3,
                     "max_tokens": 50,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Formal",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -189,20 +184,19 @@ def example_parallel_generation() -> None:
             ),
             StageExecution(
                 ref_id="casual",
-                type="ollama",
+                type="generate",
                 name="Casual Style",
                 requisite_stage_ref_ids={"start"},
                 context={
                     "system": "Write in a casual, friendly tone.",
                     "prompt": base_prompt,
-                    "model": "qwen3-coder-next:cloud",
                     "temperature": 0.7,
                     "max_tokens": 50,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Casual",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -210,20 +204,19 @@ def example_parallel_generation() -> None:
             ),
             StageExecution(
                 ref_id="technical",
-                type="ollama",
+                type="generate",
                 name="Technical Style",
                 requisite_stage_ref_ids={"start"},
                 context={
                     "system": "Write in a technical, precise tone for developers.",
                     "prompt": base_prompt,
-                    "model": "qwen3-coder-next:cloud",
                     "temperature": 0.2,
                     "max_tokens": 50,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Technical",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -232,18 +225,17 @@ def example_parallel_generation() -> None:
             # Compare
             StageExecution(
                 ref_id="compare",
-                type="ollama",
+                type="generate",
                 name="Compare Results",
                 requisite_stage_ref_ids={"formal", "casual", "technical"},
                 context={
                     "prompt": "Say 'Generation complete' in exactly 2 words.",
-                    "model": "qwen3-coder-next:cloud",
                     "max_tokens": 10,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Compare",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),

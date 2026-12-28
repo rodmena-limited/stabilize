@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """
-Ollama LLM Example - Demonstrates interacting with local LLM via Ollama with Stabilize.
+LLM Example - Demonstrates workflows whose stages call a language model.
 
 This example shows how to:
-1. Create a custom Task that calls Ollama API
-2. Generate text completions with local LLMs
+1. Create a custom Task that calls a model through LLMClient
+2. Generate text completions
 3. Build LLM-powered processing pipelines
 
 Requirements:
-    Ollama installed and running (https://ollama.ai)
-    At least one model pulled (e.g., ollama pull qwen3-coder-next:cloud)
+    A server that speaks the OpenAI chat-completions format:
+    OPENAI_API_KEY, and OPENAI_BASE_URL unless it is api.openai.com
+    LLM_EXAMPLE_MODEL names the model (default: gpt-4o-mini)
 
 Run with:
-    python examples/llama-example.py
+    python examples/llm-example.py
 """
 
 import json
@@ -20,8 +21,8 @@ import logging
 
 logging.basicConfig(level=logging.ERROR)
 
-from llama_example_pipelines import example_parallel_generation, example_processing_pipeline
-from llama_example_support import setup_pipeline_runner
+from llm_example_pipelines import example_parallel_generation, example_processing_pipeline
+from llm_example_support import setup_pipeline_runner
 
 from stabilize import (
     SqliteQueue,
@@ -50,23 +51,22 @@ def example_simple_generation() -> None:
     processor, orchestrator = setup_pipeline_runner(store, queue)
 
     workflow = Workflow.create(
-        application="llama-example",
+        application="llm-example",
         name="Simple Generation",
         stages=[
             StageExecution(
                 ref_id="1",
-                type="ollama",
+                type="generate",
                 name="Generate Text",
                 context={
                     "prompt": "Explain what a workflow engine is in 2-3 sentences.",
-                    "model": "qwen3-coder-next:cloud",
                     "temperature": 0.7,
                     "max_tokens": 150,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Generate",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -83,9 +83,8 @@ def example_simple_generation() -> None:
     print(f"\nWorkflow Status: {result.status}")
     if result.status == WorkflowStatus.SUCCEEDED:
         response = result.stages[0].outputs.get("response", "")
-        tokens = result.stages[0].outputs.get("eval_count", 0)
-        duration = result.stages[0].outputs.get("total_duration_ms", 0)
-        print(f"\nResponse ({tokens} tokens, {duration}ms):")
+        tokens = result.stages[0].outputs.get("total_tokens", 0)
+        print(f"\nResponse ({tokens} tokens):")
         print("-" * 40)
         print(response)
 
@@ -107,24 +106,23 @@ def example_with_system_prompt() -> None:
     processor, orchestrator = setup_pipeline_runner(store, queue)
 
     workflow = Workflow.create(
-        application="llama-example",
+        application="llm-example",
         name="System Prompt",
         stages=[
             StageExecution(
                 ref_id="1",
-                type="ollama",
+                type="generate",
                 name="Technical Explanation",
                 context={
                     "system": "You are a senior software architect. Provide clear, technical explanations. Be concise.",
                     "prompt": "What are the benefits of using a DAG (Directed Acyclic Graph) for workflow orchestration?",
-                    "model": "qwen3-coder-next:cloud",
                     "temperature": 0.5,
                     "max_tokens": 200,
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Generate",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -163,12 +161,12 @@ def example_json_output() -> None:
     processor, orchestrator = setup_pipeline_runner(store, queue)
 
     workflow = Workflow.create(
-        application="llama-example",
+        application="llm-example",
         name="JSON Output",
         stages=[
             StageExecution(
                 ref_id="1",
-                type="ollama",
+                type="generate",
                 name="Generate JSON",
                 context={
                     "system": "You are a JSON generator. Output only valid JSON, no markdown or explanation.",
@@ -179,14 +177,13 @@ def example_json_output() -> None:
 - features: array of 3 strings
 - status: one of "alpha", "beta", "stable"
 """,
-                    "model": "qwen3-coder-next:cloud",
                     "temperature": 0.3,
                     "format": "json",
                 },
                 tasks=[
                     TaskExecution.create(
                         name="Generate JSON",
-                        implementing_class="ollama",
+                        implementing_class="generate",
                         stage_start=True,
                         stage_end=True,
                     ),
@@ -218,10 +215,9 @@ def example_json_output() -> None:
 
 
 if __name__ == "__main__":
-    print("Stabilize Ollama LLM Examples")
+    print("Stabilize LLM Examples")
     print("=" * 60)
-    print("Requires: Ollama running with qwen3-coder-next:cloud model")
-    print("Install: ollama pull qwen3-coder-next:cloud")
+    print("Requires: OPENAI_API_KEY, and OPENAI_BASE_URL unless it is api.openai.com")
 
     example_simple_generation()
     example_with_system_prompt()

@@ -1,12 +1,12 @@
 """
 Custom tasks for the multi-agent software-team example.
 
-These tasks drive a real LLM (ollama.com cloud glm-5.2 by default) through
+These tasks drive a real LLM through
 stabilize to design, implement, test, and review a small Python library.
 Each task is small and deterministic in shape so the workflow engine — not
 the model — owns control flow, durability, and recovery.
 
-Model access is via OLLAMA_API_KEY (never hard-coded). If the key is unset,
+The model server comes from OPENAI_BASE_URL and OPENAI_API_KEY. Without a key,
 the tasks fall back to a small offline stub so the example still runs and
 exercises the engine end-to-end.
 """
@@ -27,18 +27,15 @@ from stabilize.streaming import emit_progress
 from stabilize.tasks.interface import Task
 from stabilize.tasks.result import TaskResult
 
-MODEL = os.getenv("AGENT_TEAM_MODEL", "glm-5.2")
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "https://ollama.com")
+MODEL = os.getenv("AGENT_TEAM_MODEL", "gpt-4o-mini")
 PROJECT_DIR = Path(os.getenv("AGENT_TEAM_DIR", "/tmp/stabilize-agent-team"))
 
 
 def _client() -> LLMClient | None:
-    """Build a cloud LLM client, or None when no key is configured (offline)."""
-    api_key = os.getenv("OLLAMA_API_KEY")
-    if not api_key:
+    """Build an LLM client, or None when no key is configured (offline)."""
+    if not os.getenv("OPENAI_API_KEY"):
         return None
-    # ollama.com exposes the native Ollama chat API at /api/chat.
-    return LLMClient(model=MODEL, base_url=OLLAMA_BASE_URL, api_key=api_key, api="ollama", timeout=180.0)
+    return LLMClient(model=MODEL, timeout=180.0)
 
 
 def _extract_code(text: str) -> str:

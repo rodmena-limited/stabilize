@@ -25,6 +25,11 @@ class BlockedPeerError(OSError):
     """Raised when a socket connected to an address that is not permitted."""
 
 
+def is_blocked_peer(error: BaseException) -> bool:
+    """Whether *error* is a ``BlockedPeerError``, or the ``URLError`` that urllib puts around one."""
+    return isinstance(error, BlockedPeerError) or isinstance(getattr(error, "reason", None), BlockedPeerError)
+
+
 def _peer_address(sock: socket.socket | None) -> str | None:
     if sock is None:
         return None

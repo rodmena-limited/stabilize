@@ -25,7 +25,7 @@ DECLARED_VALUES = "_declared_values"
 GUARDED_KEYS: dict[str, tuple[str, ...]] = {
     "shell": ("shell", "env"),
     "python": ("python_path", "env"),
-    "http": ("allow_private_urls", "verify_ssl", "ca_cert"),
+    "http": ("allow_private_urls", "verify_ssl", "ca_cert", "client_cert", "client_key"),
     "docker": (
         "privileged",
         "allow_privileged",
@@ -34,12 +34,13 @@ GUARDED_KEYS: dict[str, tuple[str, ...]] = {
         "security_opt",
         "network",
         "volumes",
+        "gpus",
     ),
     "ssh": ("strict_host_key",),
     "llm": ("base_url", "api_key"),
     "highway": ("highway_api_endpoint", "highway_api_key"),
 }
-DIGESTED_KEYS = frozenset({"url", "headers", "body", "host", "user"}).union(*GUARDED_KEYS.values())
+DIGESTED_KEYS = frozenset({"url", "headers", "body", "host", "user", "cwd"}).union(*GUARDED_KEYS.values())
 
 
 def _normalised(value: Any) -> Any:

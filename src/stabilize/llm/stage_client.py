@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import os
 from typing import TYPE_CHECKING, Any
 from urllib.error import URLError
 
-from stabilize.llm.client import LLMClient, LLMUnavailableError
+from stabilize.llm.client import FORMAT, LLMClient, LLMUnavailableError, own_endpoint
 from stabilize.models.stage.planned_digests import DECLARED_VALUES, guarded_context
 from stabilize.tasks.secret_values import MASK
 from stabilize.tasks.stage_endpoint import same_server, stage_opener
@@ -16,10 +15,6 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from stabilize.tasks.worker_policy import WorkerPolicy
-
-OLLAMA = "http://localhost:11434"
-OLLAMA_CLOUD = "https://ollama.com"
-OPENAI = "https://api.openai.com/v1"
 
 
 class StoredKeyError(NotAllowedError):
@@ -45,7 +40,7 @@ def client_of_stage(stage_context: Mapping[str, Any], policy: WorkerPolicy) -> L
     """A client for ``model``, ``api``, ``base_url`` and ``api_key`` of the context.
 
     A ``base_url`` that is neither the worker's own endpoint nor allowed by its policy is refused. The key in
-    the environment of the worker goes to the worker's own endpoint and to the provider that issued it.
+    the environment of the worker goes to the worker's own endpoint only.
 
     Raises:
         ValueError: No model, or a value that the worker refuses
@@ -59,23 +54,12 @@ def client_of_stage(stage_context: Mapping[str, Any], policy: WorkerPolicy) -> L
     if key and not policy.llm_context_key:
         raise StoredKeyError
     base_url = context.get("base_url")
-    client = LLMClient(model=model, base_url=base_url, api_key=key, api=context.get("api", "openai"))
-    if not base_url or same_server(base_url, *_own_endpoints()):
+    client = LLMClient(model=model, base_url=base_url, api_key=key, api=context.get("api", FORMAT))
+    if not base_url or same_server(base_url, own_endpoint()):
         return client
     try:
         client.opener = stage_opener(policy, "base_url", base_url)
     except URLError as error:
         raise LLMUnavailableError(f"LLM request failed: {error.reason}") from error
-    if not key:
-        client.api_key = _key_issued_by(base_url)
+    client.api_key = key
     return client
-
-
-def _own_endpoints() -> tuple[str, str]:
-    return os.getenv("OLLAMA_HOST", OLLAMA), os.getenv("OPENAI_BASE_URL", OPENAI)
-
-
-def _key_issued_by(url: str) -> str | None:
-    if same_server(url, OLLAMA_CLOUD):
-        return os.getenv("OLLAMA_API_KEY")
-    return os.getenv("OPENAI_API_KEY") if same_server(url, OPENAI) else None

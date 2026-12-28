@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 from stabilize.models.stage.consumed_signal import last_signal
 from stabilize.models.stage.engine_keys import HIDDEN_FROM_TASK_INPUT
 from stabilize.models.stage.planned_digests import guarded_context
+from stabilize.tasks.directories import working_directory
 from stabilize.tasks.output_text import output_text
 from stabilize.tasks.result import TaskResult
 from stabilize.tasks.secret_values import masked, masked_within, secret_values, without_secrets
@@ -221,7 +222,6 @@ print("{end}")
         # Get execution parameters
         args = context.get("args", [])
         timeout = context.get("timeout", 60)
-        cwd = context.get("cwd")
         env_vars = context.get("env") or {}
         continue_on_failure = context.get("continue_on_failure", False)
         hidden = secret_values(context.get("secrets") or [], context, env_vars)
@@ -229,6 +229,7 @@ print("{end}")
             python_path = policy.allowed_interpreter(context.get("python_path") or sys.executable)
             if script_file:
                 script_file = policy.allowed_file("script_file", script_file)
+            cwd = working_directory(stage.context, policy)
         except NotAllowedError as e:
             return TaskResult.terminal(error=str(e))
 

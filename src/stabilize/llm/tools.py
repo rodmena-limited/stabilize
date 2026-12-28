@@ -136,8 +136,7 @@ class ToolRegistry:
     def dispatch(self, tool_call: dict[str, Any]) -> Any:
         """Execute one model tool call and return its result.
 
-        Accepts both OpenAI (``{"function": {"name","arguments"}}``) and
-        Ollama (``{"function": {"name","arguments": {...}}}``) shapes.
+        The arguments in ``{"function": {"name", "arguments"}}`` may be JSON text or an object.
         """
         function = tool_call.get("function", tool_call)
         name = function.get("name", "")

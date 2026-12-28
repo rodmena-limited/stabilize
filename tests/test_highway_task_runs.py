@@ -20,6 +20,7 @@ class Highway:
 
     def __init__(self) -> None:
         self.runs: dict[str, str] = {}
+        self.inputs: list[dict[str, Any]] = []
         self.faults: dict[str, list[str]] = {"POST": [], "GET": []}
         outer = self
 
@@ -37,7 +38,8 @@ class Highway:
                 self.close_connection = fault == "cut"
 
             def do_POST(self) -> None:
-                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                sent = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                outer.inputs.append(sent["inputs"])
                 key = self.headers["X-Idempotency-Key"]
                 self._answer({"data": {"workflow_run_id": outer.runs.setdefault(key, f"run-{len(outer.runs) + 1}")}})
 
@@ -98,6 +100,30 @@ def test_two_highway_stages_in_a_row_submit_two_runs(repository: Any, queue: Any
     assert wf.status == S.SUCCEEDED, show(wf, eng)
     got = [by_ref(wf, ref).outputs.get("highway_result") for ref in ("first", "second")]
     assert len(highway.runs) == 2 and got == ["run-1", "run-2"], f"{highway.runs} {got}"
+
+
+def test_the_inputs_of_a_run_are_mapped_from_the_stages_before_it(
+    repository: Any, queue: Any, highway: Highway
+) -> None:
+    class Fetch(Task):
+        def execute(self, s: StageExecution) -> TaskResult:
+            return TaskResult.success(outputs={"body_json": {"artifact_id": "a-7"}, "size": 3})
+
+    mappings = {
+        "artifact": "body_json.artifact_id",
+        "size": "size",
+        "own": "region",
+        "absent": "body_json.nothing.here",
+    }
+    context = highway.context() | {
+        "highway_inputs": {"kept": 1, "size": 0},
+        "highway_input_mappings": mappings,
+        "region": "eu",
+    }
+    eng = Engine(repository, queue, {"fetch": Fetch(), "hw": HighwayTask()})
+    wf = eng.run([stage("fetch", "fetch"), stage("hw", "hw", needs={"fetch"}, context=context)], idle=4)
+    assert wf.status == S.SUCCEEDED, show(wf, eng)
+    assert highway.inputs == [{"kept": 1, "size": 3, "artifact": "a-7", "own": "eu"}]
 
 
 @pytest.mark.parametrize("fault", ["429", "408", "503", "dropped", "cut"])

@@ -202,13 +202,19 @@ def count(kind: str, url: str, out: str, keyed: bool) -> int:
     return 0
 
 
+def _env_of(python: str) -> dict[str, str]:
+    """The environment for *python*, without PYTHONPATH when it is the interpreter of the published release."""
+    return {name: value for name, value in os.environ.items() if python == sys.executable or name != "PYTHONPATH"}
+
+
 def _counted(kind: str, url: str, directory: str, name: str, python: str, keyed: bool) -> dict[str, Any]:
     store, queue = _open(kind, url, create=True)
     queue.clear()
     queue.close()
     store.close()
     out = f"{directory}/{name}.json"
-    subprocess.run([python, __file__, "--count", kind, url, out, "1" if keyed else "0"], timeout=180, check=False)
+    command = [python, __file__, "--count", kind, url, out, "1" if keyed else "0"]
+    subprocess.run(command, timeout=180, check=False, env=_env_of(python))
     return dict(json.loads(Path(out).read_text())) if os.path.exists(out) else {}
 
 
@@ -266,7 +272,7 @@ class Case:
 
     def spawn(self, name: str, mode: str, recheck: float, python: str = sys.executable) -> subprocess.Popen[bytes]:
         command = [python, __file__, "--worker", self.kind, self.url, self.directory, name, mode, str(recheck)]
-        self.workers[name] = subprocess.Popen(command)
+        self.workers[name] = subprocess.Popen(command, env=_env_of(python))
         return self.workers[name]
 
     def stop(self, name: str) -> None:

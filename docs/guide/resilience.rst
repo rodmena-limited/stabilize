@@ -673,6 +673,10 @@ mode, which can terminate the worker process:
 
     export STABILIZE_ISOLATION_MODE=process
 
+The task runs on a copy of its stage. The copy has the context, which includes the outputs of earlier stages,
+and no workflow behind it: ``stage.execution`` raises an error there, and ``stage.ancestors()`` is empty. A counter or a
+cache that the task keeps in memory is not seen by the engine or by the next run.
+
 The task, the stage's context and the result have to be picklable. An exception that cannot be sent
 back is raised in the engine as a ``TransientError`` when it was transient and as a ``RuntimeError``
 otherwise, with its type and text. A worker process that dies ends the task at once with its exit

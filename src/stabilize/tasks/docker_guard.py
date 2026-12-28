@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
+from stabilize.redaction import redact_userinfo
 from stabilize.tasks.worker_policy import DOCKER_ALLOW, NotAllowedError
 
 if TYPE_CHECKING:
@@ -36,23 +37,22 @@ _HARMLESS_SECURITY_OPTIONS = frozenset(
 )
 _CAPABILITY = re.compile(r"[A-Z_]+\Z")
 _NETWORK = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
-_REMOTE_BUILD_CONTEXT = re.compile(r"(?:https?|git|ssh)://|git@")
+_REMOTE_BUILD_CONTEXT = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:|[^/]*@[^/]*:|github\.com/")
 
 
-def refusal(action: str, context: dict[str, Any], policy: WorkerPolicy) -> str | None:
-    """Why this worker does not run ``docker`` *action* for *context*, or None when it does."""
-    try:
-        for key in ("image", "name", "tag"):
-            _check_word(key, context.get(key))
-        if action == "run":
-            _check_privileges(context, policy)
-            _check_network(context, policy)
-            _check_mounts(context, policy)
-        elif action == "build":
-            _check_build(context, policy)
-    except ValueError as error:
-        return str(error)
-    return None
+def checked(action: str, context: dict[str, Any], policy: WorkerPolicy) -> dict[str, Any]:
+    """The keys of *context* that hold a path of the host, with the path that was checked.
+
+    Raises:
+        ValueError: The worker does not run ``docker`` *action* for *context*
+    """
+    for key in ("image", "name", "tag"):
+        _check_word(key, context.get(key))
+    if action == "run":
+        _check_privileges(context, policy)
+        _check_network(context, policy)
+        return _checked_mounts(context, policy)
+    return _checked_build(context, policy) if action == "build" else {}
 
 
 def _check_word(key: str, value: Any) -> None:
@@ -89,6 +89,8 @@ def _check_privileges(context: dict[str, Any], policy: WorkerPolicy) -> None:
     for option in context.get("security_opt") or []:
         if str(option).strip().lower() not in _HARMLESS_SECURITY_OPTIONS:
             _require(policy, "security-opt", "security_opt", option)
+    if context.get("gpus"):
+        _require(policy, "gpus", "gpus", context["gpus"])
 
 
 def _check_network(context: dict[str, Any], policy: WorkerPolicy) -> None:
@@ -101,20 +103,26 @@ def _check_network(context: dict[str, Any], policy: WorkerPolicy) -> None:
         _require(policy, "host-network", "network", network)
 
 
-def _check_mounts(context: dict[str, Any], policy: WorkerPolicy) -> None:
+def _checked_mounts(context: dict[str, Any], policy: WorkerPolicy) -> dict[str, Any]:
+    volumes = []
     for volume in context.get("volumes") or []:
-        host_path, colon, _ = str(volume).partition(":")
+        host_path, colon, target = str(volume).partition(":")
         if not host_path.startswith("/"):
             raise ValueError(f"Volume host path must be absolute: {volume}")
-        if colon:
-            policy.allowed_file("volumes", host_path)
+        volumes.append(f"{policy.allowed_file('volumes', host_path)}:{target}" if colon else volume)
+    return {"volumes": volumes} if volumes else {}
 
 
-def _check_build(context: dict[str, Any], policy: WorkerPolicy) -> None:
-    source = str(context.get("context", "."))
+def _checked_build(context: dict[str, Any], policy: WorkerPolicy) -> dict[str, Any]:
+    source, dockerfile = str(context.get("context", ".")), context.get("dockerfile")
     if source.startswith("-"):
         raise ValueError(f"'context' must be a directory or a URL: {source!r}")
-    if not _REMOTE_BUILD_CONTEXT.match(source):
-        policy.allowed_file("context", source)
-        if context.get("dockerfile"):
-            policy.allowed_file("dockerfile", str(context["dockerfile"]))
+    paths: dict[str, Any] = {}
+    remote = _REMOTE_BUILD_CONTEXT.match(source) is not None
+    if remote:
+        _require(policy, "remote-build", "context", redact_userinfo(source))
+    else:
+        paths["context"] = policy.allowed_file("context", source)
+    if dockerfile and (not remote or str(dockerfile).startswith(("/", "~", "-"))):
+        paths["dockerfile"] = policy.allowed_file("dockerfile", str(dockerfile))
+    return paths

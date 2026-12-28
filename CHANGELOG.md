@@ -4,7 +4,7 @@
 
 An independent audit of 0.41.0 confirmed 32 faults in security, tenant separation, recovery, flow control and
 operation. This release fixes them, or states in the guides what stays as it is, and it fixes the related faults that
-came up on the way (#161 to #174). **Read the upgrade notes first.** Several defaults are stricter, and a workflow that
+came up on the way (#161 to #175). **Read the upgrade notes first.** Several defaults are stricter, and a workflow that
 relied on an old one ends `TERMINAL` with an error that names the setting. No schema change is needed.
 
 ### Upgrade notes
@@ -12,11 +12,14 @@ relied on an old one ends `TERMINAL` with an error that names the setting. No sc
 | What changes | To keep the old behaviour |
 |---|---|
 | `ShellTask` and `PythonTask` give their process a fixed list of the worker's environment variables | `STABILIZE_TASK_INHERIT_ENV=NAME,OTHER_*` on the worker, or `env` in the stage |
-| `upload_file`, `download_to`, `script_file`, `key_file`, host paths of Docker volumes and local build contexts have to lie in the worker's working directory | `STABILIZE_TASK_FILE_ROOTS=/srv/files:/var/exports` |
+| `upload_file`, `download_to`, `script_file`, `key_file`, the certificates of `HTTPTask`, host paths of Docker volumes, local build contexts and a `cwd` from an earlier stage have to lie in the worker's working directory | `STABILIZE_TASK_FILE_ROOTS=/srv/files:/var/exports` |
 | `python_path` may name the worker's own interpreter only | `STABILIZE_TASK_INTERPRETERS=/opt/venv/bin/python` |
 | `SSHTask`, a `base_url` and a `highway_api_endpoint` in a stage refuse private addresses | `STABILIZE_TASK_PRIVATE_HOSTS=10.0.0.0/8,*.internal` |
 | `ssh` reads no configuration file | `STABILIZE_TASK_SSH_CONFIG=/home/worker/.ssh/config` |
-| Privileged containers, dangerous capabilities, `security_opt` and the network of the host or of another container are refused | `STABILIZE_TASK_DOCKER_ALLOW=privileged,capabilities,host-network,container-network,security-opt` |
+| Privileged containers, dangerous capabilities, `security_opt`, `gpus`, the network of the host or of another container and a build from a URL are refused | `STABILIZE_TASK_DOCKER_ALLOW=privileged,capabilities,host-network,container-network,security-opt,gpus,remote-build` |
+| `LLMClient`, `LLMTask` and `AgentLoopTask` speak the OpenAI chat format only. Another `api`, such as `"ollama"`, raises `ValueError`, and `OLLAMA_HOST` and `OLLAMA_API_KEY` are not read | leave `api` out, and set `OPENAI_BASE_URL` (or `base_url`) and `OPENAI_API_KEY`. For ollama.com the address is `https://ollama.com/v1`, for a server on your machine `http://localhost:11434/v1` |
+| The key in the worker's environment goes to the server in `OPENAI_BASE_URL` only when a stage names a `base_url` | give the task a client with the key for the other server |
+| `LLMClient` does not follow redirects | set the final address |
 | `LLMTask` and `AgentLoopTask` refuse an `api_key` in the stage context | the key in the worker's environment, a client given to the task, or `STABILIZE_TASK_LLM_CONTEXT_KEY=1` |
 | A key that switches a guard off counts only when the stage declares it, not when an earlier stage outputs it | declare the key in the stage ([list](https://stabilize.readthedocs.io/en/latest/guide/worker_permissions.html)) |
 | A redirect to another host receives `Accept`, `Content-Type` and `User-Agent` only | call the final address |
@@ -43,8 +46,9 @@ upgrade.
   worker before it opens the host.
 - **Shell values.** `ShellTask` ran a command hidden in a value when the placeholder stood in `for((`, behind
   `declare -x -i` or `declare -n`, or when the command evaluated the variable later. Further forms turned up while this
-  was fixed, such as `unset`, `read`, `printf -v`, `${name@P}` and arrays. Such a value now ends the task before the
-  command runs.
+  was fixed, such as `unset`, `read`, `printf -v`, `compgen`, `${name@P}` and arrays, also when these words stand in
+  quotes or in a variable. Such a value now ends the task before the command runs. With `zsh` or `ksh` it is refused in
+  every command, and a program that reads quotes in another way than `sh` takes plain values only.
 - **Values from earlier stages.** The output of a stage could set `allow_privileged`, `volumes`, `python_path`,
   `verify_ssl` or `base_url` of a later one.
 - **Files and environment.** A stage could upload or overwrite any file the worker could reach, and commands received all
@@ -52,7 +56,11 @@ upgrade.
 - **`RESULT`.** A `PythonTask` script that printed the engine's marker could replace its own result. The marker is now
   random for each run.
 - **Addresses.** `SSHTask` and an LLM stage with a `base_url` reached private and link-local addresses. The key of the
-  worker is no longer sent to an address that a stage names. `HighwayTask` had the same fault.
+  worker is no longer sent to an address that a stage names. `HighwayTask` had the same fault. A model or Highway
+  server whose name turns to a private address during the call ends the task. It was tried again before.
+- **Certificates and directories.** `HTTPTask` presented any certificate file that a stage or an earlier stage named, and
+  an earlier stage could choose the `cwd` of a command.
+- **Docker builds.** The Docker daemon fetched a build context from any address, also in the worker's own network.
 - **Redirects.** `HTTPTask`, the LLM client and `HighwayTask` sent `Authorization` and the stage's headers to the host a
   redirect named.
 - **Secrets.** Values stood in the debug log of `DockerTask` and `SSHTask`, in the `url` output of `HTTPTask`, in binary
@@ -132,10 +140,18 @@ upgrade.
 - A workflow that waited on another queue table was not woken. A workflow that had never held a slot canceled the line when
   it ended.
 
+### Changed: one format for all model servers (#175)
+
+The LLM toolkit no longer has code, variables or examples for one vendor. A server is described by one address and one
+key, `OPENAI_BASE_URL` and `OPENAI_API_KEY`, and has to offer `/chat/completions` in the OpenAI format, as most model
+servers and gateways do. A `tools` call may still carry its arguments as text or as an object.
+
 ### Fixed: agents and progress events (#172)
 
 - **Agent loop.** A killed worker made the loop start again, with all its tool calls. The conversation is stored after each
   model answer and each tool call, and the next run repeats at most the step that was interrupted.
+- **Missing prompt.** `AgentLoopTask` without `prompt` or `messages` raised `ValueError`. It ends `TERMINAL` with a text that
+  names the keys, as `LLMTask` does.
 - **Progress.** `emit_progress` did not reach the event store, and `WorkflowStream.follow()` did not see what other
   processes stored.
 

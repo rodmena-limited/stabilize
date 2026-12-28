@@ -13,11 +13,11 @@ An AI on-call commander works a production incident end to end:
     -> post-mortem                                   (LLM writes the report)
 
 Every step is durable and event-sourced; progress streams live like an incident
-channel. Model: ollama.com cloud glm-5.2 via OLLAMA_API_KEY (offline stubs if
-unset).
+channel. Model: any server that OPENAI_BASE_URL names, with OPENAI_API_KEY (offline
+stubs if unset).
 
 Usage:
-    export OLLAMA_API_KEY=...
+    export OPENAI_API_KEY=...
     python examples/incident_commander/main.py
 """
 
@@ -202,10 +202,10 @@ def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     reset_environment()
 
-    have_key = "yes" if os.getenv("OLLAMA_API_KEY") else "no (offline stubs)"
+    have_key = "yes" if os.getenv("OPENAI_API_KEY") else "no (offline stubs)"
     print("=== Autonomous Incident Commander ===")
     print(f"  alert : {ALERT}")
-    print(f"  model : {os.getenv('INCIDENT_MODEL', 'glm-5.2')}  |  OLLAMA_API_KEY: {have_key}\n")
+    print(f"  model : {os.getenv('INCIDENT_MODEL', 'gpt-4o-mini')}  |  OPENAI_API_KEY: {have_key}\n")
 
     reset_event_bus()
     url = f"sqlite:///{OUT_DIR}/incident.db"

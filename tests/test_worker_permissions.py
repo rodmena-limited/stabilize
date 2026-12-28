@@ -287,7 +287,6 @@ def test_the_key_of_the_worker_goes_to_its_own_model_endpoint_only(
 ) -> None:
     own, other = servers
     monkeypatch.setenv("OPENAI_API_KEY", "worker")
-    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
     monkeypatch.setenv("OPENAI_BASE_URL", own.url)
     asked = {"model": "m", "prompt": "p"}
     assert LLMTask().execute(alone({**asked, "base_url": own.url})).status is S.SUCCEEDED

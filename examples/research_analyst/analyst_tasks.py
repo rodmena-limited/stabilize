@@ -2,11 +2,10 @@
 Agent tasks for the Autonomous Research Analyst workflow.
 
 Each task is a small unit of agent work; the stabilize DAG owns control flow,
-durability, and recovery. Tasks call a real LLM (ollama.com cloud glm-5.2 by
-default) via stabilize's LLM toolkit; researchers are genuine ReAct
+durability, and recovery. Tasks call a real LLM via stabilize's LLM toolkit; researchers are genuine ReAct
 tool-calling loops (AgentLoopTask) over the deterministic tools in tools.py.
 
-Without OLLAMA_API_KEY the tasks fall back to deterministic offline stubs so
+Without OPENAI_API_KEY the tasks fall back to deterministic offline stubs so
 the whole DAG still runs end to end (proving the engine, not the model).
 """
 
@@ -27,17 +26,15 @@ from stabilize.tasks.interface import Task
 from stabilize.tasks.result import TaskResult
 from stabilize.tasks.sub_workflow import SubWorkflowTask
 
-MODEL = os.getenv("ANALYST_MODEL", "glm-5.2")
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "https://ollama.com")
+MODEL = os.getenv("ANALYST_MODEL", "gpt-4o-mini")
 OUT_DIR = Path(os.getenv("ANALYST_DIR", "/tmp/stabilize-research-analyst"))
 NUM_RESEARCHERS = 3
 
 
 def _client() -> LLMClient | None:
-    api_key = os.getenv("OLLAMA_API_KEY")
-    if not api_key:
+    if not os.getenv("OPENAI_API_KEY"):
         return None
-    return LLMClient(model=MODEL, base_url=OLLAMA_BASE_URL, api_key=api_key, api="ollama", timeout=180.0)
+    return LLMClient(model=MODEL, timeout=180.0)
 
 
 def _extract_json(text: str) -> Any:
@@ -119,7 +116,7 @@ class ResearchAgentTask(AgentLoopTask):
         # module client here (AgentLoopTask.execute calls build_client).
         client = _client()
         if client is None:
-            raise ValueError("no LLM client (OLLAMA_API_KEY unset)")
+            raise ValueError("no LLM client (OPENAI_API_KEY unset)")
         return client
 
     def build_tools(self, stage: StageExecution) -> Any:

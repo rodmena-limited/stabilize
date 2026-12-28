@@ -25,7 +25,8 @@ runs, but the variable is empty. The worker logs a warning when a shell command 
      - Set on the worker
    * - Read a variable of the worker in a command or a script, such as ``DATABASE_URL``
      - ``STABILIZE_TASK_INHERIT_ENV=DATABASE_URL``, or pass it in the ``env`` of the stage
-   * - Upload, download, run or mount a file outside the worker's working directory
+   * - Upload, download, run or mount a file outside the worker's working directory, or name a
+       certificate there in ``HTTPTask``
      - ``STABILIZE_TASK_FILE_ROOTS=/srv/files:/var/exports``
    * - Set ``python_path``
      - ``STABILIZE_TASK_INTERPRETERS=/opt/venv/bin/python``
@@ -33,10 +34,14 @@ runs, but the variable is empty. The worker logs a warning when a shell command 
      - ``STABILIZE_TASK_PRIVATE_HOSTS=10.0.0.0/8``
    * - Rely on ``~/.ssh/config``
      - ``STABILIZE_TASK_SSH_CONFIG=/home/worker/.ssh/config``
-   * - Run a privileged container or use the network of the host
-     - ``STABILIZE_TASK_DOCKER_ALLOW=privileged,host-network``
+   * - Run a privileged container, use the network of the host or give a container GPUs
+     - ``STABILIZE_TASK_DOCKER_ALLOW=privileged,host-network,gpus``
+   * - Build an image from a URL or a Git address
+     - ``STABILIZE_TASK_DOCKER_ALLOW=remote-build``
    * - Give ``LLMTask`` its key in the stage context
      - Set the key in the worker's environment or give the task a client
+   * - Name a model server on this machine or in your own network in an LLM stage
+     - ``OPENAI_BASE_URL=http://localhost:8000/v1``, or its host in ``STABILIZE_TASK_PRIVATE_HOSTS``
 
 The settings
 ------------
@@ -57,9 +62,10 @@ A task reads the variables when it runs. Lists of names are separated by commas,
        ``AWS_*`` allows a prefix and ``*`` all variables.
    * - ``STABILIZE_TASK_FILE_ROOTS``
      - The working directory of the worker
-     - Directories in which ``upload_file``, ``download_to``, ``script_file``, ``key_file``, the host
-       path of a Docker volume and a local build context have to lie. Setting it replaces the working
-       directory.
+     - Directories in which ``upload_file``, ``download_to``, ``script_file``, ``key_file``,
+       ``ca_cert``, ``client_cert``, ``client_key``, the host path of a Docker volume, a local build
+       context and its ``dockerfile`` have to lie. The same holds for a ``cwd`` that comes from an
+       earlier stage. Setting it replaces the working directory.
    * - ``STABILIZE_TASK_INTERPRETERS``
      - The interpreter of the worker
      - Programs that ``python_path`` may name. ``*`` allows any.
@@ -69,8 +75,8 @@ A task reads the variables when it runs. Lists of names are separated by commas,
        entry is a name, a pattern such as ``*.internal``, an address or a network.
    * - ``STABILIZE_TASK_DOCKER_ALLOW``
      - None
-     - Any of ``privileged``, ``capabilities``, ``host-network``, ``container-network`` and
-       ``security-opt``.
+     - Any of ``privileged``, ``capabilities``, ``host-network``, ``container-network``,
+       ``security-opt``, ``gpus`` and ``remote-build``.
    * - ``STABILIZE_TASK_SSH_CONFIG``
      - ``ssh`` reads no configuration file
      - The file that ``ssh`` reads.
@@ -117,10 +123,11 @@ the worker logs a warning. The keys are:
    * - ``PythonTask``
      - ``python_path``, ``env``
    * - ``HTTPTask``
-     - ``allow_private_urls``, ``verify_ssl``, ``ca_cert``, and ``headers`` and ``body`` as before
+     - ``allow_private_urls``, ``verify_ssl``, ``ca_cert``, ``client_cert``, ``client_key``, and
+       ``headers`` and ``body`` as before
    * - ``DockerTask``
      - ``privileged``, ``allow_privileged``, ``cap_add``, ``allow_dangerous_capabilities``,
-       ``security_opt``, ``network``, ``volumes``
+       ``security_opt``, ``network``, ``volumes``, ``gpus``
    * - ``SSHTask``
      - ``strict_host_key``
    * - ``LLMTask`` and ``AgentLoopTask``
@@ -131,6 +138,11 @@ the worker logs a warning. The keys are:
 ``command``, ``script``, ``image``, ``url`` and the other keys that say what to do may still come from an
 earlier stage. Do not let a stage output one of them from text you do not trust.
 
+A stage that checks out a repository may name its directory for the stages behind it. ``ShellTask`` and
+``PythonTask`` take such a ``cwd``, and ``DockerTask`` such a ``context``, when it lies in the allowed
+directories. Otherwise the task ends ``TERMINAL``. A ``cwd`` in the stage's own definition may be any
+directory, because the command beside it could change to that directory itself.
+
 Containers
 ----------
 
@@ -139,7 +151,11 @@ that open the host, among them ``ALL``, ``SYS_ADMIN``, ``NET_ADMIN`` and ``SYS_P
 ``allow_dangerous_capabilities`` in the stage and ``capabilities`` in the setting. ``CAP_SYS_ADMIN`` and
 ``sys_admin`` count as ``SYS_ADMIN``. The network ``host`` needs ``host-network``, and
 ``container:<name>`` needs ``container-network``. A ``security_opt`` other than ``no-new-privileges``
-needs ``security-opt``.
+needs ``security-opt``, and ``gpus`` needs ``gpus``.
+
+The Docker daemon fetches a build context that is a URL or a Git address, and it can reach the hosts in
+your network. Such a ``context`` needs ``remote-build``. A ``dockerfile`` beside it is a path in that
+context. An absolute path names a file of the worker and has to lie in the allowed directories.
 
 An image, a container name or a tag that starts with ``-`` or holds white space is refused.
 
@@ -150,10 +166,17 @@ Private addresses
 and connects to the address it has checked. A host that ``STABILIZE_TASK_PRIVATE_HOSTS`` lists by its
 name is not looked up.
 
-A ``base_url`` in the context of an LLM stage goes through the same check. The worker's own endpoints,
-``OLLAMA_HOST`` and ``OPENAI_BASE_URL``, or their defaults, are always allowed. The key in
-``OLLAMA_API_KEY`` or ``OPENAI_API_KEY`` is sent to the worker's own endpoint and to the provider that
-issued it, and to no other address that a stage names. A client you pass to the task is used as it is.
+``ssh`` uses the keys in ``~/.ssh`` and the agent in ``SSH_AUTH_SOCK`` of the worker when a stage names no
+``key_file``. With a ``key_file`` it uses that key only. Run the worker under an account whose keys every
+stage may use.
+
+A ``base_url`` in the context of an LLM stage goes through the same check. The server that
+``OPENAI_BASE_URL`` names, or ``https://api.openai.com/v1`` without it, is always allowed. The key in
+``OPENAI_API_KEY`` goes to that server only. Another server that a stage names receives no key of the worker.
+A client that you create in code and pass to the task is used as it is.
+
+The client does not follow a redirect of a model server. The task ends ``TERMINAL``, and its error names the
+address to set instead.
 
 ``HTTPTask`` refuses a private address unless its stage sets ``allow_private_urls``. No setting of the
 worker is needed for that.

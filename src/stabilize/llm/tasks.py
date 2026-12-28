@@ -7,8 +7,7 @@ Built on the engine's existing primitives so they inherit its durability:
   so that another worker can go on from the last one.
 
 The model client is injectable (constructor or the ``LLMTask.build_client``
-hook) so these stay dependency-light and target Ollama or OpenAI-compatible
-endpoints without hard-coding anything.
+hook), and it works with any server that speaks the OpenAI chat format.
 """
 
 from __future__ import annotations
@@ -73,7 +72,7 @@ class LLMTask(GuardedTask):
             messages.append(ChatMessage(role="system", content=system))
         prompt = stage.context.get("prompt")
         if not prompt:
-            raise ValueError("LLMTask needs 'prompt' or 'messages' in context")
+            raise ValueError(f"{type(self).__name__} needs 'prompt' or 'messages' in context")
         messages.append(ChatMessage(role="user", content=prompt))
         return messages
 
@@ -190,7 +189,10 @@ class AgentLoopTask(LLMTask):
             return loop.result
 
     def _run_loop(self, stage: StageExecution, client: LLMClient, tools: ToolRegistry, loop: OpenLoop) -> TaskResult:
-        talk = Conversation(self._messages(stage)) if loop.state is None else Conversation.restored(loop.state)
+        try:
+            talk = Conversation(self._messages(stage)) if loop.state is None else Conversation.restored(loop.state)
+        except Exception as e:
+            return TaskResult.terminal(error=f"Agent setup failed: {e}")
         schemas = tools.schemas() or None
         while True:
             try:

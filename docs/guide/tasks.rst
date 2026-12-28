@@ -72,9 +72,16 @@ backquotes. An argument of ``declare -n`` has to be the name of a variable. An a
 or ``declare -A`` may be any text without a command substitution.
 
 From 0.42.0 the task also looks at what the command does with a variable later on. If the command holds
-shell arithmetic, an array, a name reference, ``${name@P}`` or a word such as ``read``, ``unset`` or
-``printf -v``, a value with a command substitution behind a ``[`` ends the task before the command runs.
-``x={value}; echo $((x))`` is one such command.
+shell arithmetic, an array, a name reference, ``${name@P}`` or a word such as ``read``, ``unset``,
+``printf -v`` or ``compgen``, a value with a command substitution behind a ``[`` ends the task before the
+command runs. The ``[`` may also stand in the command or in another value. ``x={value}; echo $((x))`` is
+one such command. The task recognises these words in quotes, as in ``r'e'ad`` or ``printf "-v"``, and in a
+variable that the command or the ``env`` of the stage sets, as in ``c=read; $c x``.
+
+These rules describe ``bash``, ``dash`` and the other shells that follow ``sh``. With ``zsh``, ``ksh`` or a
+shell the task does not know, such a value is refused in every command. A program that does not read quotes
+as ``sh`` does, for example ``fish`` or ``python3``, takes values of letters, digits and a few harmless
+characters only.
 
 .. warning::
 
@@ -89,7 +96,7 @@ in it ran as a command. Up to 0.41.0 some forms were not covered, among them ``(
 PythonTask
 ~~~~~~~~~~
 
-Executes Python code. Can run inline scripts or module functions.
+Runs a script or a function of a module.
 
 .. code-block:: python
 
@@ -252,8 +259,8 @@ Runs Docker containers with volumes, environment variables and resource limits.
     TaskExecution.create("docker", "docker")
     # Context: {"action": "run", "image": "alpine", "command": "echo hi"}
 
-A privileged container, a capability that opens the host, the network of the host or of another container and
-a ``security_opt`` have to be allowed on the worker. The host path of a volume and a local build context have
+A privileged container, a capability that opens the host, the network of the host or of another container, a
+``security_opt``, ``gpus`` and a build from a URL have to be allowed on the worker. The host path of a volume and a local build context have
 to lie in a directory that the worker allows. :doc:`worker_permissions` lists the settings.
 
 SSHTask

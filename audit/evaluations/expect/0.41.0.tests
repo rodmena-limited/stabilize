@@ -81,3 +81,147 @@ tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_
 tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[postgres-chooses-another-True]|StartStage messages for the merge after the restart
 tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[sqlite-fails-True]|StartStage messages for the merge after the restart
 tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[postgres-fails-True]|StartStage messages for the merge after the restart
+tests/test_branch_values.py::test_a_reducer_gets_one_value_for_each_branch[sqlite-each branch gives its nearest value]|TERMINAL a1=SUCCEEDED a2=SUCCEEDED a3=SUCCEEDED b=SUCCEEDED join=TERMINAL ran=[] errors=[]
+tests/test_branch_values.py::test_a_reducer_gets_one_value_for_each_branch[sqlite-a value reached through two branches counts once]|assert 5 == [5]
+tests/test_branch_values.py::test_a_key_without_a_reducer_still_fails_a_strict_merge[sqlite]|assert "'other'" in '{\'details\': {\'error\': "Ambiguous output merge for stage \'join\': ancestors \'a\' and \'b\' are
+tests/test_branch_values.py::test_the_declared_value_of_a_reduced_key_applies_when_no_branch_gives_one[sqlite]|KeyError: 'score'
+tests/test_branch_values.py::test_a_setting_made_after_the_stage_was_built_is_stored[sqlite]|assert {'start_time_
+tests/test_branch_values.py::test_two_fields_that_do_nothing_say_so|DID NOT WARN. No warnings of type (<class 'DeprecationWarning'>,) were emitted.
+tests/test_gates_that_wait.py::test_a_stage_that_waits_for_a_join_that_will_fail_is_not_skipped[sqlite-the gated stage-join-RUNNING]|SUCCEEDED after=SUCCEEDED arrives=SUCCEEDED before=SUCCEEDED behind=NOT_STARTED cut_off=NOT_STARTED gated=SKIPPED halts=
+tests/test_gates_that_wait.py::test_a_stage_that_waits_for_a_join_that_will_fail_is_not_skipped[sqlite-the gated stage-join-SUCCEEDED]|SUCCEEDED after=SUCCEEDED arrives=SUCCEEDED before=SUCCEEDED behind=NOT_STARTED cut_off=NOT_STARTED gated=SKIPPED halts=
+tests/test_gates_that_wait.py::test_two_stages_that_wait_for_a_stage_behind_the_other_do_not_wait_for_good[sqlite-DISCRIMINATOR-0]|RUNNING g1=NOT_STARTED g2=NOT_STARTED join=NOT_STARTED x1=NOT_STARTED x2=NOT_STARTED ran=[] errors=[]
+tests/test_gates_that_wait.py::test_two_stages_that_wait_for_a_stage_behind_the_other_do_not_wait_for_good[sqlite-DISCRIMINATOR-2]|TERMINAL g1=NOT_STARTED g2=NOT_STARTED join=NOT_STARTED stopped0=STOPPED stopped1=STOPPED x1=NOT_STARTED x2=NOT_STARTED
+tests/test_joins_in_a_loop.py::test_a_join_goes_on_with_its_earlier_branch_when_the_one_in_the_loop_stops[sqlite-JoinType.DISCRIMINATOR-branch-alone]|RUNNING again=SUCCEEDED before=SUCCEEDED branch=STOPPED join=NOT_STARTED last=NOT_STARTED next=NOT_STARTED ran=[] errors
+tests/test_joins_in_a_loop.py::test_a_join_goes_on_with_its_earlier_branch_when_the_one_in_the_loop_stops[sqlite-JoinType.DISCRIMINATOR-branch-swept]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_sweep_leaves_a_join_waiting_for_its_branch_in_the_loop[sqlite-JoinType.DISCRIMINATOR-branch]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_sweep_leaves_a_join_waiting_for_its_branch_in_the_loop[sqlite-JoinType.DISCRIMINATOR-next]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_join_fails_when_a_parent_that_could_add_branches_never_starts[sqlite]|SUCCEEDED arrives=SUCCEEDED halts=STOPPED join=NOT_STARTED parent=NOT_STARTED parent_mi_join=NOT_STARTED ran=['arrives']
+tests/test_joins_in_a_loop.py::test_a_merge_behind_a_merge_that_still_has_to_close_runs_for_it[sqlite]|+  where 0 = len([])
+tests/test_late_jumps_and_cancels.py::test_a_jump_that_arrives_after_the_cancel_starts_nothing[sqlite]|assert {'a': Workflo
+tests/test_late_jumps_and_cancels.py::test_a_stage_of_a_canceled_region_does_not_run_again_through_its_jump[sqlite]|assert WorkflowStatus.NOT_STARTED == WorkflowStatus.CANCELED
+tests/test_late_jumps_and_cancels.py::test_a_stage_canceled_while_its_jump_is_handled_stays_canceled[sqlite]|TERMINAL a=SUCCEEDED b=TERMINAL ran=[] errors=[]
+tests/test_late_jumps_and_cancels.py::test_a_workflow_canceled_before_its_start_leaves_no_stage_open[sqlite]|CANCELED a=NOT_STARTED b=NOT_STARTED ran=[] errors=[]
+tests/test_late_jumps_and_cancels.py::test_a_workflow_canceled_while_it_waits_for_a_slot_leaves_no_stage_open[sqlite]|CANCELED a=NOT_STARTED b=NOT_STARTED ran=[] errors=[]
+tests/test_monitor_command.py::test_actions_need_the_tenant_of_the_workflow[--False-True]|TypeError: MonitorDataFetcher.__init__() got an unexpected keyword argument 'every_tenant'
+tests/test_monitor_command.py::test_actions_need_the_tenant_of_the_workflow[-None-False-True]|TypeError: MonitorDataFetcher.__init__() got an unexpected keyword argument 'every_tenant'
+tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[sqlite-False-True]|Right contains one more item: 'b'
+tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[sqlite-True-False]|SUCCEEDED a=SUCCEEDED after=SUCCEEDED b=SUCCEEDED m=SKIPPED ran=['after'] errors=[]
+tests/test_multi_merge_firings.py::test_a_merge_restarted_after_a_failure_does_not_wait_for_a_merge_that_cannot_run_again[sqlite]|assert ['a', 'm1', 'a', 'm1'] == ['a', 'a', 'm1']
+tests/test_multi_merge_firings.py::test_a_milestone_behind_a_merge_that_waits_for_the_gated_stage_is_refused|DID NOT RAISE ValueError
+tests/test_multi_merge_firings.py::test_a_milestone_that_names_no_stage_is_refused[SUCCEEDED]|DID NOT RAISE ValueError
+tests/test_multi_merge_firings.py::test_a_milestone_that_names_no_stage_is_refused[NOT_STARTED]|DID NOT RAISE ValueError
+tests/test_runs_that_do_not_finish.py::test_a_later_run_that_does_not_finish_leaves_the_outputs_of_the_finished_one[sqlite-firing-SKIPPED]|SUCCEEDED end=SUCCEEDED late=SUCCEEDED mid=SUCCEEDED quick=SUCCEEDED ticket=SUCCEEDED x=SKIPPED ran=['quick'] errors=[]
+tests/test_stream_follow.py::test_each_stored_event_arrives_once_and_in_order[False-False]|assert [] == [2, 3, 4, 5, 6, 7,
+tests/test_stream_follow.py::test_each_stored_event_arrives_once_and_in_order[True-False]|assert [1] == [1, 2, 3, 4, 5, 6,
+tests/test_stream_follow.py::test_an_event_that_commits_late_still_arrives|assert [2] == [2, 1]
+tests/test_stream_follow.py::test_progress_is_stored_unless_it_is_asked_not_to_be[True]|Right contains one more item: 50
+tests/test_waiting_line.py::test_a_promotion_loads_only_the_workflow_it_starts[sqlite]|Left contains 11 more items, first extra item: '
+tests/test_waiting_line.py::test_a_promotion_fills_more_free_slots_than_one_batch_holds[sqlite]|one promotion ended 6 workflows with a batch of 2
+tests/test_waiting_line.py::test_a_free_slot_wakes_the_line_of_another_queue_table[sqlite]|each promotion adds a message to a queue table that nobody reads
+tests/test_worker_identity.py::test_a_live_twin_that_holds_nothing_does_not_block_the_release|a twin that holds no lease blocked the release
+tests/test_workflow_control_flow_patterns.py::TestExpressionEvaluator::test_a_text_that_cannot_be_evaluated_raises_expression_error[nots]|MemoryError: Parser stack overflowed - Python source too complex to parse
+tests/test_workflow_control_flow_patterns.py::TestExpressionEvaluator::test_a_text_that_cannot_be_evaluated_raises_expression_error[attributes]|RecursionError: maximum recursion depth exceeded
+tests/test_counted_instances.py::test_the_instances_of_a_collection_found_at_run_time_run_before_what_follows[sqlite-earlier stage]|assert [] == ['mi_mi_join']
+tests/test_counted_instances.py::test_the_instances_of_a_collection_found_at_run_time_run_before_what_follows[sqlite-the stage itself]|assert [] == ['mi_mi_join']
+tests/test_counted_instances.py::test_a_count_found_at_run_time_makes_that_many_instances[sqlite-3-0-SUCCEEDED]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'after' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_counted_instances.py::test_a_count_found_at_run_time_makes_that_many_instances[sqlite-0-0-SUCCEEDED]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'after' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_says_why[sqlite-given0]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_says_why[sqlite-given1]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_an_instance_type_without_a_builder_fails_the_stage[sqlite]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_a_restarted_stage_keeps_its_instances_and_a_loop_makes_new_ones[sqlite]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'judge' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_engine_context_keys.py::test_the_scanner_can_see_a_known_positive|the scanner found no _completed_branches reference, so it cannot be trusted to report the absence of any other engine ke
+tests/test_engine_context_keys.py::test_registered_keys_that_no_longer_exist_are_removed|registered in engine_keys.py but referenced nowhere in src/, so the published inventory overstates what the engine write
+tests/test_joins_choices_milestones.py::test_a_gated_stage_follows_a_milestone_that_joins_a_halted_branch[sqlite-N_OF_M-False]|SUCCEEDED behind=NOT_STARTED gated=SKIPPED halts=STOPPED other=SUCCEEDED ticket=NOT_STARTED ran=['other'] errors=[]
+tests/test_monitor_tenant.py::test_the_monitor_shows_only_the_named_tenant_or_every_tenant_on_request|assert [WorkflowView
+tests/test_resilience_integration.py::TestWorkflowCircuitFactory::test_factory_clear_workflow_circuits|assert ('workflow_2', 'http', '') in OrderedDict({('workflow_2', 'http'): <resilient_circuit.circuit_breaker.CircuitProt
+tests/test_shell_evaluation.py::test_a_command_that_evaluates_a_variable_refuses_a_hidden_command[an option in quotes]|'a[$(touch MARK)]' ran in 'x={v}; printf \'-v\' "$x" 1'
+tests/test_shell_evaluation.py::test_a_command_that_evaluates_a_variable_refuses_a_hidden_command[an option in dollar quotes]|'a[$(touch MARK)]' ran in 'x={v}; printf $\'\\x2dv\' "$x" 1'
+tests/test_shell_evaluation.py::test_two_values_cannot_form_a_hidden_command[the subscript]|'a[' and '$(touch MARK)]' ran in 'b={b}; a={a}; x="$a$b"; (( x ))'
+tests/test_shell_evaluation.py::test_two_values_cannot_form_a_hidden_command[the substitution]|'a[$' and '(touch MARK)]' ran in 'b={b}; a={a}; x="$a$b"; (( x ))'
+tests/test_shell_evaluation.py::test_a_word_in_the_environment_of_the_stage_counts|+  where True = exists()
+tests/test_shell_evaluation.py::test_text_with_brackets_and_code_reaches_an_ordinary_script|+  where True = exists()
+tests/test_shell_evaluation.py::test_a_program_that_reads_quotes_in_its_own_way_takes_plain_values_only|{'returncode': 0, 'truncated': False, 'stdout': 'say \'\\\'"\'"\'; touch MARK; \'"\'"\'\'', 'stderr': ''}
+tests/test_shell_evaluation.py::test_a_secret_number_is_a_number|The command was not run: the value of {pin} is not a number, and it stands in shell arithmetic
+tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[sqlite-unpaused]|assert (WorkflowStat
+tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[sqlite-canceled]|assert (WorkflowStat
+tests/test_slots_and_signal_limits.py::test_canceling_a_waiting_workflow_leaves_the_others_in_the_line[sqlite]|assert [WorkflowStat
+tests/test_slots_and_signal_limits.py::test_signals_that_arrive_at_once_stay_within_the_limit[sqlite]|+  where 4 = pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_a_signal_for_a_stage_that_ends_meanwhile_leaves_no_row[sqlite]|+  where 1 = pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_a_launcher_definition_passes_its_context_on[sqlite]|assert {} == {'_max_jumps'
+tests/test_slots_and_signal_limits.py::test_the_lower_recursion_limit_applies[sqlite-1-99-TERMINAL]|SUCCEEDED s=SUCCEEDED ran=['c'] errors=[]
+tests/test_stopped_branches.py::test_a_join_that_waits_behind_a_halted_branch_does_not_keep_the_workflow_open[sqlite-stopped-N_OF_M-1]|SUCCEEDED a=STOPPED b0=NOT_STARTED c=SUCCEEDED join=NOT_STARTED last=NOT_STARTED ran=[] errors=[]
+tests/test_stopped_branches.py::test_a_join_that_waits_behind_a_halted_branch_does_not_keep_the_workflow_open[sqlite-stopped-N_OF_M-3]|SUCCEEDED a=STOPPED b0=NOT_STARTED b1=NOT_STARTED b2=NOT_STARTED c=SUCCEEDED join=NOT_STARTED last=NOT_STARTED ran=[] er
+tests/test_tenant_scope_in_process.py::test_a_subscription_hears_the_tenant_it_names_and_all_of_them_on_request|TypeError: EventBus.subscribe() got an unexpected keyword argument 'tenant'
+tests/test_tenant_scope_in_process.py::test_a_subscription_without_a_tenant_follows_the_recorder_of_the_process|assert ['globex', 'acme', ''] == ['acme']
+tests/test_tenant_scope_in_process.py::test_an_event_store_that_knows_no_tenants_records_for_all_of_them|assert None is <stabilize.events.recorder.composed.EventRecorder object
+tests/test_tenant_scope_in_process.py::test_a_refused_write_does_not_say_whose_row_it_is[None]|+  where False = <built-in method startswith of str object
+tests/test_tenant_scope_in_process.py::test_a_refused_write_does_not_say_whose_row_it_is[globex]|assert 'globex' not in "stage_execu
+tests/test_tenant_scope_in_process.py::test_the_text_of_the_database_fence_is_not_passed_on|assert 'globex' not in 'row tenant
+tests/test_tenant_scope_in_process.py::test_a_breaker_belongs_to_a_tenant_and_goes_with_its_workflow|TypeError: WorkflowCircuitFactory.get_circuit() takes 3 positional arguments but 4 were given
+tests/test_tenant_scope_in_process.py::test_a_breaker_that_0_41_0_stored_goes_with_its_workflow|TypeError: WorkflowCircuitFactory.clear_workflow_circuits() takes from 2 to 3 positional arguments but 4 were given
+tests/test_tenant_scope_in_process.py::test_a_kept_connection_is_reused_by_its_tenant_only|assert (False, (None, None, None, None)) != (False, (None, None, None, None))
+tests/test_worker_files_and_keys.py::test_a_certificate_lies_in_the_directories_of_the_worker[ca_cert]|ssl.SSLError: [X509: NO_CERTIFICATE_OR_CRL_FOUND] no certificate or crl found
+tests/test_worker_files_and_keys.py::test_a_certificate_lies_in_the_directories_of_the_worker[client_cert]|ssl.SSLError: [SSL] PEM lib
+tests/test_worker_files_and_keys.py::test_docker_fetches_a_build_context_only_where_the_worker_allows_it[http://127.0.0.1:1/x.tar]|['build -t t http://127.0.0.1:1/x.tar']
+tests/test_worker_files_and_keys.py::test_docker_fetches_a_build_context_only_where_the_worker_allows_it[git@10.0.0.1:x.git]|['build -t t git@10.0.0.1:x.git']
+tests/test_worker_files_and_keys.py::test_docker_receives_the_path_that_was_checked|At index 0 diff: 'build -t t -f
+tests/test_worker_files_and_keys.py::test_docker_gives_a_container_the_gpus_only_where_the_worker_allows_it[sqlite]|TaskResult(status=WorkflowStatus.SUCCEEDED, context={}, outputs={'stdout': '', 'stderr': '', 'exit_code': 0, 'truncated'
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_does_not_choose_the_certificate[sqlite]|assert {'follows': W
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[sqlite-shell]|assert (WorkflowStat
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[sqlite-python]|assert (WorkflowStat
+tests/test_worker_files_and_keys.py::test_the_key_of_the_worker_goes_to_its_own_endpoint_only|TaskResult(status=WorkflowStatus.SUCCEEDED, context={}, outputs={'completion': 'hello', 'llm_raw': {'choices': [{'messag
+tests/test_worker_files_and_keys.py::test_the_client_speaks_one_format_and_names_what_to_set|DID NOT RAISE ValueError
+tests/test_worker_files_and_keys.py::test_a_model_endpoint_that_redirects_is_not_followed|[('/v1/chat/completions', {'Accept-Encoding': 'identity', 'Content-Length': '62', 'Host': '
+tests/test_worker_files_and_keys.py::test_a_name_that_turns_to_a_private_address_ends_the_model_call|TimeoutError: timed out
+tests/test_worker_files_and_keys.py::test_an_agent_without_a_prompt_ends_terminal|ValueError: LLMTask needs 'prompt' or 'messages' in context
+tests/test_branch_values.py::test_a_reducer_gets_one_value_for_each_branch[postgres-each branch gives its nearest value]|TERMINAL a1=SUCCEEDED a2=SUCCEEDED a3=SUCCEEDED b=SUCCEEDED join=TERMINAL ran=[] errors=[]
+tests/test_branch_values.py::test_a_reducer_gets_one_value_for_each_branch[postgres-a value reached through two branches counts once]|assert 5 == [5]
+tests/test_branch_values.py::test_the_declared_value_of_a_reduced_key_applies_when_no_branch_gives_one[postgres]|KeyError: 'score'
+tests/test_branch_values.py::test_a_setting_made_after_the_stage_was_built_is_stored[postgres]|assert {'start_time_
+tests/test_counted_instances.py::test_the_instances_of_a_collection_found_at_run_time_run_before_what_follows[postgres-earlier stage]|assert [] == ['mi_mi_join']
+tests/test_counted_instances.py::test_the_instances_of_a_collection_found_at_run_time_run_before_what_follows[postgres-the stage itself]|assert [] == ['mi_mi_join']
+tests/test_counted_instances.py::test_a_count_found_at_run_time_makes_that_many_instances[postgres-3-0-SUCCEEDED]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'after' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_counted_instances.py::test_a_count_found_at_run_time_makes_that_many_instances[postgres-0-0-SUCCEEDED]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'after' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_says_why[postgres-given0]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_says_why[postgres-given1]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_an_instance_type_without_a_builder_fails_the_stage[postgres]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_a_restarted_stage_keeps_its_instances_and_a_loop_makes_new_ones[postgres]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'judge' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_gates_that_wait.py::test_a_stage_that_waits_for_a_join_that_will_fail_is_not_skipped[postgres-the gated stage-join-RUNNING]|SUCCEEDED after=SUCCEEDED arrives=SUCCEEDED before=SUCCEEDED behind=NOT_STARTED cut_off=NOT_STARTED gated=SKIPPED halts=
+tests/test_gates_that_wait.py::test_a_stage_that_waits_for_a_join_that_will_fail_is_not_skipped[postgres-the gated stage-join-SUCCEEDED]|SUCCEEDED after=SUCCEEDED arrives=SUCCEEDED before=SUCCEEDED behind=NOT_STARTED cut_off=NOT_STARTED gated=SKIPPED halts=
+tests/test_gates_that_wait.py::test_two_stages_that_wait_for_a_stage_behind_the_other_do_not_wait_for_good[postgres-DISCRIMINATOR-0]|RUNNING g1=NOT_STARTED g2=NOT_STARTED join=NOT_STARTED x1=NOT_STARTED x2=NOT_STARTED ran=[] errors=[]
+tests/test_gates_that_wait.py::test_two_stages_that_wait_for_a_stage_behind_the_other_do_not_wait_for_good[postgres-DISCRIMINATOR-2]|TERMINAL g1=NOT_STARTED g2=NOT_STARTED join=NOT_STARTED stopped0=STOPPED stopped1=STOPPED x1=NOT_STARTED x2=NOT_STARTED
+tests/test_joins_choices_milestones.py::test_a_gated_stage_follows_a_milestone_that_joins_a_halted_branch[postgres-N_OF_M-False]|SUCCEEDED behind=NOT_STARTED gated=SKIPPED halts=STOPPED other=SUCCEEDED ticket=NOT_STARTED ran=['other'] errors=[]
+tests/test_joins_in_a_loop.py::test_a_join_goes_on_with_its_earlier_branch_when_the_one_in_the_loop_stops[postgres-JoinType.DISCRIMINATOR-branch-alone]|RUNNING again=SUCCEEDED before=SUCCEEDED branch=STOPPED join=NOT_STARTED last=NOT_STARTED next=NOT_STARTED ran=[] errors
+tests/test_joins_in_a_loop.py::test_a_join_goes_on_with_its_earlier_branch_when_the_one_in_the_loop_stops[postgres-JoinType.DISCRIMINATOR-branch-swept]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_sweep_leaves_a_join_waiting_for_its_branch_in_the_loop[postgres-JoinType.DISCRIMINATOR-branch]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_sweep_leaves_a_join_waiting_for_its_branch_in_the_loop[postgres-JoinType.DISCRIMINATOR-next]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_join_fails_when_a_parent_that_could_add_branches_never_starts[postgres]|SUCCEEDED arrives=SUCCEEDED halts=STOPPED join=NOT_STARTED parent=NOT_STARTED parent_mi_join=NOT_STARTED ran=['arrives']
+tests/test_joins_in_a_loop.py::test_a_merge_behind_a_merge_that_still_has_to_close_runs_for_it[postgres]|+  where 0 = len([])
+tests/test_late_jumps_and_cancels.py::test_a_jump_that_arrives_after_the_cancel_starts_nothing[postgres]|assert {'a': Workflo
+tests/test_late_jumps_and_cancels.py::test_a_stage_of_a_canceled_region_does_not_run_again_through_its_jump[postgres]|assert WorkflowStatus.NOT_STARTED == WorkflowStatus.CANCELED
+tests/test_late_jumps_and_cancels.py::test_a_stage_canceled_while_its_jump_is_handled_stays_canceled[postgres]|TERMINAL a=SUCCEEDED b=TERMINAL ran=[] errors=[]
+tests/test_late_jumps_and_cancels.py::test_a_workflow_canceled_before_its_start_leaves_no_stage_open[postgres]|CANCELED a=NOT_STARTED b=NOT_STARTED ran=[] errors=[]
+tests/test_late_jumps_and_cancels.py::test_a_workflow_canceled_while_it_waits_for_a_slot_leaves_no_stage_open[postgres]|CANCELED a=NOT_STARTED b=NOT_STARTED ran=[] errors=[]
+tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[postgres-False-True]|Right contains one more item: 'b'
+tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[postgres-True-False]|SUCCEEDED a=SUCCEEDED after=SUCCEEDED b=SUCCEEDED m=SKIPPED ran=['after'] errors=[]
+tests/test_multi_merge_firings.py::test_a_merge_restarted_after_a_failure_does_not_wait_for_a_merge_that_cannot_run_again[postgres]|assert ['a', 'm1', 'a', 'm1'] == ['a', 'a', 'm1']
+tests/test_postgres_framed_start.py::test_the_distance_to_the_server_decides_unless_the_switch_is_set[near]|AttributeError: <module 'stabilize.persistence.framing' from '
+tests/test_postgres_framed_start.py::test_the_distance_to_the_server_decides_unless_the_switch_is_set[auto-near]|AttributeError: <module 'stabilize.persistence.framing' from '
+tests/test_postgres_framed_start.py::test_a_start_that_carries_the_tenant_is_framed_on_a_near_server|AttributeError: <module 'stabilize.persistence.framing' from '
+tests/test_runs_that_do_not_finish.py::test_a_later_run_that_does_not_finish_leaves_the_outputs_of_the_finished_one[postgres-firing-SKIPPED]|SUCCEEDED end=SUCCEEDED late=SUCCEEDED mid=SUCCEEDED quick=SUCCEEDED ticket=SUCCEEDED x=SKIPPED ran=['quick'] errors=[]
+tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[postgres-unpaused]|assert (WorkflowStat
+tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[postgres-canceled]|assert (WorkflowStat
+tests/test_slots_and_signal_limits.py::test_canceling_a_waiting_workflow_leaves_the_others_in_the_line[postgres]|assert [WorkflowStat
+tests/test_slots_and_signal_limits.py::test_signals_that_arrive_at_once_stay_within_the_limit[postgres]|+  where 7 = pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_a_signal_for_a_stage_that_ends_meanwhile_leaves_no_row[postgres]|+  where 1 = pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_a_launcher_definition_passes_its_context_on[postgres]|assert {} == {'_max_jumps'
+tests/test_slots_and_signal_limits.py::test_the_lower_recursion_limit_applies[postgres-1-99-TERMINAL]|SUCCEEDED s=SUCCEEDED ran=['c'] errors=[]
+tests/test_stopped_branches.py::test_a_join_that_waits_behind_a_halted_branch_does_not_keep_the_workflow_open[postgres-stopped-N_OF_M-1]|SUCCEEDED a=STOPPED b0=NOT_STARTED c=SUCCEEDED join=NOT_STARTED last=NOT_STARTED ran=[] errors=[]
+tests/test_stopped_branches.py::test_a_join_that_waits_behind_a_halted_branch_does_not_keep_the_workflow_open[postgres-stopped-N_OF_M-3]|SUCCEEDED a=STOPPED b0=NOT_STARTED b1=NOT_STARTED b2=NOT_STARTED c=SUCCEEDED join=NOT_STARTED last=NOT_STARTED ran=[] er
+tests/test_waiting_line.py::test_a_promotion_loads_only_the_workflow_it_starts[postgres]|Left contains 11 more items, first extra item: '
+tests/test_waiting_line.py::test_a_promotion_fills_more_free_slots_than_one_batch_holds[postgres]|one promotion ended 6 workflows with a batch of 2
+tests/test_waiting_line.py::test_a_free_slot_wakes_the_line_of_another_queue_table[postgres]|each promotion adds a message to a queue table that nobody reads
+tests/test_worker_files_and_keys.py::test_docker_gives_a_container_the_gpus_only_where_the_worker_allows_it[postgres]|TaskResult(status=WorkflowStatus.SUCCEEDED, context={}, outputs={'stdout': '', 'stderr': '', 'exit_code': 0, 'truncated'
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_does_not_choose_the_certificate[postgres]|assert {'follows': W
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[postgres-shell]|assert (WorkflowStat
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[postgres-python]|assert (WorkflowStat

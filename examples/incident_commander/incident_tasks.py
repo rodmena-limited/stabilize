@@ -3,8 +3,8 @@ Agent tasks for the Autonomous Incident Commander.
 
 The engine owns control flow, durability, and the audit trail; each task is a
 small unit of agent or operator work. Diagnostic agents are genuine ReAct
-tool-calling loops over the simulated environment in tools.py. Model access is
-ollama.com cloud glm-5.2 via OLLAMA_API_KEY, with deterministic offline stubs
+tool-calling loops over the simulated environment in tools.py. The model server
+comes from OPENAI_BASE_URL and OPENAI_API_KEY, with deterministic offline stubs
 so the whole incident still runs end to end without a key.
 """
 
@@ -30,8 +30,7 @@ from stabilize.streaming import emit_progress
 from stabilize.tasks.interface import Task
 from stabilize.tasks.result import TaskResult
 
-MODEL = os.getenv("INCIDENT_MODEL", "glm-5.2")
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "https://ollama.com")
+MODEL = os.getenv("INCIDENT_MODEL", "gpt-4o-mini")
 OUT_DIR = Path(os.getenv("INCIDENT_DIR", "/tmp/stabilize-incident"))
 MAX_REMEDIATIONS = int(os.getenv("INCIDENT_MAX_REMEDIATIONS", "3"))
 
@@ -44,10 +43,9 @@ DIAG_FOCUS = [
 
 
 def _client() -> LLMClient | None:
-    api_key = os.getenv("OLLAMA_API_KEY")
-    if not api_key:
+    if not os.getenv("OPENAI_API_KEY"):
         return None
-    return LLMClient(model=MODEL, base_url=OLLAMA_BASE_URL, api_key=api_key, api="ollama", timeout=180.0)
+    return LLMClient(model=MODEL, timeout=180.0)
 
 
 class TriageAgent(AgentLoopTask):

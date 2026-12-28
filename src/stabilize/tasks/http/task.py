@@ -397,8 +397,11 @@ class HTTPTask(GuardedTask):
         )
 
     def _allowed_files(self, context: dict[str, Any]) -> str | None:
-        """Put the checked path of ``upload_file`` into *context*; return the one of ``download_to``."""
+        """Put the checked paths of the files to read into *context*; return the one of ``download_to``."""
         policy = self.worker_policy()
+        for key in ("ca_cert", "client_cert", "client_key"):
+            if context.get(key):
+                context[key] = policy.allowed_file(key, context[key])
         if upload := context.get("upload_file"):
             context.setdefault("upload_filename", Path(upload).name)
             context["upload_file"] = policy.allowed_file("upload_file", upload)

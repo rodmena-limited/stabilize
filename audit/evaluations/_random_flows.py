@@ -125,6 +125,8 @@ def _drawn(seed: int, loops: bool, stops: bool, grows: bool) -> dict[str, Node]:
         if after and not nodes[ref].disabled and rng.random() < 0.35:
             nodes[ref].split = {s: rng.random() < 0.6 for s in after if rng.random() < 0.8}
     if loops:
+        if stops:
+            _stop_a_branch(random.Random(f"stop {seed}"), nodes)
         _add_loop(rng, nodes)
         return _with_a_looped_choice(rng, nodes)
     _add_choice(rng, nodes)
@@ -144,7 +146,23 @@ def _drawn(seed: int, loops: bool, stops: bool, grows: bool) -> dict[str, Node]:
     if members and not stops and rng.random() < 0.15:
         for member in members:
             member.body = "fail"
+    elif members and not stops:
+        _fail_some_of_the_choice(random.Random(f"mixed {seed}"), members)
     return nodes
+
+
+def _fail_some_of_the_choice(rng: random.Random, members: list[Node]) -> None:
+    """Let some members of a deferred choice fail and keep one that can win it."""
+    able = [n for n in members if not n.disabled]
+    if len(able) > 1 and rng.random() < 0.5:
+        for member in rng.sample(able, rng.randint(1, len(able) - 1)):
+            member.body = "fail"
+
+
+def _stop_a_branch(rng: random.Random, nodes: dict[str, Node]) -> None:
+    """Let one stage of a workflow with a loop stop its branch, in two of three workflows."""
+    if rng.random() < 0.67:
+        rng.choice([n for n in nodes.values() if not n.disabled] or list(nodes.values())).body = "stop"
 
 
 def _add_instances(rng: random.Random, nodes: dict[str, Node]) -> None:
@@ -197,7 +215,7 @@ def _add_loop(rng: random.Random, nodes: dict[str, Node]) -> None:
     for source, target in pairs:
         fates = expected(nodes, {})
         ends = nodes[source], nodes[target]
-        dead = [n for n in ends if fates[n.ref].pruned or "TERMINAL" in fates[n.ref].status]
+        dead = [n for n in ends if not fates[n.ref].high or fates[n.ref].status & {"TERMINAL", "STOPPED"}]
         if dead or any(n.disabled or n.join == "MULTI_MERGE" for n in ends):
             continue
         nodes[source].jump, nodes[source].body = (target, rng.randint(1, 3)), "ok"
@@ -212,7 +230,7 @@ def _with_a_looped_choice(rng: random.Random, nodes: dict[str, Node]) -> dict[st
     trial = copy.deepcopy(nodes)
     _add_choice(rng, trial)
     ends = {ref for n in trial.values() if n.jump for ref in (n.ref, n.jump[0])}
-    if not ends or any(trial[ref].group for ref in ends):
+    if not ends or any(trial[ref].group for ref in ends) or any(n.group and n.body == "stop" for n in trial.values()):
         return nodes
     for won in _outcomes(trial, {}):
         fates = _one_pass(trial, won)
@@ -266,9 +284,28 @@ def expected(nodes: dict[str, Node], seen: dict[str, str]) -> dict[str, Fate]:
             if loose:
                 fate.high += times
                 fate.sees -= before
+    for ref in _on_every_pass(nodes, fates):
+        fates[ref].low = max(fates[ref].low, times + 1)
     if any(node.region for node in nodes.values()):
         _loosen(nodes, {ref: status for ref, status in seen.items() if status != "CANCELED"}, fates, behind, seen)
     return fates
+
+
+def _on_every_pass(nodes: dict[str, Node], fates: dict[str, Fate]) -> set[str]:
+    """The stages without which the source of the loop does not run, so that each jump needs one run of them."""
+    region = _region(nodes)[0]
+    found: set[str] = set()
+    pending = [n.ref for n in nodes.values() if n.jump and fates[n.ref].high]
+    while pending:
+        node = nodes[pending.pop()]
+        if node.ref in found or node.ref not in region:
+            continue
+        if not node.disabled and node.join != "MULTI_MERGE":
+            found.add(node.ref)
+        live = [u for u in node.needs if carries(nodes, fates, u, node.ref)]
+        if node.join in ("AND", "OR") or (node.join == "N_OF_M" and node.threshold == len(live)) or len(live) == 1:
+            pending += live
+    return {ref for ref in found if not nodes[ref].group}
 
 
 def _started_by_the_jump(nodes: dict[str, Node], fates: dict[str, Fate], seen: dict[str, str]) -> str | None:
@@ -294,11 +331,18 @@ def _loosen(
     """Allow for a region that was canceled in any pass: a stage can have run in the passes before it, or in none."""
     whole = expected(nodes, without) if without != seen else fates
     again = _reset_by_the_jump(nodes)
+    source = next(n.ref for n in nodes.values() if n.jump)
+    canceled = {n.ref for n in nodes.values() if n.region}
+    jumps_less = bool(canceled & (_ancestors(nodes, source) | {source}))
+    first = _one_pass(nodes, without)
     canceled_in_a_pass = any(seen.get(ref) == "CANCELED" for ref in again)
     for ref in behind:
         if ref not in again and canceled_in_a_pass:
             fates[ref].status |= whole[ref].status & DONE
-        fates[ref].low = 0
+        if canceled & (_ancestors(nodes, ref) | {ref}):
+            fates[ref].low = 0
+        elif jumps_less:
+            fates[ref].low = min(fates[ref].low, first[ref].low)
         fates[ref].high = max(fates[ref].high, whole[ref].high)
         fates[ref].sees &= whole[ref].sees
 
@@ -384,6 +428,8 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
         reachable = "SUCCEEDED" in fates[ref].status if status == "SUCCEEDED" else fates[ref].high > 0
         if not reachable or (status == "RUNNING" and seen.get(node.ref) == "SKIPPED"):
             return Fate({"SKIPPED"}, 0, 0, sees=sees)
+    if node.group and node.claim == "on_complete" and node.body == "fail" and _another_can_win(nodes, node):
+        return Fate({"SKIPPED"}, 0, 1, pruned=True)
     if node.group and seen.get(node.ref) == "SKIPPED":
         return Fate({"SKIPPED"}, 0, 1 if node.claim == "on_complete" else 0, pruned=True)
     if node.role == "join":
@@ -391,6 +437,11 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
     runs = len(live) - blocked if node.join == "MULTI_MERGE" and node.body != "stop" else 1
     status = {"continue": "FAILED_CONTINUE", "fail": "TERMINAL", "stop": "STOPPED"}.get(node.body, "SUCCEEDED")
     return Fate({status}, runs, runs, sees=sees)
+
+
+def _another_can_win(nodes: dict[str, Node], node: Node) -> bool:
+    others = [n for n in nodes.values() if n.group and n.ref != node.ref]
+    return any(not n.disabled and n.body not in ("fail", "stop") for n in others)
 
 
 def behind_a_failure(nodes: dict[str, Node], seen: dict[str, str], fates: dict[str, Fate], node: Node) -> bool:

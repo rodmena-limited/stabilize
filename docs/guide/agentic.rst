@@ -152,15 +152,16 @@ LLM Toolkit
 
 ``stabilize.llm`` is a dependency-light (standard-library only) toolkit for
 LLM agents. It is **not** imported by the core engine, so it adds no cost to
-workflows that do not use it. The model client is injectable, targeting
-OpenAI-compatible endpoints or Ollama (local or cloud).
+workflows that do not use it. The client works with any server that offers
+``/chat/completions`` in the OpenAI format, whichever company or machine runs
+the model.
 
 .. code-block:: python
 
    from stabilize.llm import LLMClient, LLMTask, AgentLoopTask, tool, ToolRegistry
 
-   # A chat client (credentials from OLLAMA_API_KEY / OPENAI_API_KEY by default)
-   client = LLMClient(model="glm-5.2", base_url="https://ollama.com", api="ollama")
+   # Without base_url the client takes OPENAI_BASE_URL, without api_key OPENAI_API_KEY
+   client = LLMClient(model="your-model", base_url="https://llm.example.com/v1")
 
    # A one-shot completion as a workflow task:
    registry.register("llm", LLMTask(client=client))
@@ -201,9 +202,8 @@ when the endpoint becomes unavailable.
 
 .. note::
 
-   Provide API keys via environment variables (``OLLAMA_API_KEY`` /
-   ``OPENAI_API_KEY``) — never hard-code them. The example in
-   ``examples/agent_team/`` reads ``OLLAMA_API_KEY`` and falls back to offline
+   Give the client its key in ``OPENAI_API_KEY`` and do not write it into the code. The example in
+   ``examples/agent_team/`` reads the same variables and falls back to offline
    stubs when it is unset.
 
 See Also

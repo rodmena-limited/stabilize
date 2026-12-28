@@ -30,11 +30,13 @@ from typing import TYPE_CHECKING, Any
 
 from stabilize.errors import TransientError
 from stabilize.models.stage.planned_digests import guarded_context
+from stabilize.tasks.directories import working_directory
 from stabilize.tasks.output_text import output_text
 from stabilize.tasks.result import TaskResult
 from stabilize.tasks.secret_values import masked, secret_values, without_secrets
-from stabilize.tasks.shell_placeholders import PlaceholderError, fill
-from stabilize.tasks.worker_policy import INHERIT_ENV, GuardedTask
+from stabilize.tasks.shell_evaluation import PlaceholderError, shell_name
+from stabilize.tasks.shell_placeholders import fill, fill_for_log
+from stabilize.tasks.worker_policy import INHERIT_ENV, GuardedTask, NotAllowedError
 
 if TYPE_CHECKING:
     from stabilize.models.stage import StageExecution
@@ -157,7 +159,6 @@ class ShellTask(GuardedTask):
 
         # Extract options with defaults
         timeout: int = context.get("timeout", 60)
-        cwd: str | None = context.get("cwd")
         env: dict[str, str] = context.get("env") or {}
         shell: bool | str = context.get("shell", True)
         stdin_input: str | None = context.get("stdin")
@@ -170,12 +171,16 @@ class ShellTask(GuardedTask):
 
         values = {key: str(value) for key, value in context.items() if key not in RESERVED_KEYS and value is not None}
         try:
-            log_command = fill(command, {**values, **{key: _MASK for key in secrets if key in values}})
-            filled = fill(command, values)
+            filled = fill(command, values, shell_name(shell), env)
         except PlaceholderError as e:
             return TaskResult.terminal(error=f"The command was not run: {e}")
+        log_command = fill_for_log(command, {**values, **{key: _MASK for key in secrets if key in values}})
 
         policy = self.worker_policy()
+        try:
+            cwd = working_directory(stage.context, policy)
+        except NotAllowedError as e:
+            return TaskResult.terminal(error=f"The command was not run: {e}")
         full_env = policy.child_env(env)
         withheld = sorted(
             name for name in set(_VARIABLE.findall(command)) if name in os.environ and name not in full_env

@@ -148,13 +148,15 @@ error names the variable. Tell the user which ones a workflow needs.
                                  a few others are passed without it. The "env" of
                                  the stage is always passed.
   STABILIZE_TASK_FILE_ROOTS      Directories for upload_file, download_to,
-                                 script_file, key_file and Docker volumes. Default:
-                                 the working directory of the worker.
+                                 script_file, key_file, HTTP certificates, Docker
+                                 volumes and builds, and for a "cwd" from an upstream
+                                 stage. Default: the working directory of the worker.
   STABILIZE_TASK_INTERPRETERS    Programs that python_path may name.
   STABILIZE_TASK_PRIVATE_HOSTS   Private hosts for SSHTask and for an LLM base_url
                                  in a stage.
   STABILIZE_TASK_DOCKER_ALLOW    privileged, capabilities, host-network,
-                                 container-network, security-opt
+                                 container-network, security-opt, gpus,
+                                 remote-build
   STABILIZE_TASK_SSH_CONFIG      The configuration file that ssh reads.
 
 A stage has to declare its own "env", "shell", "python_path", "verify_ssl",
@@ -408,7 +410,8 @@ DockerTask Context Parameters (run action):
   memory (str)          - Memory limit (e.g., "512m", "2g")
   memory_swap (str)     - Memory + swap limit
   cpus (str)            - CPU limit (e.g., "0.5", "2")
-  gpus (str)            - GPU access (e.g., "all", "device=0")
+  gpus (str)            - GPU access (e.g., "all", "device=0"); needs the worker's
+                          permission
   shm_size (str)        - Shared memory size
 
   # Security:
@@ -2379,7 +2382,7 @@ KEY RULES FOR AGENTIC WORKFLOWS:
   - Build a model client ONCE and register task INSTANCES that hold it
     (registry.register("agent", AgentLoopTask(client=client, tools=tools))).
     Registering the bare class will fail at runtime: it has no client.
-  - API keys come from the environment (OLLAMA_API_KEY / OPENAI_API_KEY).
+  - The API key comes from the environment (OPENAI_API_KEY).
     NEVER hard-code a key in generated code.
   - Prefer the high-level tasks (LLMTask, AgentLoopTask) and helpers
     (ApprovalTask/approve, emit_progress, output_reducers) over hand-rolling
@@ -2389,11 +2392,9 @@ KEY RULES FOR AGENTIC WORKFLOWS:
 -----------------
 from stabilize.llm import LLMClient
 
-# Ollama endpoint (local or ollama.com cloud):
-client = LLMClient(model="glm-5.2", base_url="https://ollama.com", api="ollama")
-# OpenAI-compatible endpoint:
-# client = LLMClient(model="gpt-4o", base_url="https://api.openai.com/v1", api="openai")
-# api_key defaults to OLLAMA_API_KEY / OPENAI_API_KEY from the environment.
+# Any server that offers /chat/completions in the OpenAI format:
+client = LLMClient(model="your-model", base_url="https://llm.example.com/v1")
+# Without base_url the client takes OPENAI_BASE_URL, without api_key OPENAI_API_KEY.
 
 20.2 ONE-SHOT LLM TASK
 ----------------------
@@ -2530,7 +2531,7 @@ class Synthesizer(Task):
         if isinstance(findings, str): findings = [findings]
         return TaskResult.success(outputs={"summary": " | ".join(str(f)[:120] for f in findings)})
 
-client = LLMClient(model="glm-5.2", base_url="https://ollama.com", api="ollama")  # OLLAMA_API_KEY from env
+client = LLMClient(model="your-model", base_url="https://llm.example.com/v1")  # OPENAI_API_KEY from env
 tools = ToolRegistry().add(knowledge_base).add(calculate)
 
 registry = TaskRegistry()

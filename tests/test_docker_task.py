@@ -132,8 +132,9 @@ class TestDockerTaskRun:
         assert "--cpus" in cmd
         assert "0.5" in cmd
 
-    def test_run_with_gpus(self) -> None:
+    def test_run_with_gpus(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test run with GPU access."""
+        monkeypatch.setenv("STABILIZE_TASK_DOCKER_ALLOW", "gpus")
         task = DockerTask()
         context = {
             "image": "nvidia/cuda",

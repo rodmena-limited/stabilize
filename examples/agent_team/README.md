@@ -19,16 +19,17 @@ README. Progress **streams** live to the terminal, every step is
 | Dynamic routing / retry loop | reviewer `TaskResult.jump_to("code_0", ...)` on test failure |
 | Durable suspend + HITL approval (B2) | `ApprovalTask` gate + `approve()` |
 | Live streaming (B1) | `WorkflowStream` + `emit_progress()` |
-| LLM toolkit (B4) | `LLMClient` against ollama.com cloud `glm-5.2` |
+| LLM toolkit (B4) | `LLMClient` against any server with the OpenAI chat format |
 | Event sourcing + replay equivalence | post-run `EventReplayer` audit |
 | Atomic durability + crash recovery | `--chaos`: kill worker, `recover_on_startup` |
 
 ## Run it
 
 ```bash
-# Optional: real cloud model (glm-5.2 on ollama.com). Without it, the tasks
+# Optional: a real model. OPENAI_BASE_URL names a server other than
+# api.openai.com. Without a key, the tasks
 # fall back to offline stubs so the ENGINE still runs end to end.
-export OLLAMA_API_KEY=...
+export OPENAI_API_KEY=...
 
 # Normal run
 python examples/agent_team/main.py
@@ -61,7 +62,7 @@ The generated library lands in `/tmp/stabilize-agent-team/` (override with
 
 ## Security
 
-The ollama.com API key is read only from the `OLLAMA_API_KEY` environment
+The API key is read only from the `OPENAI_API_KEY` environment
 variable — it is never written to disk or committed. The example runs fully
 on a laptop.
 

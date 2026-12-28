@@ -15,8 +15,8 @@ and ``declare -i``, the offset in ``${name:offset}`` and the subscript of an arr
 ``$`` and backquotes when the command declares an associative array. An argument of ``declare -n`` takes the name
 of a variable, and one of ``declare -a`` any text without a substitution.
 
-Bash also evaluates a variable that got its value elsewhere in the command. A command that evaluates one in
-any place therefore refuses a value with a substitution behind a ``[``, wherever its placeholder stands.
+Bash also evaluates a variable that got its value elsewhere in the command. ``shell_evaluation`` finds the
+commands that do, and they refuse a value that can hold a command, wherever its placeholder stands.
 """
 
 from __future__ import annotations
@@ -24,6 +24,15 @@ from __future__ import annotations
 import re
 import shlex
 from typing import TYPE_CHECKING
+
+from stabilize.tasks.shell_evaluation import (
+    PlaceholderError,
+    evaluates_everywhere,
+    parameter_flags,
+    quotes_like_sh,
+    refuse_hidden_command,
+)
+from stabilize.tasks.shell_words import Reading
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -60,22 +69,6 @@ _DECLARATION = re.compile(
 _OPTIONS = re.compile(r"(?:^|\s)[\"']?-([A-Za-z]+)")
 _VARIABLE_NAME = re.compile(r"(?:[A-Za-z_]\w*(?:\[[0-9]+\])?)?\Z")
 _NO_SUBSTITUTION = re.compile(r"(?:(?!\$[({\[]|`|[<>]\()[\s\S])*\Z")
-_NAMED_ARGUMENT = r"\b[^;&|\n]*?[ \t][\"']?[^=\s;&|]*[${]"
-_EVALUATES = re.compile(
-    r"\(\(|\$\[|\[\[|\w\[[^\]]*\]\+?="
-    r"|\$\{(?:!|[#!]?\w+\[|\w+:(?![-=+?])|\w+@P)"
-    r"|\blet\b|\bprintf[ \t]+-v|\bwait\b[^;&|\n]*-p|(?:\btest|\[)[ \t][^;&|\n]*-v[ \t]"
-    r"|\b(?:declare|typeset|local|export|readonly)\b[^;&|\n]*[ \t][\"']?-\w*[aAin]"
-    r"|\b(?:integer|nameref|RANDOM=|SRANDOM=|OPTIND=|HISTCMD=|SECONDS=|LINENO=|PS4=)"
-    r"|\b(?:declare|typeset|local|export|readonly|unset|read|mapfile|readarray|getopts)" + _NAMED_ARGUMENT
-)
-_EXPANDS_AGAIN = re.compile(r"\$\{\w+(?:\[[^\]]*\])?@P|\bPS4=")
-_DECLARES_ARRAY = re.compile(r"\b(?:declare|typeset|local|export|readonly)\b[^;&|\n]*[ \t][\"']?-\w*[aA]")
-_INNER_SUBSCRIPT = re.compile(r"\w\[")
-_SUBSTITUTES = r"(?:\$[({]|`|[<>]\()"
-_IN_SUBSCRIPT = re.compile(r"\[[\s\S]*" + _SUBSTITUTES)
-_IN_ARRAY = re.compile(r"\s*\([\s\S]*" + _SUBSTITUTES)
-_ANY_SUBSTITUTION = re.compile(_SUBSTITUTES)
 _COMPARED_BEFORE = re.compile(r"\s-(?:eq|ne|lt|le|gt|ge)\s+\S*\Z")
 _COMPARED_AFTER = re.compile(r"\S*\s+-(?:eq|ne|lt|le|gt|ge)\s")
 _NAMED_VARIABLE = re.compile(r"\s-v\s+\S*\Z")
@@ -86,37 +79,33 @@ _HEREDOC_OPERATOR = re.compile(
 )
 
 
-class PlaceholderError(ValueError):
-    """The value has no literal form at the place of its placeholder."""
+def fill(command: str, values: Mapping[str, str], shell: str = "bash", env: Mapping[str, str] | None = None) -> str:
+    """Replace each ``{key}`` of *command* by the value of *key*, quoted for the place where it stands.
 
-
-def fill(command: str, values: Mapping[str, str]) -> str:
-    """Replace each ``{key}`` of *command* by the value of *key*, quoted for the place where it stands."""
+    *shell* is the name of the program that will read the command, and *env* the variables that the stage sets.
+    """
     present = {key: value for key, value in values.items() if "{" + key + "}" in command}
     if not present:
         return command
     filler = _Filler(command, present)
     filled = filler.fill()
     used = [(match.group(1), present[match.group(1)]) for match in filler.placeholder.finditer(command)]
-    _refuse_hidden_command(command, filler.active_text(), used)
+    if not quotes_like_sh(shell):
+        for key, value in used:
+            if not _ORDINARY.match(value):
+                raise PlaceholderError(
+                    f"the value of {{{key}}} holds characters that are special to a shell, and {shell} does not "
+                    "read quotes as sh does; pass the value in 'env'"
+                )
+    everywhere = evaluates_everywhere(shell) or filler.unknown
+    refuse_hidden_command(command, filler.reading, used, env or {}, everywhere=everywhere)
     return filled
 
 
-def _refuse_hidden_command(command: str, active: str, used: list[tuple[str, str]]) -> None:
-    """Refuse a value that bash would run a part of, if *active* evaluates a variable that holds it."""
-    if not _EVALUATES.search(active):
-        return
-    text = "".join(value for _, value in used)
-    if (
-        _IN_SUBSCRIPT.search(text)
-        or ((_EXPANDS_AGAIN.search(active) or _INNER_SUBSCRIPT.search(command)) and _ANY_SUBSTITUTION.search(text))
-        or (_DECLARES_ARRAY.search(command) and any(_IN_ARRAY.match(value) for _, value in used))
-    ):
-        keys = ", ".join(sorted({key for key, value in used if _ANY_SUBSTITUTION.search(value) or "[" in value}))
-        raise PlaceholderError(
-            f"the value of {keys} holds a command substitution, and the command has shell arithmetic, an array, "
-            "a name reference or a word such as 'read' that evaluates what a variable holds; pass the value in 'env'"
-        )
+def fill_for_log(command: str, values: Mapping[str, str]) -> str:
+    """*command* with its values, without any check. The text is for a log and not for a shell."""
+    present = {key: value for key, value in values.items() if "{" + key + "}" in command}
+    return _Filler(command, present, checks=False).fill() if present else command
 
 
 _UNFIT = {
@@ -138,8 +127,18 @@ def _declared_as(declaration: re.Match[str]) -> re.Pattern[str] | None:
 
 
 class _Filler:
-    def __init__(self, text: str, values: Mapping[str, str], base: str = _PLAIN) -> None:
+    def __init__(
+        self,
+        text: str,
+        values: Mapping[str, str],
+        base: str = _PLAIN,
+        *,
+        checks: bool = True,
+        outer: Reading | None = None,
+    ) -> None:
         self.text = text
+        self.checks = checks
+        self.reading = Reading(outer)
         self.values = values
         self.placeholder = re.compile(r"\{(" + "|".join(re.escape(key) for key in values) + r")\}")
         self.stack = [base]
@@ -148,24 +147,14 @@ class _Filler:
         self.out: list[str] = []
         self.pos = 0
         self.unknown = False
-        self.literals: list[tuple[int, int]] = []
-
-    def active_text(self) -> str:
-        """The command without the single-quoted texts of several words, which the shell never evaluates."""
-        if self.unknown:
-            return self.text
-        kept, start = [], 0
-        for first, last in self.literals:
-            if any(char.isspace() for char in self.text[first:last]):
-                kept.append(self.text[start:first])
-                start = last
-        return "".join([*kept, self.text[start:]])
 
     def fill(self) -> str:
         while self.pos < len(self.text):
             match = self.placeholder.match(self.text, self.pos)
             if match is not None:
                 self.out.append(self._literal(match.group(1), match.end()))
+                if self.stack[-1] not in (_SINGLE, _ANSI):
+                    self.reading.value(self.values[match.group(1)])
                 self.pos = match.end()
             else:
                 self._step()
@@ -176,13 +165,33 @@ class _Filler:
         self.pos += count
 
     def _enter(self, kind: str, count: int) -> None:
+        if kind == _PARAMETER:
+            evaluates, prompts = parameter_flags(self.text[self.pos :])
+            self.reading.parameter(self.text[self.pos :], evaluates=evaluates, prompts=prompts)
+        elif kind in (_ARITHMETIC, _BRACKET):
+            self.reading.arithmetic()
+        elif kind == _GROUP:
+            self.reading.plain("(")
+        self.reading.boundary() if kind in _QUOTES else self.reading.begin()
         self.stack.append(kind)
         self.opened.append(self.pos)
         self._take(count)
 
     def _leave(self, count: int) -> None:
-        self.stack.pop()
-        self.opened.pop()
+        kind, opened = self.stack.pop(), self.opened.pop()
+        if kind == _SINGLE:
+            self.reading.literal(self.text[opened + 1 : self.pos], self.placeholder, self.values, escapes=False)
+        elif kind == _ANSI:
+            self.reading.literal(self.text[opened + 2 : self.pos], self.placeholder, self.values, escapes=True)
+        elif kind == _DOUBLE:
+            self.reading.boundary()
+        elif kind == _PARAMETER:
+            self.reading.end_parameter()
+        else:
+            output = kind in (_SUBSTITUTION, _BACKQUOTE)
+            self.reading.end(keep=output or kind == _GROUP, output=output)
+            if kind == _GROUP:
+                self.reading.plain(")")
         self._take(count)
 
     def _enclosing(self, depth: int | None = None, through: str = _PARAMETER) -> str:
@@ -196,8 +205,6 @@ class _Filler:
         kind = self.stack[-1]
         char = self.text[self.pos]
         if kind in (_SINGLE, _ANSI) and char == "'":
-            if kind == _SINGLE:
-                self.literals.append((self.opened[-1], self.pos + 1))
             self._leave(1)
         elif kind == _SINGLE:
             self._take(1)
@@ -213,11 +220,15 @@ class _Filler:
             escapable = "$`\\\n" if self._enclosing() == _HEREDOC else '$`\\\n"'
             following = self.text[self.pos + 1 : self.pos + 2]
             if following and following in escapable:
+                if following != "\n":
+                    self.reading.escaped(following)
                 self._take(2)
             elif self.placeholder.match(self.text, self.pos + 1):
+                self.reading.quoted("\\")
                 self.out.append("\\\\")
                 self.pos += 1
             else:
+                self.reading.quoted("\\")
                 self._take(1)
         elif char == '"' and kind == _DOUBLE:
             self._leave(1)
@@ -226,6 +237,7 @@ class _Filler:
         elif char == "}" and kind == _PARAMETER:
             self._leave(1)
         elif not self._expansion(char):
+            self.reading.quoted(char)
             self._take(1)
 
     def _step_in_plain(self, kind: str, char: str) -> None:
@@ -233,6 +245,8 @@ class _Filler:
         shell_syntax = kind not in (_ARITHMETIC, _BRACKET, _PARAMETER)
         if char == "\\":
             self.unknown = self.unknown or _BACKQUOTE in self.stack
+            if two[1:] != "\n":
+                self.reading.escaped(two[1:])
             self._take(2)
         elif char == "'":
             self._enter(_SINGLE, 1)
@@ -246,7 +260,9 @@ class _Filler:
             self._leave(1)
         elif kind == _BRACKET and char in "[]":
             self._enter(_BRACKET, 1) if char == "[" else self._leave(1)
-        elif two == "((" and (self._at_word_start() or self.text[self.pos - 1].isalpha()):
+        elif two == "((" and (
+            self._at_word_start() or self.text[self.pos - 1] == "!" or self.text[self.pos - 1].isalpha()
+        ):
             self._enter(_ARITHMETIC, 2)
         elif two == "))" and kind == _ARITHMETIC:
             self._leave(2)
@@ -259,11 +275,13 @@ class _Filler:
         elif two == "<<" and shell_syntax:
             self._heredoc_operator()
         elif char == "\n" and self.pending:
+            self.reading.plain(char)
             self._take(1)
             self._heredoc_bodies()
         else:
             if len(self.stack) > 1 and self._at_word_start() and self.text.startswith("case", self.pos):
                 self.unknown = True
+            self.reading.plain(char)
             self._take(1)
 
     def _at_word_start(self) -> bool:
@@ -275,7 +293,8 @@ class _Filler:
             if _BACKQUOTE in self.stack:
                 opened = len(self.stack) - 1 - self.stack[::-1].index(_BACKQUOTE)
                 self.unknown = self.unknown or opened != len(self.stack) - 1
-                del self.stack[opened:], self.opened[opened:]
+                while len(self.stack) > opened:
+                    self._leave(0)
                 self._take(1)
             else:
                 self._enter(_BACKQUOTE, 1)
@@ -311,11 +330,13 @@ class _Filler:
 
     def _heredoc_operator(self) -> None:
         if self.text.startswith("<<<", self.pos):
+            self.reading.plain("<<<")
             self._take(3)
             return
         match = _HEREDOC_OPERATOR.match(self.text, self.pos)
         if match is None or self.placeholder.search(match.group()) or _BACKQUOTE in self.stack:
             self.unknown = True
+            self.reading.plain("<<")
             self._take(2)
             return
         name = next(match.group(g) for g in ("single", "double", "escaped", "bare") if match.group(g) is not None)
@@ -330,10 +351,13 @@ class _Filler:
             end = min(end, len(self.text))
             body = self.text[start:end]
             if expands:
-                filled = _Filler(body, self.values, _HEREDOC).fill()
+                inner = _Filler(body, self.values, _HEREDOC, checks=self.checks, outer=self.reading)
+                filled = inner.fill()
+                self.reading.include(inner.reading)
+                self.unknown = self.unknown or inner.unknown
             else:
                 filled = self.placeholder.sub(lambda m: self.values[m.group(1)], body)
-            if any(self._ends_heredoc(line, name, strips_tabs) for line in filled.split("\n")):
+            if self.checks and any(self._ends_heredoc(line, name, strips_tabs) for line in filled.split("\n")):
                 raise PlaceholderError(f"a placeholder value holds the line {name!r}, which ends the here-document")
             self.out.append(filled)
             self.pos = end
@@ -390,6 +414,8 @@ class _Filler:
         value = self.values[key]
         kind = self.stack[-1]
         quoted = self._enclosing() if kind == _PARAMETER else kind
+        if not self.checks:
+            return value if quoted in _QUOTES or quoted == _HEREDOC else shlex.quote(value)
         evaluated = _NUMERIC if self._in_arithmetic() else self._evaluated_word(value, end)
         if evaluated is not None and not evaluated.match(value):
             raise PlaceholderError(f"the value of {{{key}}} {_UNFIT[evaluated]}, and the shell evaluates it there")

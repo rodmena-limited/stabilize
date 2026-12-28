@@ -102,7 +102,8 @@ def run_case(kind: str, url: str, old_python: str) -> tuple[bool, str]:
         ids.append(str(workflow.id))
     with tempfile.TemporaryDirectory() as directory:
         old_effects, new_effects = f"{directory}/old", f"{directory}/new"
-        old = subprocess.Popen([old_python, __file__, "--child", kind, url, old_effects])
+        published = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+        old = subprocess.Popen([old_python, __file__, "--child", kind, url, old_effects], env=published)
         new: subprocess.Popen[bytes] | None = None
         try:
             deadline = time.monotonic() + 120
@@ -143,7 +144,8 @@ def run_case(kind: str, url: str, old_python: str) -> tuple[bool, str]:
     if versions[0] == versions[1]:
         return False, f"PROBE INVALID: both processes run {versions[0]}; {detail}"
     if "site-packages" not in versions[0] or "site-packages" in versions[1]:
-        return False, f"PROBE INVALID: the first process must run a published release and the second this checkout; {detail}"
+        wanted = "the first process must run a published release and the second this checkout"
+        return False, f"PROBE INVALID: {wanted}; {detail}"
     if not by_old or not by_new:
         return False, f"PROBE INVALID: one release handled no task; {detail}"
     return not pending and not repeated and not missing, detail

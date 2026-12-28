@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING, Any
 from stabilize.models.stage.planned_digests import own_value
 from stabilize.models.status import WorkflowStatus
 from stabilize.tasks.highway.config import HighwayConfig
+from stabilize.tasks.highway.inputs import merged_context, value_at
+from stabilize.tasks.http.guarded_opener import is_blocked_peer
 from stabilize.tasks.interface import RetryableTask
 from stabilize.tasks.result import TaskResult
 from stabilize.tasks.stage_endpoint import stage_opener
@@ -234,9 +236,9 @@ class HighwayTask(GuardedTask, RetryableTask):
         input_mappings = stage.context.get("highway_input_mappings", {})
         if input_mappings:
             # Build merged context including ancestor outputs
-            merged_context = self._get_merged_context(stage)
+            available = merged_context(stage)
             for input_key, context_path in input_mappings.items():
-                value = self._resolve_context_path(merged_context, context_path)
+                value = value_at(available, context_path)
                 if value is not None:
                     inputs[input_key] = value
                     logger.debug("Mapped context path %s to input %s = %s", context_path, input_key, value)
@@ -344,6 +346,8 @@ class HighwayTask(GuardedTask, RetryableTask):
             return TaskResult.terminal(error=f"Highway error {e.code}: {error_body}")
 
         except NETWORK_ERRORS as e:
+            if is_blocked_peer(e):
+                return TaskResult.terminal(error=f"Highway was not called: {e}")
             logger.warning("Highway network error, will retry: %s", e)
             return TaskResult.running()
 
@@ -456,64 +460,11 @@ class HighwayTask(GuardedTask, RetryableTask):
             return TaskResult.terminal(error=f"Highway poll error {e.code}: {error_body}")
 
         except NETWORK_ERRORS as e:
+            if is_blocked_peer(e):
+                return TaskResult.terminal(error=f"Highway was not called: {e}")
             logger.warning("Highway network error during poll, will retry: %s", e)
             return TaskResult.running(context={"highway_run_id": run_id})
 
         except Exception as e:
             logger.exception("Unexpected error polling Highway")
             return TaskResult.terminal(error=f"Unexpected poll error: {e}")
-
-    def _get_merged_context(self, stage: StageExecution) -> dict[str, Any]:
-        """Get stage context merged with ancestor outputs.
-
-        This allows input mappings to reference values from upstream stages.
-
-        Args:
-            stage: The stage execution
-
-        Returns:
-            Merged context dictionary
-        """
-        merged = {}
-
-        # Collect ancestor outputs (closest ancestor overwrites earlier)
-        try:
-            for ancestor in reversed(stage.ancestors()):
-                merged.update(ancestor.outputs or {})
-        except (AttributeError, ValueError):
-            # Stage might not be attached to an execution yet
-            pass
-
-        # Own context takes precedence
-        merged.update(stage.context or {})
-
-        return merged
-
-    def _resolve_context_path(
-        self,
-        context: dict[str, Any],
-        path: str,
-    ) -> Any:
-        """Resolve a dotted path in context.
-
-        Examples:
-            _resolve_context_path({"a": {"b": 1}}, "a.b") -> 1
-            _resolve_context_path({"body_json": {"artifact_id": "x"}}, "body_json.artifact_id") -> "x"
-
-        Args:
-            context: The context dictionary
-            path: Dotted path like "body_json.artifact_id"
-
-        Returns:
-            The resolved value, or None if not found
-        """
-        parts = path.split(".")
-        value = context
-
-        for part in parts:
-            if isinstance(value, dict) and part in value:
-                value = value[part]
-            else:
-                return None
-
-        return value
