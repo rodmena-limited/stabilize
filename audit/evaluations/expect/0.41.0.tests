@@ -105,9 +105,9 @@ tests/test_monitor_command.py::test_actions_need_the_tenant_of_the_workflow[-Non
 tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[sqlite-False-True]|Right contains one more item: 'b'
 tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[sqlite-True-False]|SUCCEEDED a=SUCCEEDED after=SUCCEEDED b=SUCCEEDED m=SKIPPED ran=['after'] errors=[]
 tests/test_multi_merge_firings.py::test_a_merge_restarted_after_a_failure_does_not_wait_for_a_merge_that_cannot_run_again[sqlite]|assert ['a', 'm1', 'a', 'm1'] == ['a', 'a', 'm1']
-tests/test_multi_merge_firings.py::test_a_milestone_behind_a_merge_that_waits_for_the_gated_stage_is_refused|the value ran in ValueError
-tests/test_multi_merge_firings.py::test_a_milestone_that_names_no_stage_is_refused[SUCCEEDED]|the value ran in ValueError
-tests/test_multi_merge_firings.py::test_a_milestone_that_names_no_stage_is_refused[NOT_STARTED]|the value ran in ValueError
+tests/test_multi_merge_firings.py::test_a_milestone_behind_a_merge_that_waits_for_the_gated_stage_is_refused|DID NOT RAISE ValueError
+tests/test_multi_merge_firings.py::test_a_milestone_that_names_no_stage_is_refused[SUCCEEDED]|DID NOT RAISE ValueError
+tests/test_multi_merge_firings.py::test_a_milestone_that_names_no_stage_is_refused[NOT_STARTED]|DID NOT RAISE ValueError
 tests/test_runs_that_do_not_finish.py::test_a_later_run_that_does_not_finish_leaves_the_outputs_of_the_finished_one[sqlite-firing-SKIPPED]|SUCCEEDED end=SUCCEEDED late=SUCCEEDED mid=SUCCEEDED quick=SUCCEEDED ticket=SUCCEEDED x=SKIPPED ran=['quick'] errors=[]
 tests/test_stream_follow.py::test_each_stored_event_arrives_once_and_in_order[False-False]|assert [] == [2, 3, 4, 5, 6, 7,
 tests/test_stream_follow.py::test_each_stored_event_arrives_once_and_in_order[True-False]|assert [1] == [1, 2, 3, 4, 5, 6,
@@ -167,7 +167,7 @@ tests/test_worker_files_and_keys.py::test_an_earlier_stage_does_not_choose_the_c
 tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[sqlite-shell]|assert (WorkflowStat
 tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[sqlite-python]|assert (WorkflowStat
 tests/test_worker_files_and_keys.py::test_the_key_of_the_worker_goes_to_its_own_endpoint_only|TaskResult(status=WorkflowStatus.SUCCEEDED, context={}, outputs={'completion': 'hello', 'llm_raw': {'choices': [{'messag
-tests/test_worker_files_and_keys.py::test_the_client_speaks_one_format_and_names_what_to_set|the value ran in ValueError
+tests/test_worker_files_and_keys.py::test_the_client_speaks_one_format_and_names_what_to_set|DID NOT RAISE ValueError
 tests/test_worker_files_and_keys.py::test_a_model_endpoint_that_redirects_is_not_followed|[('/v1/chat/completions', {'Accept-Encoding': 'identity', 'Content-Length': '62', 'Host': '
 tests/test_worker_files_and_keys.py::test_a_name_that_turns_to_a_private_address_ends_the_model_call|TimeoutError: timed out
 tests/test_worker_files_and_keys.py::test_an_agent_without_a_prompt_ends_terminal|ValueError: LLMTask needs 'prompt' or 'messages' in context
@@ -466,6 +466,63 @@ tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1586]|the 
 tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1600]|the value ran in
 tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1614]|the value ran in
 tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1628]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1642]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1656]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1670]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1684]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1698]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1712]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1726]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1740]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1754]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1768]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1782]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1796]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1810]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1824]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1838]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1852]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1866]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1880]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1894]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1908]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1922]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1936]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1950]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1964]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1978]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1992]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2006]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2020]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2034]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2048]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2062]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2076]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2090]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2104]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2118]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2132]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2146]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2160]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2174]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2188]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2202]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2216]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2230]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2244]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2258]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2272]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2286]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2300]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2314]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2328]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2342]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2356]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2370]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2384]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2398]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2412]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2426]|the value ran in
 tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 625]|the value was taken in
 tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 639]|the value was taken in
 tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 653]|the value was taken in
@@ -478,6 +535,25 @@ tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 737
 tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 751]|the value was taken in
 tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 765]|the value was taken in
 tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 779]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 793]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 807]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 821]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 835]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 849]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 863]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 877]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 891]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 905]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 919]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 933]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 947]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 961]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 975]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 989]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1003]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1017]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1031]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1045]|the value was taken in
 tests/test_shell_search_path.py::test_a_program_of_the_command_is_not_the_known_one[a redirection]|the value ran in
 tests/test_shell_search_path.py::test_a_program_of_the_command_is_not_the_known_one[the shell goes there]|the value ran in
 tests/test_shell_search_path.py::test_a_program_of_the_command_is_not_the_known_one[a link]|the value ran in

@@ -25,6 +25,7 @@ from stabilize.tasks.shell_placeholders import PlaceholderError, fill
 
 VALUE = "a[$(touch MARK)]"
 SAMPLE = 400
+NO_PROCESS = 2**22 + 1
 
 
 def read_list(name: str) -> list[str]:
@@ -305,7 +306,7 @@ def words_of_builtins() -> list[str]:
             "-v x",
             "-v b[x]",
             "-vb[x]",
-            "x -eq 1",
+            f"x -eq {NO_PROCESS if t.startswith('kill') else 1}",
             "zz=let x",
             "-F 'let x' zz",
             "let x",

@@ -11,6 +11,7 @@ relied on an old one ends `TERMINAL` with an error that names the setting. No sc
 
 | What changes | To keep the old behaviour |
 |---|---|
+| `ShellTask` ends the stage before the command runs if a value with a `$` or a backquote can reach text that the shell evaluates, such as `$(( ))`, `eval`, or `bash -c "…"` with a part that the command does not show | give the value as an argument, as in `bash -c 'ls "$1"' _ {path}`, or through `env` in the stage ([guide](https://stabilize.readthedocs.io/en/latest/guide/tasks.html)) |
 | `ShellTask` and `PythonTask` give their process a fixed list of the worker's environment variables | `STABILIZE_TASK_INHERIT_ENV=NAME,OTHER_*` on the worker, or `env` in the stage |
 | `upload_file`, `download_to`, `script_file`, `key_file`, the certificates of `HTTPTask`, host paths of Docker volumes, local build contexts and a `cwd` from an earlier stage have to lie in the worker's working directory | `STABILIZE_TASK_FILE_ROOTS=/srv/files:/var/exports` |
 | `python_path` may name the worker's own interpreter only | `STABILIZE_TASK_INTERPRETERS=/opt/venv/bin/python` |
@@ -44,20 +45,21 @@ upgrade.
 - **Containers.** `DockerTask` took an `image` that began with `-` as an option of `docker run`, and `CAP_SYS_ADMIN` was
   not recognised as `SYS_ADMIN`. It now refuses such names, compares capabilities without the prefix, and asks the
   worker before it opens the host.
-- **Shell values.** `ShellTask` ran a command hidden in a value when the placeholder stood in `for((`, behind
-  `declare -x -i` or `declare -n`, or when the command evaluated the variable later, as in `x={value}; echo $((x))`. The
-  task now reads the command as the shell does and follows each value through variables, lists, functions, pipes, files
-  and the programs that change text. If the value can get into a text that the shell evaluates, or into `PS4`,
-  `BASH_ENV` or `ENV`, and can become a command there, the task ends before the command runs. Such a value holds a `$`,
-  a backquote or the code of one. It can also be a word that `base64 -d` or a similar program decodes. A form that the
+- **Shell values.** `ShellTask` ran a command hidden in a value when the placeholder stood in `for((`, behind `declare
+  -x -i` or `declare -n`, or when the command evaluated the variable later, as in `x={value}; echo $((x))`. The task
+  now reads the command as the shell does and follows each value through variables, lists, functions, pipes, files and
+  the programs that change text. If the value can get into a text that the shell evaluates, or into `PS4`, `BASH_ENV`
+  or `ENV`, and can become a command there, the task ends before the command runs. Such a value holds a `$`, a
+  backquote or the code of one. It can also be a word that `base64 -d` or a similar program decodes. A form that the
   task does not read, such as a coprocess, takes plain values only. With `zsh` or `ksh` a value with a command
-  substitution is refused in every command, and a program that reads quotes in another way than `sh` takes plain values
-  only. A program with an option that the task does not know counts as one that can print anything it reads. The texts
-  that the shell and the programs print as errors count too, because `2>&1` can put them into a variable. So do the
-  names of the files that the command creates, because `ls` prints them. A text from outside the command, such as a file
-  or the output of `uname`, can name any variable of the command when the shell evaluates it. Values that stay out of
-  evaluated text may hold anything, and a value that is the code itself, as in `bash -c {script}`, runs as before. The
-  error names the key, the reason and the way through `env`.
+  substitution is refused in every command, and a program that reads quotes in another way than `sh` takes plain
+  values only. A program with an option that the task does not know counts as one that can print anything it reads.
+  The texts that the shell and the programs print as errors count too, because `2>&1` can put them into a variable. So
+  do the names of the files that the command creates, because `ls` prints them. A text from outside the command, such
+  as a file or the output of `uname`, can name any variable of the command when the shell evaluates it. If such a text
+  stands in code or arithmetic and can be a command itself, the task assumes that it uses every file, function and
+  variable of the command. Values that stay out of evaluated text may hold anything, and a value that is the code
+  itself, as in `bash -c {script}`, runs as before. The error names the key, the reason and the way through `env`.
 - **A `#` that is no comment.** `ShellTask` left a value unquoted behind a `#` that follows `$(...)`, backquotes or an
   escaped space, as in `echo $(date)#{value}`, and the shell ran a command in the value. The same happened in a
   here-document with a line that ends in a backslash. The value now arrives as text in these places.
