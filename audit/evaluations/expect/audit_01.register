@@ -1,16 +1,16 @@
 CTRL-FC19|PASS|PASS|
 FC-06|FAIL|FAIL|wf2_during_pause=RUNNING
-FC-04|FAIL|FAIL|wf=SUCCEEDED, join=NOT_STARTED
-FC-07|FAIL|FAIL|wf=TERMINAL
-FC-08|FAIL|FAIL|(expected 30)
-FC-02|FAIL|FAIL|WCP-8 Multi-Merge skipped on fast upstream A
-FC-03|FAIL|FAIL|d never saw firing m:B
-FC-01|FAIL|FAIL|built 0 stages
-FC-09|FAIL|FAIL|raised ValueError=False
+FC-04|FAIL|PASS|wf=SUCCEEDED, join=NOT_STARTED
+FC-07|FAIL|PASS|wf=TERMINAL
+FC-08|FAIL|PASS|(expected 30)
+FC-02|FAIL|PASS|WCP-8 Multi-Merge skipped on fast upstream A
+FC-03|FAIL|PASS|d never saw firing m:B
+FC-01|FAIL|PASS|built 0 stages
+FC-09|FAIL|PASS|raised ValueError=False
 FC-10|FAIL|FAIL|expected CANCELED per WCP-29
-FC-16|FAIL|FAIL|preserved top-level context: {}
-FC-20|FAIL|FAIL|wf=SUCCEEDED
-FC-17|FAIL|FAIL|STABILIZE_SIGNAL_BUFFER_MAX=2
+FC-16|FAIL|PASS|preserved top-level context: {}
+FC-20|FAIL|PASS|wf=SUCCEEDED
+FC-17|FAIL|PASS|STABILIZE_SIGNAL_BUFFER_MAX=2
 FC-12|RACE|RACE|unconsumed row(s)
 CR-01|FAIL|PASS|got 2
 CR-02|FAIL|PASS|wf=RUNNING, queue_size=0
