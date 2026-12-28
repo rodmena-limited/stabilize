@@ -151,19 +151,17 @@ def _stream(execution_id: str, stop: threading.Event) -> None:
 
 def _auto_approver(store, queue, execution_id: str, stop: threading.Event) -> None:
     """Stand in for the on-call human: approve each remediation as it comes up."""
-    last_approved: set[str] = set()
+    approved: set[tuple[str, int | None]] = set()
     while not stop.wait(0.3):
         try:
             wf = store.retrieve(execution_id)
         except Exception:
             continue
         gate = next((s for s in wf.stages if s.ref_id == "approve"), None)
-        if gate and gate.status == WorkflowStatus.SUSPENDED and gate.id not in last_approved:
+        if gate and gate.status == WorkflowStatus.SUSPENDED and (gate.id, gate.start_time) not in approved:
             print(f"    {'on-call':>16} │ ✋ approving proposed remediation")
             approve(queue, execution_id, gate.id, {"user": "on-call-engineer"})
-            last_approved.add(gate.id)
-        elif gate and gate.status != WorkflowStatus.SUSPENDED:
-            last_approved.discard(gate.id)   # re-arm for the next loop's suspension
+            approved.add((gate.id, gate.start_time))
         if wf.status.is_complete:
             return
 

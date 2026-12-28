@@ -158,6 +158,8 @@ three processors in one process, 25 small workflows on PostgreSQL took 105 s. Th
   [Stability](https://stabilize.readthedocs.io/en/latest/guide/stability.html) lists the cases in which a task runs again.
 - A new page describes what a task may use on its worker.
 - Two complete programs in `stabilize prompt` lacked an import and failed as printed.
+- The example `incident_commander` often stood still at its second approval, because its stand-in for the engineer missed a
+  quick second request.
 
 ## [0.41.0] - 2026-12-24
 
