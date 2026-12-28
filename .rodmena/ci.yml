@@ -430,6 +430,104 @@ jobs:
       - name: This checkout passes all cases
         run: PATH="/var/tmp/pgb/bin:$PWD/.venv/bin:$PATH" AUDIT_ALLOW_DESTRUCTIVE=1 .venv/bin/python audit/evaluations/probe_postgres_operations.py
 
+  claims-1:
+    name: "Commands of ShellTask against the check: builtins, first half"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=5400
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          compare builtins 0 4 > claims-1-1.txt 2>&1 & first1=$!
+          compare builtins 1 4 > claims-1-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-1-*.txt
+          exit $failed
+
+  claims-2:
+    name: "Commands of ShellTask against the check: builtins, second half"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=5400
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          compare builtins 2 4 > claims-2-1.txt 2>&1 & first1=$!
+          compare builtins 3 4 > claims-2-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-2-*.txt
+          exit $failed
+
+  claims-3:
+    name: "Commands of ShellTask against the check: programs"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=5400
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          compare programs 0 2 > claims-3-1.txt 2>&1 & first1=$!
+          compare programs 1 2 > claims-3-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-3-*.txt
+          exit $failed
+
+  claims-4:
+    name: "Commands of ShellTask against the check: characters, variables, last words"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=5400
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          compare characters 0 1 || failed=1
+          SECONDS_MAX=600 compare latest 11 12 || failed=1
+          EVERY=7 compare state 0 2 > claims-4-1.txt 2>&1 & first1=$!
+          EVERY=7 compare state 1 2 > claims-4-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-4-*.txt
+          exit $failed
+
   manualproofs-1:
     name: "Manual red-proofs shard 1 of 8: each diff makes its test fail and the clean tree pass"
     when: {refs: [refs/tags/rc-*]}

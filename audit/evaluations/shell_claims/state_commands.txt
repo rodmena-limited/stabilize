@@ -1,0 +1,300 @@
+printf a
+echo -n b
+printf 7
+printf _
+printf a%s 1
+printf %s a 1
+printf 'a%.0s' 1 2
+printf a >&2
+printf 'a\nb'
+printf a >> f; cat f
+printf a | tee -a f
+umask
+umask -S
+umask -p
+ulimit
+ulimit -a
+ulimit -n
+ulimit -c
+kill -l
+kill -l 9
+kill -l HUP
+kill -L
+/bin/kill -l 1
+/bin/kill -L
+help
+help cd
+help -d let
+times
+hash
+hash -l
+hash -t ls
+uname > /dev/null; hash
+shopt
+shopt cdable_vars
+shopt -p extglob
+shopt -s extglob
+shopt -q extglob
+set -o
+set +o
+set
+type ls
+type -t ls
+type -t echo
+type -a echo
+type -P ls
+type nosuch
+type f1
+command -v ls
+command -v echo
+command -V echo
+command -V if
+command -v f1
+trap -l
+trap -p
+trap
+pwd
+pwd -P
+dirs
+dirs -v
+pushd .
+popd
+cd /
+cd -
+cd nosuch
+enable
+enable -a
+alias
+alias ll=ls
+declare -p x
+declare -p nosuch
+declare -f
+declare -F
+declare -F f1
+declare
+export
+export -p
+readonly
+readonly -p
+local -p
+jobs
+history
+fc -l
+caller
+caller 0
+f1
+f1 a b
+f2 a b
+f3
+f3 q
+nosuchcmd
+[ a -gt 1 ]
+[ 1
+test 1 2 3
+(( 1 + ))
+(( 1/0 ))
+let 1+
+read -t 0
+read -r y <<< q
+mapfile -t l <<< q
+getopts ab: o -z
+getopts ab: o -b
+wait
+wait 1
+unset x
+unset PATH
+exit x
+return
+return 3
+break
+shift 9
+exec nosuch
+exec 2>&1
+source nosuch
+. nosuch
+eval nosuch
+eval 'x=('
+bash -c 'x=('
+bash --version
+sh -c 'echo $0'
+bash -c 'echo $0 $1' a b
+bash -c 'echo $-'
+time true
+time -p true
+{ time true; }
+TIMEFORMAT='%R real'; time true
+true --version
+/bin/true --version
+/bin/test --help
+/bin/pwd
+/bin/echo -e '\x41'
+/bin/printf %x 10
+/bin/[ --version
+ls
+ls -l
+ls nosuch
+cat nosuch
+cat < nosuch
+echo a > /nosuch/x
+rm nosuch
+rm -v s
+mkdir f
+mkdir -v d1
+chmod -v 600 *
+cp -v s s2
+mv -v s s2
+ln -sv s s2
+touch zed; ls
+stat .
+stat -f .
+file s
+du s
+df .
+wc s
+wc nosuch
+wc -l *
+md5sum s
+cksum s
+date
+date +%s
+date +%A
+date +%Z
+id
+id -u
+id -un
+groups
+who
+uptime
+locale
+getconf -a
+getconf ARG_MAX
+nproc
+nproc --version
+hostname
+tty
+env
+printenv
+printenv SHLVL
+printenv PATH
+tput cols
+yes | head -n 1
+seq 3 -1 1
+seq -f %g 1 2
+seq -s x 1 3
+seq 1 inf | head -n 1
+expr 1 + 1
+expr length abc
+expr 1 = 1
+expr substr abc 2 1
+expr
+basename /a/b
+dirname /a/b
+realpath .
+readlink -f .
+mktemp -u
+mktemp -u ab.XXXX
+factor 12
+numfmt --to=iec 2048
+bc <<< 'obase=16; 255'
+dc -e '10 16o p'
+base64 <<< q
+base64 -d <<< X18=
+od -c s
+xxd s
+hexdump -C s
+sort nosuch
+tail -n 1 /etc/passwd
+head -n 1 /proc/version
+cat /proc/sys/kernel/ostype
+cut -c1 /proc/version
+cut -d' ' -f1 /proc/version
+awk '{print $1}' /proc/version
+awk 'BEGIN{print toupper("x")}'
+awk 'BEGIN{printf "%x", 10}'
+awk 'BEGIN{printf "%c", 65}'
+awk 'BEGIN{print -log(0)}'
+gawk 'BEGIN{print strftime()}'
+gawk 'BEGIN{print typeof(x)}'
+awk 'BEGIN{print length("abc")}'
+awk 'BEGIN{print 2^1024}'
+awk 'BEGIN{print 1e30}'
+awk 'BEGIN{print 1e6*1e6}'
+sed -n '$=' /proc/version
+sed -n l /proc/version
+sed --version
+sed 'y/123/abc/' <<< 123
+tr 1-3 a-c <<< 123
+tr -cd 0-9 <<< a1
+rev <<< abc
+fold -w1 <<< abc
+grep -c a /proc/version
+grep -o Linux /proc/version
+grep a /bin/ls
+grep -c
+grep --version
+jq -n '1|type'
+jq -n 'now|todate'
+jq -n '[1,2]|length'
+jq -nr '"x"|ascii_upcase'
+jq -n nan
+jq -n infinite
+jq -n '"a"|explode'
+jq .a <<< '{"a": true}'
+jq -r 'keys[]' <<< '{"a": true}'
+strings -t x /bin/ls | head -n 3
+cat -A s
+cat -n s
+nl s
+python3 -c 'print(10)'
+python3 -c 'print(hex(10))'
+python3 -c 'print(len([1]))'
+python3 --version
+python3 -c 'import sys; print(sys.platform)'
+perl -e 'print uc q(x)'
+git --version
+git rev-list --count HEAD
+git rev-parse --is-inside-work-tree
+git status
+curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:1
+curl -s -w '%{url}' nosuch
+xargs echo < s
+xargs -t echo < s
+find .
+find . -name s
+timeout 1 sleep 2
+timeout 1 nosuch
+timeout
+nice
+nice nosuch
+nohup echo a
+stdbuf
+env -i env
+/usr/bin/time true
+/usr/bin/time -f %C true
+/usr/bin/time -f %e true
+command time -p true
+/usr/bin/time nosuch
+ionice
+ionice -p $$
+setsid nosuch
+echo $((16#ff))
+echo $((2#101))
+echo {a..c}
+echo {1..3}
+echo ~
+echo ~root
+echo *
+echo ?
+echo [a-z]
+echo $'\x41'
+echo -e '\x41'
+echo $"a"
+compgen -b
+less s
+more s
+column s
+paste s s
+join s s
+comm s s
+tee t2 < s
+tac s
