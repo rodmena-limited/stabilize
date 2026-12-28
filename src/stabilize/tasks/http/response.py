@@ -103,7 +103,7 @@ def process_response(
             require_complete(response_obj, bytes_written)
             if body_read is not None:
                 body_read()
-            body = context.get("download_to") or save_to
+            body = masked(context.get("download_to") or save_to, hidden or [])
             content_length = bytes_written
         else:
             body_bytes = response_obj.read(max_size + 1)

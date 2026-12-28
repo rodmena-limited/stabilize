@@ -37,6 +37,7 @@ from stabilize.events import (
     SqliteEventStore,
     configure_event_sourcing,
 )
+from stabilize.tasks.worker_policy import WorkerPolicy
 
 # =============================================================================
 # Helper: Setup pipeline infrastructure
@@ -46,7 +47,7 @@ from stabilize.events import (
 def setup_pipeline_runner(store: WorkflowStore, queue: Queue) -> tuple[QueueProcessor, Orchestrator]:
     """Create processor and orchestrator with SSHTask registered."""
     task_registry = TaskRegistry()
-    task_registry.register("ssh", SSHTask)
+    task_registry.register("ssh", SSHTask(policy=WorkerPolicy(private_hosts=("localhost",))))
 
     # Enable event sourcing — all handler events are recorded automatically
     event_store = SqliteEventStore("sqlite:///:memory:", create_tables=True)

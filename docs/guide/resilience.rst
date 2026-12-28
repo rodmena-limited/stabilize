@@ -101,7 +101,7 @@ stage whose row had been changed by anything else then never started.
 Atomic Deduplication
 --------------------
 
-Message processing is idempotent. The engine atomically checks if a message was processed *within the same transaction* as the state update. This guarantees "exactly-once" semantics for state transitions.
+The engine records a message as processed in the transaction that writes its state changes. A message that is delivered again finds this record and changes nothing, so its state transitions are applied once. This covers the state in the database. The side effects of a task are outside the transaction and can repeat, as :doc:`stability` describes.
 
 Each message has a unique ``message_id``, and processed messages are tracked in the ``processed_messages`` table:
 
@@ -144,11 +144,12 @@ For high-throughput scenarios, Stabilize uses a probabilistic bloom filter as a 
     # Mark as seen for future fast-path checks
     dedup.mark_seen(message_id)
 
-The bloom filter guarantees:
+What the filter tells you:
 
-*   **No false negatives**: If it says "not seen", it's definitely new
-*   **Low false positives**: ~0.1% chance of unnecessary DB lookups
-*   **Thread-safe**: Safe for concurrent access
+*   "Not seen" means that this process has not marked the message since the filter was last reset. Another
+    process may have handled it, which the database knows.
+*   "Maybe seen" is wrong for about 0.1% of new messages with these settings, and costs one database lookup.
+*   It may be used from several threads.
 
 Monitor filter health:
 
@@ -213,8 +214,8 @@ its environment and does not look at the DSN its store was given. The state live
 ``rc_circuit_breakers``, which ``resilient-circuit-cli pg-setup`` creates. When the table is missing
 the engine logs an error for each processor it builds and keeps the state per process.
 
-A breaker is stored from its first failure on, under the workflow id and the task type. When the
-workflow completes, the engine deletes its rows. A row can remain when a worker reports a failure
+A breaker is stored from its first failure on, under the workflow id, the task type and, from 0.42.0 in
+tenancy mode, the tenant. When the workflow completes, the engine deletes its rows. A row can remain when a worker reports a failure
 after another worker has completed the workflow. Rows of completed workflows are no longer read, and
 you can delete them by ``updated_at`` at any time.
 

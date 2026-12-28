@@ -32,7 +32,7 @@ from stabilize.errors import TransientError
 from stabilize.models.stage.planned_digests import guarded_context
 from stabilize.tasks.output_text import output_text
 from stabilize.tasks.result import TaskResult
-from stabilize.tasks.secret_values import masked, secret_values
+from stabilize.tasks.secret_values import masked, secret_values, without_secrets
 from stabilize.tasks.shell_placeholders import PlaceholderError, fill
 from stabilize.tasks.worker_policy import INHERIT_ENV, GuardedTask
 
@@ -147,6 +147,9 @@ class ShellTask(GuardedTask):
 
     def execute(self, stage: StageExecution) -> TaskResult:
         """Execute the shell command with all configured options."""
+        return without_secrets(self._execute(stage), stage.context)
+
+    def _execute(self, stage: StageExecution) -> TaskResult:
         context = guarded_context(stage.context, "shell")
         command = context.get("command")
         if not command:

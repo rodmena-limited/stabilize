@@ -5,22 +5,21 @@ Stabilize Documentation
    :target: https://pypi.org/project/stabilize/
    :alt: PyPI Version
 
-**Stabilize** is a lightweight, high-performance Python workflow engine designed for **massively parallel** execution and **"enterprise-grade" reliability**. It features a DAG-based orchestration model, robust concurrency control, and pluggable architecture.
+**Stabilize** is a durable workflow engine for Python that runs inside your own process. A workflow is a graph of stages, and the engine stores each step in SQLite or PostgreSQL. After a crash the workflow goes on from the last step that was stored.
 
 Key Features
 ------------
 
-*   **Reliable Execution**: Built on the "Transactional Outbox" pattern with atomic state transitions.
-*   **Concurrency Control**: Optimistic locking with phase-aware updates prevents "lost updates" in high-throughput environments.
-*   **Massive Parallelism**: Supports dynamic forking, parallel branches, and joins.
-*   **Pluggable Backends**: SQLite for development, PostgreSQL for production.
-*   **Resilience**: Built-in retries, timeouts, circuit breakers, bulkheads, and bloom filter deduplication.
-*   **Structured Errors**: Semantic error codes with chain traversal and automatic classification.
-*   **Configuration Versioning**: Immutable configs with fingerprinting for reproducibility.
-*   **Event Sourcing**: Full audit trail, event replay, projections, and time-travel debugging.
-*   **43 Workflow Patterns**: Complete implementation of all WCP control-flow patterns (van der Aalst et al.) including OR-split/join, discriminator, N-of-M, deferred choice, milestones, mutex, signals, multi-instance, and structured loops.
-*   **Agentic Building Blocks**: Opt-in live streaming, human-in-the-loop approvals, declarative fan-in reducers, and an LLM tool-calling agent loop (see :doc:`guide/agentic`).
-*   **Observability**: Detailed structured logging and audit trails.
+*   **Durable steps**: A step's new state and the message for the next step are committed in one transaction. :doc:`guide/stability` lists the cases in which a task can still run more than once.
+*   **Concurrency control**: Optimistic locking on stages, tasks and workflows, and limits on parallel stages and workflows.
+*   **Parallel branches**: Splits, joins, and instances that are created while the workflow runs.
+*   **Two databases**: SQLite for development and small installations, PostgreSQL for several workers.
+*   **Resilience**: Retries, timeouts, circuit breakers and bulkheads.
+*   **Structured errors**: Error codes, and rules that decide which errors are retried.
+*   **Event sourcing**: An event log with replay, projections and subscriptions, when you turn it on.
+*   **28 workflow patterns**: 28 of the 43 control-flow patterns of van der Aalst et al., including OR-split/join, discriminator, N-of-M, deferred choice, milestones, mutex, signals, multi-instance, and structured loops.
+*   **Agentic building blocks**: Progress streaming, human approvals, fan-in reducers, and an LLM agent loop with tools (see :doc:`guide/agentic`).
+*   **Tenants**: Several tenants in one PostgreSQL schema, with triggers that refuse a write for the wrong tenant (see :doc:`guide/persistence`).
 
 .. toctree::
    :maxdepth: 2
@@ -29,6 +28,7 @@ Key Features
    guide/getting_started
    guide/core_concepts
    guide/tasks
+   guide/worker_permissions
    guide/data_flow
    guide/flow_control
    guide/persistence

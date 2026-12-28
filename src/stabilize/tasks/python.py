@@ -30,7 +30,7 @@ from stabilize.models.stage.engine_keys import HIDDEN_FROM_TASK_INPUT
 from stabilize.models.stage.planned_digests import guarded_context
 from stabilize.tasks.output_text import output_text
 from stabilize.tasks.result import TaskResult
-from stabilize.tasks.secret_values import masked, masked_within, secret_values
+from stabilize.tasks.secret_values import masked, masked_within, secret_values, without_secrets
 from stabilize.tasks.worker_policy import GuardedTask, NotAllowedError
 
 _VALID_IDENTIFIER_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_.]*\Z")
@@ -199,6 +199,9 @@ print("{end}")
 
     def execute(self, stage: StageExecution) -> TaskResult:
         """Execute Python code based on context parameters."""
+        return without_secrets(self._execute(stage), stage.context)
+
+    def _execute(self, stage: StageExecution) -> TaskResult:
         context = guarded_context(stage.context, "python")
         policy = self.worker_policy()
         script = context.get("script")

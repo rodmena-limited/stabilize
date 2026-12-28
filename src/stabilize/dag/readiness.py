@@ -255,9 +255,6 @@ def _evaluate_discriminator(
     fired. Returns SKIP for subsequent completions until all upstreams are done
     (reset).
 
-    Also supports blocking discriminator (WCP-28) via '_join_blocking' context,
-    and cancelling discriminator (WCP-29) via stage context flag.
-
     CONCURRENCY NOTE: This is a pure function that reads '_join_fired' from context.
     The CALLER is responsible for atomically setting '_join_fired=True' using
     store_stage(stage, expected_phase=...) AFTER this function returns READY and

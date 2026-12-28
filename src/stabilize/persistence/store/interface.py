@@ -270,7 +270,10 @@ class WorkflowStore(SignalStoreDefaults, MaintenanceDefaults, QueryDefaults, Dec
 
     @abstractmethod
     def resume(self, execution_id: str) -> None:
-        """Resume a paused execution.
+        """Set a paused execution to RUNNING.
+
+        This writes the status and queues no message, so the stages of the execution stay paused.
+        ``Orchestrator.unpause`` continues them.
 
         Args:
             execution_id: The execution ID

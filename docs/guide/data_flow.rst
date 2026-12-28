@@ -238,9 +238,10 @@ stored state always merges the same way, on any process or host. Stability is
 not the same as correctness, though — when two ancestors with no path between
 them set the same key to different values, no tie-break is more right than
 another. The engine logs that case at WARNING, naming both ancestors and both
-values, and ``STABILIZE_MERGE_STRICT=1`` turns it into an error instead. Treat
-such a warning as a modelling bug rather than noise: which value you get is a
-convention, not a semantic.
+values, and ``STABILIZE_MERGE_STRICT=1`` turns it into an error instead. Such a
+warning points to a mistake in the workflow. A key for which the stage has an
+entry in ``output_reducers`` is combined by the reducer (see :doc:`agentic`) and
+raises neither the warning nor the error.
 
 A stage that runs again — a loop body, a jump target, a restarted stage —
 re-reads its ancestors rather than keeping the value it saw the first time.

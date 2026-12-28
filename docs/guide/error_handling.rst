@@ -125,9 +125,9 @@ dead-letter queue only once its budget is spent, with the cause
 ``store_unavailable_budget_exhausted``. A failure that is not a store outage resets both
 columns and the attempt rule applies again.
 
-The circuit breaker counts task exceptions, transient and permanent alike, because each
-one is a call the task made and lost. A redelivery caused by a store outage is not a
-task call and never counts.
+The circuit breaker counts a call as failed when the task raises an error that is not
+transient. A transient error is retried and does not count as a failure. A redelivery
+caused by a store outage is not a call of the task and is not counted at all.
 
 Queue Messages That Cannot Be Decoded
 -------------------------------------

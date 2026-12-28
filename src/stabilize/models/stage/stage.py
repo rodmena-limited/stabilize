@@ -116,7 +116,7 @@ class StageExecution(StageNavigationMixin):
 
     # ========== Advanced Control-Flow Pattern Fields ==========
 
-    # Join semantics (WCP-7,8,9,28-33,37,38)
+    # Join semantics (WCP-7,8,9,30,33,37,38)
     join_type: JoinType = JoinType.AND
     join_threshold: int = 0  # For N_OF_M join: how many upstreams needed
 

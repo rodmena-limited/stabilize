@@ -1,5 +1,142 @@
 # Changelog
 
+## [0.42.0] - unreleased
+
+An independent audit of 0.41.0 confirmed 32 faults in security, tenant separation, recovery, flow control and
+operation. This release fixes them, or states in the guides what stays as it is, and it fixes the related faults that
+came up on the way (#161 to #174). **Read the upgrade notes first.** Several defaults are stricter, and a workflow that
+relied on an old one ends `TERMINAL` with an error that names the setting. No schema change is needed.
+
+### Upgrade notes
+
+| What changes | To keep the old behaviour |
+|---|---|
+| `ShellTask` and `PythonTask` give their process a fixed list of the worker's environment variables | `STABILIZE_TASK_INHERIT_ENV=NAME,OTHER_*` on the worker, or `env` in the stage |
+| `upload_file`, `download_to`, `script_file`, `key_file`, host paths of Docker volumes and local build contexts have to lie in the worker's working directory | `STABILIZE_TASK_FILE_ROOTS=/srv/files:/var/exports` |
+| `python_path` may name the worker's own interpreter only | `STABILIZE_TASK_INTERPRETERS=/opt/venv/bin/python` |
+| `SSHTask`, a `base_url` and a `highway_api_endpoint` in a stage refuse private addresses | `STABILIZE_TASK_PRIVATE_HOSTS=10.0.0.0/8,*.internal` |
+| `ssh` reads no configuration file | `STABILIZE_TASK_SSH_CONFIG=/home/worker/.ssh/config` |
+| Privileged containers, dangerous capabilities, `security_opt` and the network of the host or of another container are refused | `STABILIZE_TASK_DOCKER_ALLOW=privileged,capabilities,host-network,container-network,security-opt` |
+| `LLMTask` and `AgentLoopTask` refuse an `api_key` in the stage context | the key in the worker's environment, a client given to the task, or `STABILIZE_TASK_LLM_CONTEXT_KEY=1` |
+| A key that switches a guard off counts only when the stage declares it, not when an earlier stage outputs it | declare the key in the stage ([list](https://stabilize.readthedocs.io/en/latest/guide/worker_permissions.html)) |
+| A redirect to another host receives `Accept`, `Content-Type` and `User-Agent` only | call the final address |
+| `MonitorDataFetcher` and `run_monitor` show the tenant of the store | `every_tenant=True` |
+| `EventBus.subscribe` receives the events of one tenant | `tenant="*"` |
+| `counts(every_tenant=True)` on a queue of one tenant counts this tenant | a queue without a tenant, or with `tenant="all-tenants"` |
+| `emit_progress` writes to the event store when event sourcing is on | `durable=False` |
+| A paused workflow that has started keeps its slot of `limitConcurrent` | raise `max_concurrent_executions` |
+| `Workflow.create` refuses a `milestone_ref_id` that names no stage | correct the name |
+| `create_from_context` and `create_from_collection` raise `ValueError` when the key is missing and nothing can supply it | give the key, or use `create_dynamic` |
+| A stage behind a multi-merge starts after the last firing | `DISCRIMINATOR`, when the first branch is enough |
+| `locked_by` holds `worker/incarnation` | compare the part before the `/` |
+
+In a schema without tenants the tenant rows change nothing. 0.41.0 and 0.42.0 processors can share a queue during the
+upgrade.
+
+### Fixed: built-in tasks (#167, #168)
+
+- **Containers.** `DockerTask` took an `image` that began with `-` as an option of `docker run`, and `CAP_SYS_ADMIN` was
+  not recognised as `SYS_ADMIN`. It now refuses such names, compares capabilities without the prefix, and asks the
+  worker before it opens the host.
+- **Shell values.** `ShellTask` ran a command hidden in a value when the placeholder stood in `for((`, behind
+  `declare -x -i` or `declare -n`, or when the command evaluated the variable later. Further forms turned up while this
+  was fixed, such as `unset`, `read`, `printf -v`, `${name@P}` and arrays. Such a value now ends the task before the
+  command runs.
+- **Values from earlier stages.** The output of a stage could set `allow_privileged`, `volumes`, `python_path`,
+  `verify_ssl` or `base_url` of a later one.
+- **Files and environment.** A stage could upload or overwrite any file the worker could reach, and commands received all
+  variables of the worker, credentials included.
+- **`RESULT`.** A `PythonTask` script that printed the engine's marker could replace its own result. The marker is now
+  random for each run.
+- **Addresses.** `SSHTask` and an LLM stage with a `base_url` reached private and link-local addresses. The key of the
+  worker is no longer sent to an address that a stage names. `HighwayTask` had the same fault.
+- **Redirects.** `HTTPTask`, the LLM client and `HighwayTask` sent `Authorization` and the stage's headers to the host a
+  redirect named.
+- **Secrets.** Values stood in the debug log of `DockerTask` and `SSHTask`, in the `url` output of `HTTPTask`, in binary
+  output of `ShellTask`, beside a cut in the output, and in error messages that name a file, a module, an interpreter or
+  a URL. A password with spaces in a libpq connection string was masked up to the first space. The answer of a server is
+  still stored as it arrived.
+- **Expressions.** A deeply nested condition raised `RecursionError` in the handler. It raises `ExpressionError` now.
+
+### Fixed: tenants (#169)
+
+- **Monitor and counts.** The monitor's data class and `counts(every_tenant=True)` returned the rows of all tenants to a
+  caller that had parts of one tenant.
+- **Error texts.** The refusal of a foreign row named the tenant that owned it.
+- **Events.** A task that suspended or was retried failed with `TenantMismatchError` when the process recorded events for
+  another tenant. Subscriptions received the events of all tenants.
+- **Workers.** A process with the same `worker_id` in another tenant kept leases from being released at start. A lease now
+  names its holder.
+- **Kept connections and breakers.** `keep_alive` reused a connection across tenants. A stored circuit breaker had no
+  tenant in its key.
+- **Task processes.** With `STABILIZE_ISOLATION_MODE=process`, `current_tenant()` was empty in the child.
+- **Stays as it is:** an open write transaction delays durable subscriptions of all tenants until it ends. No event is
+  lost. [The guide](https://stabilize.readthedocs.io/en/latest/guide/persistence.html) names the setting that limits the
+  delay, what tenants share, and a row-level security policy for SQL of your own.
+
+### Fixed: tasks that ran twice or stopped (#165, #166)
+
+- **Duplicate deliveries.** With `STABILIZE_TASK_LEASE=1`, a worker that was killed left its workflow `RUNNING` for good,
+  because the second delivery of the message was dropped. It now waits for its turn. The same fault dropped a poll of a
+  task when an event subscriber was slow.
+- **Results during an outage.** When the store was away as a task ended, another worker could run the task again while the
+  first one still held its result. The first worker now repeats the save for as long as its lock can hold.
+- **Recovery.** Recovery did not rebuild the lost message of a paused stage, of a canceled workflow, or of a jump. It now
+  covers each message type of ten workflow shapes, and it leaves a workflow alone from which nothing is missing. Two
+  sweeps at the same time push a message once.
+- **Pause.** A pause directly after an unpause was lifted by the queued resume, and a workflow could stay open when its last
+  message was handled during a pause.
+
+### Fixed: flow control (#171)
+
+- **Multi-merge.** A firing that was skipped ended the merge. A stage behind the merge started after the first firing and
+  did not see the later ones.
+- **N-of-M.** A join behind a halted branch stayed `NOT_STARTED`, and its workflow ended `SUCCEEDED`. The join ends
+  `TERMINAL` when too few branches can still complete.
+- **Reducers.** They read direct upstream stages only, and strict merging refused the values that they should combine. A
+  value now also comes from the nearest earlier stage of a branch.
+- **Signals.** `STABILIZE_SIGNAL_BUFFER_MAX` could be passed by signals that arrived together, and a signal for a stage that
+  was just completing stayed in the buffer.
+- **Instances.** `create_from_context` and `create_from_collection` built no stage when an earlier stage supplies the
+  number. The instances are now created when the stage starts.
+- **Limits.** A paused workflow gave its slot away. A stage could raise the `_max_recursion_depth` of its workflow. A
+  launcher definition lost its `context`.
+
+### Fixed: limited pipelines (#161, #162)
+
+- When a workflow of a limited pipeline ended, the engine loaded the whole waiting line. It loads the workflows that start
+  or leave the line.
+- A workflow that waited on another queue table was not woken. A workflow that had never held a slot canceled the line when
+  it ended.
+
+### Fixed: agents and progress events (#172)
+
+- **Agent loop.** A killed worker made the loop start again, with all its tool calls. The conversation is stored after each
+  model answer and each tool call, and the next run repeats at most the step that was interrupted.
+- **Progress.** `emit_progress` did not reach the event store, and `WorkflowStream.follow()` did not see what other
+  processes stored.
+
+### Fixed: operation on PostgreSQL (#170)
+
+- **PgBouncer.** A pooler that drops the startup parameter `options` sent `schema=` into `public` without an error. The
+  first use of the store or the queue checks where its tables lead and raises `EngineSchemaError` before it writes.
+- **Health.** `is_healthy()` did not return when the server had stopped answering, and answered True on a standby and on a
+  full disk.
+- **Lost network paths.** A statement whose server has gone fails after about a minute. It took about fifteen.
+- **Failed polls.** The processor waits longer after each failed poll, up to 5 s, and logs the traceback once.
+- **Locks.** The lock of a limited pipeline follows `PoolOptions.lock_timeout`. It was always 30 s.
+- **Speed next to the database.** 0.40.0 and 0.41.0 used more CPU time than 0.38.0 there. The engine measures the distance of
+  each connection and sends `BEGIN` on its own when the server is near. In one local run the throughput was 1.07 times that
+  of 0.38.0, and with 20 ms added it was that of 0.41.0.
+- **HTTP connections.** `keep_alive` keeps at most 64 idle connections in a process, and closes those idle for over 30 s.
+
+### Documentation (#163, #173)
+
+- The README and the guides said more than the engine does. It has 28 of the 43 workflow patterns, a crash can make a task
+  run again, and CI does not run each version of Python and PostgreSQL that was named.
+  [Stability](https://stabilize.readthedocs.io/en/latest/guide/stability.html) lists the cases in which a task runs again.
+- A new page describes what a task may use on its worker.
+
 ## [0.41.0] - 2026-12-24
 
 An audit of the flow control, jump, loop, task, event and command line code found faults that the test

@@ -112,10 +112,8 @@ stage.
 Declarative Fan-in Reducers
 ---------------------------
 
-When several parallel branches write the **same** output key, the default
-ancestor-output merge is last-write-wins for scalar values (list values
-already concatenate). Set ``output_reducers`` on a join stage to combine the
-per-branch values declaratively instead of losing all but one.
+When several parallel branches write the same output key, a join stage sees one of the values, or the
+joined list when the values are lists. Set ``output_reducers`` on the join stage to combine them:
 
 .. code-block:: python
 
@@ -129,11 +127,25 @@ per-branch values declaratively instead of losing all but one.
        tasks=[...],
    )
 
-Each branch that produced ``candidate`` contributes to a list under that key;
-``score`` values are summed. Built-in reducers: ``collect`` / ``append``,
-``extend``, ``sum``, ``max``, ``min``, ``merge``, ``first``, ``last``. Register
-your own with :func:`~stabilize.register_reducer`. Keys without a reducer keep
-the existing last-write-wins behavior, so this is fully backward compatible.
+Each branch that produced ``candidate`` adds an entry to a list under that key, and the ``score``
+values are summed. The built-in reducers are ``collect`` (also ``append``), ``extend``, ``sum``, ``max``,
+``min``, ``merge``, ``first`` and ``last``. Register your own with :func:`~stabilize.register_reducer`. For
+a key without a reducer the last value wins, as described in :doc:`data_flow`.
+
+A branch may have several stages. The reducer takes the value of the stage that leads into the join. When
+that stage has no such output, it takes the value of the nearest stage before it that has one. A stage
+counts once, even if two branches lead back to it, and a value that lies before another one on the same
+branch is left out:
+
+.. code-block:: text
+
+   gen_1 (score=10) ── check_1 (no score) ──┐
+                                            ├── gather: score = 30
+   gen_2 (score=20) ── check_2 (no score) ──┘
+
+Up to 0.41.0 only the stages that lead directly into the join were read, and ``gather`` had no reduced score
+here. With ``STABILIZE_MERGE_STRICT=1`` two different scores also stopped the workflow as a conflict. A key
+with a reducer is no longer checked for conflicts.
 
 LLM Toolkit
 -----------

@@ -48,7 +48,13 @@ The public API of stabilize, as of 0.34.0, is:
   ``STABILIZE_ERROR_MAX_DELAY_MS``, ``STABILIZE_ERROR_BACKOFF_FACTOR`` and ``STABILIZE_ERROR_JITTER``,
   which were documented before and had no effect, and ``stabilize.llm.LLMUnavailableError`` and
   ``LLMRequestError``, two kinds of ``LLMError``;
-* from 0.42.0, ``Queue.postpone`` and ``stabilize.errors.DeliveryPostponedError``;
+* from 0.42.0, ``Queue.postpone`` and ``stabilize.errors.DeliveryPostponedError``,
+  ``stabilize.tasks.worker_policy.WorkerPolicy`` and its fields, the environment variables
+  ``STABILIZE_TASK_INHERIT_ENV``, ``STABILIZE_TASK_FILE_ROOTS``, ``STABILIZE_TASK_INTERPRETERS``,
+  ``STABILIZE_TASK_PRIVATE_HOSTS``, ``STABILIZE_TASK_DOCKER_ALLOW``, ``STABILIZE_TASK_SSH_CONFIG`` and
+  ``STABILIZE_TASK_LLM_CONTEXT_KEY``, the ``tenant`` argument of ``EventBus.subscribe``, the ``durable``
+  argument of ``emit_progress``, and the ``every_tenant`` argument of ``MonitorDataFetcher`` and
+  ``run_monitor``;
 * tenancy mode, the ``stabilize_tenant`` column, ``Workflow.tenant``,
   ``stabilize.current_tenant()`` and the ``tenant`` argument of every store,
   queue and event store;
@@ -107,15 +113,13 @@ the schema and import instead. Events written by 0.34.0 carry
 Floors
 ------
 
-* **Python** 3.11, 3.12, 3.13 and 3.14 are tested on every release. 3.15 is
-  supported by bracketing: nothing in the engine is version-specific, and the
-  one dependency without a 3.15 wheel is pyyaml. A free-threaded build with
-  the GIL disabled is refused when a ``QueueProcessor`` is built
-  (``tests/test_floors.py``).
-* **PostgreSQL** 14 is the floor; 14, 16 and 18 are tested. A major is
-  dropped in the first minor release after its end of life, so 14 leaves in
-  the release after 2026-11-12. PostgreSQL 19 is tested from the first
-  release after its general availability.
+* **Python** 3.11 is the floor. The CI of each release runs the test suite on
+  3.11 and 3.14. 3.12 and 3.13 lie between them and have no CI job of their own.
+  3.15 is not tested. A free-threaded build with the GIL disabled is refused when a
+  ``QueueProcessor`` is built.
+* **PostgreSQL** 14 is the floor. The CI of each release runs on 18. PostgreSQL 14
+  has reached its end of life on 2026-11-12, and a later release may need 15.
+  PostgreSQL 19 is not tested.
 * **SQLite** 3.35.0 is the floor, checked when a connection is opened
   (``RETURNING``). ``:memory:`` databases are per connection.
 * **psycopg** 3.0, **psycopg_pool** 3.2 and **python-ulid** 3.2, whose
@@ -156,38 +160,47 @@ Isolation
 ---------
 
 In tenancy mode every row belongs to one tenant. A store, queue or event store
-reads and writes its own tenant's rows only; the fence trigger refuses a write
-without a tenant setting or with the wrong one; subscription ids, admission
-locks and recovery locks are namespaced by tenant. A ``WorkflowStream`` passes
-only its tenant's live events. ``tests/test_tenant_isolation.py`` and
-``audit/evaluations/probe_multitenant_rls.py`` exercise it on both backends.
+reads and writes its own tenant's rows only, and the fence trigger refuses a write
+without a tenant setting or with the wrong one. Subscription ids, admission
+locks and recovery locks carry the tenant. A ``WorkflowStream`` and an
+``EventBus`` subscription pass the live events of one tenant.
+``tests/test_tenant_isolation.py`` and ``audit/evaluations/probe_tenant_reads.py``
+exercise this on both backends.
+
+Tenants in one schema still share a database server, and the fence does not cover
+SQL of your own that reads. "What tenants share" and "The fence" in
+:doc:`persistence` say what follows from that. For tenants that must not affect
+each other at all, use a database for each.
 
 Delivery guarantees
 -------------------
 
-These are what the test suite and the ``audit/evaluations`` probes exercise;
-they are stated as measured, not as aspirations.
+The test suite and the probes in ``audit/evaluations`` exercise the statements below.
 
-* **Messages are delivered at least once and handled effectively once.** A
+* **Messages are delivered at least once, and their state changes are applied once.** A
   handler marks its message processed in the same transaction as its effects
   and its pushes, and a mark that finds no row fails the transaction; a
   redelivered message whose record exists is acknowledged without being
   handled again. Records older than ``processed_messages_max_age_hours`` are
   removed by the retention sweep.
-* **A task's side effects can repeat in these situations:**
+* **A task can run more than once.** Its side effects then repeat, so give a request to
+  another system an idempotency key, for example the task's id. It happens when
 
-  * a worker dies after the task's side effect and before its result commits;
+  * a worker dies after the task's side effect and before its result is stored;
   * none of a worker's lock renewals lands for a whole ``lock_duration``, and
-    another worker takes the message. The task lease narrows this;
+    another worker takes the message. The task lease makes this less likely;
   * the store stays away for longer than the lock on the message holds when a
     task ends. The process that ran the task still saves its result if it gets
     the message back. Another process that gets it, or the same one after a
     restart, executes the task again;
   * a task raises ``TransientError``, or another error that the engine counts as
-    transient, after its side effect. The engine then runs it again, which is
-    what that exception asks for;
+    transient, after its side effect. The engine runs it again, because that is
+    what this exception asks for;
+  * a task runs past its timeout. Its thread cannot be stopped, and a retry or a later
+    stage may run while it is still working;
   * a task returns ``RUNNING`` and is polled again;
-  * a jump, a restart or another firing of a multi-merge runs the stage again.
+  * a jump, a restart or another firing of a multi-merge runs the stage again;
+  * somebody replays its message from the dead-letter queue.
 * **A message whose task is busy waits.** A ``RunTask`` that is delivered while
   another worker holds the task's lease, or while the same process executes the
   task, returns to the queue with its attempt restored. The run that finished
@@ -208,7 +221,7 @@ they are stated as measured, not as aspirations.
   ``_pruned``. A group decides on start or on completion as
   ``deferredChoiceClaim`` says. Settlement is serialised under an advisory
   lock, so two members finishing at once produce one outcome.
-* **Resets are complete.** A jump, restart or multi-merge re-arm clears the
+* **A reset starts afresh.** A jump, restart or multi-merge re-arm clears the
   stage's claims, engine keys, signals and queued messages and raises the
   task generation; a task start or a result from an earlier generation is
   dropped. A jump or a restart also records the deleted messages that a

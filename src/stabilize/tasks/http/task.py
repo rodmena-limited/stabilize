@@ -49,7 +49,7 @@ from stabilize.tasks.http.utils import (
     format_error,
     substitute_placeholders,
 )
-from stabilize.tasks.secret_values import masked, secret_values, url_forms
+from stabilize.tasks.secret_values import masked, secret_values, url_forms, without_secrets
 from stabilize.tasks.worker_policy import GuardedTask
 
 if TYPE_CHECKING:
@@ -175,7 +175,7 @@ class HTTPTask(GuardedTask):
         """Execute HTTP request."""
         sessions: list[KeptSession] = []
         try:
-            return self._execute(stage, sessions)
+            return without_secrets(self._execute(stage, sessions), stage.context)
         finally:
             for session in sessions:
                 session.settle()
@@ -322,7 +322,7 @@ class HTTPTask(GuardedTask):
 
             except (URLError, TimeoutError, OSError, HTTPException) as e:
                 last_error = e
-                logger.debug("HTTPTask error: %s, will retry", e)
+                logger.debug("HTTPTask error: %s, will retry", masked(format_error(e), hidden))
                 raise
             else:
                 return resp

@@ -1,9 +1,11 @@
 Flow Control
 ============
 
-Stabilize implements all 43 Workflow Control-Flow Patterns (WCP) catalogued by
-van der Aalst et al. This guide covers basic patterns first, then advanced
-patterns introduced in v0.18.
+Van der Aalst and others catalogued 43 workflow control-flow patterns (WCP). Stabilize has the 28 whose
+numbers stand in the headings and sections below. It has no blocking or cancelling discriminator (WCP-28
+and WCP-29), no blocking or cancelling partial join (WCP-31 and WCP-32), and it does not split one thread
+into several or merge several into one (WCP-41 and WCP-42). Up to 0.41.0 this page said that all 43 were
+implemented.
 
 .. contents:: On this page
    :local:
@@ -217,7 +219,9 @@ jump to a multi-merge stage runs it once, without a trigger. Up to 0.40.0 a jump
 for each upstream.
 
 An upstream may complete after the merge stage has. The merge stage then runs once more, and the
-workflow does not complete before it has. Each firing also runs the before-stages and after-stages of
+workflow does not complete before it has. A firing that is skipped, for example by ``stageEnabled``, does
+not end the merge stage, and the next upstream starts another one. Up to 0.41.0 a skipped firing was the
+last. Each firing also runs the before-stages and after-stages of
 the merge stage. Up to 0.40.0 an upstream that was slower than a whole firing started none. A workflow
 that is canceled before the last firing has run ends ``CANCELED``.
 
@@ -227,14 +231,16 @@ firing only if the jump interrupted the one it had started before. When no upstr
 for example because a split now leaves the merge stage out, the merge stage runs once, without a
 trigger.
 
-Three limits, stated rather than implied:
+Three limits apply:
 
-* Firings are **serialised**, not concurrent.
-* ``stage.outputs`` holds the **last** firing; earlier ones are archived in
-  ``stage.context["_mm_firings"]``.
-* The multiplicity **does not propagate**: the merge stage's own downstream runs
-  once, not once per firing. Carrying a thread of control per token would need a
-  separate stage row per token, which this model does not have.
+* Firings run one after the other.
+* ``stage.outputs`` holds the last firing. The earlier ones are in ``stage.context["_mm_firings"]``.
+* The stages behind the merge stage run once. They start when no upstream can start another firing, and
+  they see the outputs of all firings. This also holds when the last open upstream halts or is left out
+  by a split. Up to 0.41.0 they started after the first firing and did not see the later ones.
+
+If an upstream of the merge stage waits for a stage behind it, both wait for good. ``Workflow.create``
+raises ``ValueError`` for a workflow in which a milestone makes an upstream wait like this.
 
 Discriminator / 1-out-of-N Join (WCP-9)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -273,7 +279,9 @@ started runs to its end and does not start the join again. The workflow complete
 stages after the join and the remaining upstreams have all completed.
 
 When a branch has reached the join and too few others are left for the threshold, the join ends
-TERMINAL. A join that all branches have left out is SKIPPED. Up to 0.40.0 it waited for
+TERMINAL. A branch that waits behind a halted stage does not count as one that is left. Up to 0.41.0 it
+did, and the workflow could end ``SUCCEEDED`` although the threshold was missed. A join that all branches
+have left out is SKIPPED. Up to 0.40.0 it waited for
 ``max_stage_wait_retries`` deliveries of its ``StartStage``, one hour with the default settings.
 
 Until 0.39.0 a join that had completed left its workflow RUNNING after the last upstream
@@ -369,8 +377,9 @@ When a stage fails and the workflow is about to end as ``TERMINAL``, a gated sta
 ``NOT_STARTED``. After a restart of the failed stage it starts when its milestone is reached. A gated
 stage that was skipped before the restart stays skipped. Restart it as well if you want it to run.
 
-``Workflow.create`` raises ``ValueError`` for a ``milestone_status`` that is not a status name, and
-for a milestone that cannot be reached before the stage it gates has run. Up to 0.40.0 a stage whose
+``Workflow.create`` raises ``ValueError`` for a ``milestone_status`` that is not a status name, for a
+``milestone_ref_id`` that names no stage of the workflow, and for a milestone that cannot be reached
+before the stage it gates has run. Up to 0.41.0 a stage with an unknown ``milestone_ref_id`` was skipped. Up to 0.40.0 a stage whose
 milestone had not started yet was started at once.
 
 Mutual Exclusion / Critical Section (WCP-17, 39, 40)
@@ -597,8 +606,10 @@ Two limits keep the buffer from growing without end:
 
 *   The buffer holds at most ``STABILIZE_SIGNAL_BUFFER_MAX`` entries per stage
     (default ``1000``). A signal arriving at a full buffer is refused and moved
-    to the dead-letter queue with reason ``signal_buffer_full``, so it remains
-    inspectable and replayable rather than silently dropped.
+    to the dead-letter queue with reason ``signal_buffer_full``, where it can be
+    inspected and replayed. When the stage has consumed one signal, the buffer
+    takes another. The limit also holds for signals that arrive at the same
+    moment on several workers. Up to 0.41.0 such signals could pass it.
 
 A stage's buffer is cleared when the stage reaches a complete status. To reclaim
 buffers already stranded in a database by an earlier version:
@@ -751,7 +762,8 @@ Use ``SubWorkflowTask`` to start a child workflow and wait for its completion:
     )
 
 ``_recursion_depth`` in the workflow context counts how deep a workflow is nested. The default
-maximum is 10. Running the same stage again in a loop does not add to it.
+maximum is 10. ``_max_recursion_depth`` in the context of the workflow or of the stage changes it, and
+the lower value applies where both have one. Running the same stage again in a loop does not add to it.
 
 The task returns ``sub_workflow_id``, ``sub_workflow_status`` and ``sub_workflow_outputs``.
 ``sub_workflow_outputs`` holds the outputs of the child's stages, merged in the order the stages
@@ -831,35 +843,55 @@ have not started yet as it does for the running ones.
 Runtime Count from Context (WCP-14)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+The stage finds out while it runs how many instances there will be:
+
 .. code-block:: python
 
-    parent = StageExecution(
-        ref_id="review", type="review", name="Review",
-        context={"num_reviewers": 4},
-        ...
-    )
+    parent = StageExecution(ref_id="review", type="review", name="Review", ...)
 
-    instance_stages = MultiInstanceBuilder.create_from_context(
+    stages = MultiInstanceBuilder.create_from_context(
         parent_stage=parent,
         count_key="num_reviewers",
+        instance_type="ask_reviewer",
     )
+    # A task of "review" returns TaskResult.success(outputs={"num_reviewers": 4})
+
+``create_from_context`` returns the join stage, ``review_mi_join`` here. When the parent completes, the
+engine reads ``num_reviewers`` from its outputs, or from its context, which also holds the outputs of the
+stages before it. It stores that many instances and starts them in the same transaction. The join waits for
+all of them, or for ``join_threshold`` of them. With a count of 0 the join runs at once.
+
+The parent ends ``TERMINAL`` with an error that names the key when the key is missing, when the value is not
+a whole number of 0 or more, and when it is above 10,000. The instances have no tasks of their own. The
+``StageDefinitionBuilder`` that is registered for ``instance_type`` builds them, as for `Dynamic Instances
+(WCP-15)`_. A restarted parent does not create a second set, and a jump back to the parent creates the
+instances of the new pass.
+
+If the context of the parent has the key already when the workflow is built, the instances are created
+then, and they are returned together with the join.
+
+Up to 0.41.0 the count was only read when the workflow was built. Without the key no instance was created,
+and nothing reported it.
 
 Collection-Based Instances
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+``create_from_collection`` creates one instance for each entry of a list and puts the entry into the
+context of its instance:
+
 .. code-block:: python
 
-    parent = StageExecution(
-        ref_id="process_items", type="process", name="Process",
-        context={"items": ["item_a", "item_b", "item_c"]},
-        ...
+    parent = StageExecution(ref_id="list_files", type="list_files", name="List files", ...)
+
+    stages = MultiInstanceBuilder.create_from_collection(
+        parent_stage=parent,
+        collection_key="files",
+        instance_type="convert",
+        item_context_key="file",
     )
 
-    instance_stages = MultiInstanceBuilder.create_from_collection(
-        parent_stage=parent,
-        collection_key="items",
-        item_context_key="current_item",
-    )
+The list is read when the parent completes, or when the workflow is built if the context of the parent has
+it by then. The rules are those of `Runtime Count from Context (WCP-14)`_.
 
 Dynamic Instances (WCP-15)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1244,6 +1276,19 @@ Limit concurrent executions for a specific pipeline configuration.
     }
 
 If the limit is reached, new executions enter ``BUFFERED`` state and are started automatically when slots free up.
+In Python the fields are ``is_limit_concurrent``, ``max_concurrent_executions`` and ``keep_waiting_pipelines``
+of ``Workflow``, and ``pipeline_config_id`` names the executions that share the limit.
+
+An execution holds its slot from its start to its end, also while it is paused. Up to 0.41.0 a paused
+execution gave its slot away, and more than the limit ran after it was continued. An execution that is
+paused or canceled while it waits holds none.
+
+The waiting executions start in the order of their ids. An id begins with the time at which the execution
+was created.
+Finding the next one costs the same whether ten or a thousand are waiting. Up to 0.41.0 each freed slot
+loaded all waiting executions. Executions with the same ``pipeline_config_id`` on different queue tables
+share the limit. A slot goes to a waiting execution on the queue table where it was freed, and to one on
+another table when there is none.
 
 ``keepWaitingPipelines`` decides what happens to the executions that still do not fit when a slot frees.
 With ``True`` they stay ``BUFFERED`` and wait for the next slot. With ``False``, which is the default,
@@ -1333,7 +1378,7 @@ Stateful Retries
                     context_update={"processed_items": processed + 10}
                 )
 
-The ``context_update`` dict is merged into ``stage.context`` before the retry, allowing tasks to resume from where they left off.
+The ``context_update`` dict is merged into ``stage.context`` before the retry, and the task can go on from the last value it stored.
 
 ``retry_after`` is a number of seconds up to one year. Zero, a negative number, infinity and NaN are
 ignored, and the engine's own backoff applies. A ``context_update`` that cannot be stored as JSON
@@ -1452,6 +1497,9 @@ The keys are ``joinType``, ``joinThreshold``, ``splitType``, ``splitConditions``
 the same name in snake_case. A join or split type may be written in any letter case, and an unknown one
 raises ``ValueError``. Up to 0.40.0 the launcher put these keys into the stage context, where they had no
 effect.
+
+A ``context`` beside ``stages`` becomes the context of the workflow, for example ``{"_max_jumps": 5}``. Up to
+0.41.0 it was dropped.
 
 Key Files
 ---------

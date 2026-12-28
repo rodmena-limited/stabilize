@@ -177,6 +177,13 @@ Use the event bus to receive events in real-time:
        workflow_filter="my-workflow-id",
    )
 
+A subscription receives the events of one tenant. ``subscribe(..., tenant="acme")`` names it. Without the
+argument it is the tenant of the calling thread, for example inside a task, and otherwise the tenant whose
+events the recorder of this process stores. ``tenant="*"`` receives the events of all tenants. When a
+subscription that named no tenant would have received another tenant's event, the bus logs one warning. Up to
+0.41.0 such a subscription received the events of all tenants in the process. In a schema without tenants
+nothing changes.
+
 Projections
 -----------
 
@@ -358,9 +365,9 @@ sequence can commit after a later one. A cursor that advanced by sequence would
 step over it permanently. Durable subscriptions therefore track a commit
 watermark rather than a sequence, and deliver in commit order.
 
-The cost, stated plainly: delivery is held behind the oldest in-flight write
-transaction on the database, so one long workflow transaction delays subscription
-delivery. Requires PostgreSQL 13 or newer; below that the engine keeps the
+Delivery is therefore held behind the oldest write transaction that is open on the
+database server, in any database and for any tenant. One long transaction delays all
+subscriptions, and they catch up at the first poll after it has ended. This requires PostgreSQL 13 or newer; below that the engine keeps the
 sequence cursor and logs a warning naming the loss mode. SQLite is unaffected —
 its write lock has always made commit order equal sequence order.
 

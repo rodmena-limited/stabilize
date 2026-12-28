@@ -26,12 +26,13 @@ All tasks must implement the ``Task`` interface:
 Built-in Tasks
 --------------
 
-Stabilize comes with robust built-in tasks.
+Stabilize comes with the tasks below. What they may use on their worker, such as its files and its
+environment variables, is described in :doc:`worker_permissions`.
 
 ShellTask
 ~~~~~~~~~
 
-Executes shell commands. Safely handles stdout/stderr capturing and timeouts.
+Runs a shell command, stores its stdout and stderr, and ends it when ``timeout`` passes.
 
 .. code-block:: python
 
@@ -63,20 +64,27 @@ otherwise the task fails before the command runs:
 
 * ``$((...))``, ``((...))`` and ``$[...]``
 * an operand of ``-eq``, ``-ne``, ``-lt``, ``-le``, ``-gt`` or ``-ge`` in ``[[ ]]``, which may also be empty
-* an argument of ``let`` or ``declare -i``
+* an argument of ``let``, or of ``declare`` and its relatives with the option ``-i``
 * the offset and the length in ``${name:offset:length}``, and the subscript of an array
 
 The key of an associative array and the name in ``[[ -v name ]]`` may be any text without ``$`` and
-backquotes.
+backquotes. An argument of ``declare -n`` has to be the name of a variable. An argument of ``declare -a``
+or ``declare -A`` may be any text without a command substitution.
+
+From 0.42.0 the task also looks at what the command does with a variable later on. If the command holds
+shell arithmetic, an array, a name reference, ``${name@P}`` or a word such as ``read``, ``unset`` or
+``printf -v``, a value with a command substitution behind a ``[`` ends the task before the command runs.
+``x={value}; echo $((x))`` is one such command.
 
 .. warning::
 
-   Quoting does not protect a value from a command that evaluates its own arguments. Examples are
-   ``eval``, ``sh -c``, ``ssh``, ``read``, ``printf -v``, ``${!name}``, and an assignment to a variable
-   that was declared an integer earlier. Pass such a value through ``env`` and check it in the script.
+   Quoting does not protect a value from a command that runs its own arguments as code. Examples are
+   ``eval``, ``sh -c``, ``ssh``, ``trap`` and ``mapfile -C``. Pass such a value through ``env`` and check
+   it in the script.
 
 Up to 0.40.0 a placeholder inside single quotes left its value unquoted, and a value with shell syntax
-in it ran as a command.
+in it ran as a command. Up to 0.41.0 some forms were not covered, among them ``((...))`` directly after
+``for``, ``while`` or ``if``, an ``-i`` after another option of ``declare``, and ``declare -n``.
 
 PythonTask
 ~~~~~~~~~~
@@ -87,6 +95,9 @@ Executes Python code. Can run inline scripts or module functions.
 
     TaskExecution.create("python", "python")
     # Context: {"script": "RESULT = {'value': 42}"}
+
+``python_path`` names another interpreter. The worker has to allow it, and a value that comes from an earlier
+stage is not used.
 
 The script runs in a process group of its own. When ``timeout`` passes, the engine kills the group, which
 includes the processes the script has started. The script may begin with ``from __future__`` imports.
@@ -99,7 +110,7 @@ cut. Bytes that are not UTF-8 and NUL characters are replaced by U+FFFD in what 
 HTTPTask
 ~~~~~~~~
 
-Makes HTTP requests. Supports all methods, JSON, auth, and retries.
+Makes HTTP requests, with JSON and form bodies, uploads, authentication and retries.
 
 .. code-block:: python
 
@@ -213,7 +224,8 @@ the first one. The failure is reported, and ``retries`` applies as for any other
 
 The SSRF check runs when each connection is made. A kept connection stays with the address that was
 checked. Requests with ``allow_private_urls`` and requests without it never share a connection, and
-neither do requests with different ``verify_ssl``, ``ca_cert``, ``client_cert`` or ``client_key``.
+neither do requests with different ``verify_ssl``, ``ca_cert``, ``client_cert`` or ``client_key``. From
+0.42.0 a connection is also used again only for the tenant that opened it.
 
 The process holds at most 8 idle connections for a host, and from 0.42.0 at most 64 in all. When there
 are more, it closes the one that has been idle longest. A connection that has been idle for more than
@@ -233,12 +245,30 @@ have a clash with an existing task name raise.
 DockerTask
 ~~~~~~~~~~
 
-Runs Docker containers. Supports volumes, env vars, and resource limits.
+Runs Docker containers with volumes, environment variables and resource limits.
 
 .. code-block:: python
 
     TaskExecution.create("docker", "docker")
     # Context: {"action": "run", "image": "alpine", "command": "echo hi"}
+
+A privileged container, a capability that opens the host, the network of the host or of another container and
+a ``security_opt`` have to be allowed on the worker. The host path of a volume and a local build context have
+to lie in a directory that the worker allows. :doc:`worker_permissions` lists the settings.
+
+SSHTask
+~~~~~~~
+
+Runs a command on another host with the ``ssh`` program of the worker.
+
+.. code-block:: python
+
+    TaskExecution.create("ssh", "ssh")
+    # Context: {"host": "build.example.com", "user": "deploy", "command": "uptime"}
+
+A host with a private address and a ``key_file`` outside the allowed directories need a setting on the
+worker, and ``~/.ssh/config`` is not read without one. The remote shell runs ``command`` as text, and
+``SSHTask`` does not replace placeholders in it.
 
 Advanced Task Features
 ----------------------

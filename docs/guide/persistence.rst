@@ -556,8 +556,36 @@ monitor takes ``--tenant NAME`` or ``--all-tenants``. In tenancy mode one of the
 required. With ``--all-tenants`` the monitor lists the workflows of every tenant and does not
 open or change them. Start it with ``--tenant NAME`` for that.
 
+In code, ``MonitorDataFetcher(store, queue)`` and ``run_monitor`` show the tenant of the store. Up to
+0.41.0 they showed all tenants when none was given. For all of them pass ``every_tenant=True`` with a store
+and a queue built with ``tenant="all-tenants"``. That name is reserved for this view, so do not give it to a
+tenant of yours. A store that is bound to a tenant refuses ``every_tenant=True`` with ``TenantContextError``,
+and ``queue.counts(every_tenant=True)`` on a queue that is bound to a tenant counts this tenant's messages
+and logs a warning.
+
+What tenants share
+~~~~~~~~~~~~~~~~~~
+
+Tenants in one schema share the database server, and one can slow another down:
+
+* **Durable subscriptions wait for open transactions.** They read events in commit order (see
+  :doc:`event_sourcing`), and an event is held back while an older writing transaction is open anywhere on the
+  database server. One tenant's long transaction therefore delays the subscriptions of all tenants. No event
+  is lost, and the ones held back arrive at the first poll after that transaction has ended. Workflows,
+  ``WorkflowStream`` and the other reads of the event store do not wait. To limit the delay, set
+  ``idle_in_transaction_session_timeout`` for the roles that write to the database.
+* **A shared pool is shared.** Parts of several tenants in one process that use one pool compete for its
+  connections, and a busy tenant can keep another one waiting. Run one process for each tenant, or give each
+  tenant a pool of its own, when each needs a guaranteed share.
+* **Migrations and tenancy changes** lock the tables for all tenants.
+
 The fence
 ~~~~~~~~~
+
+The fence covers writes. The engine adds the tenant to each statement it runs, and a store, queue or event
+store returns the rows of its own tenant only. A role that may read the engine's tables can still select
+another tenant's rows with SQL of its own. If your code reads these tables with the runtime role, add the
+row-level security shown below.
 
 In tenancy mode the engine sets the PostgreSQL setting ``stabilize.tenant`` on every
 transaction it runs, with ``set_config(..., true)``, and ``mg-tenancy enable`` installs
@@ -572,14 +600,25 @@ connection in autocommit mode, because the setting is transaction-local.
 
 Your own writes to engine tables, for example a data fix, run as the table owner with
 ``SET LOCAL stabilize.tenant = '*'`` or as the tenant with ``SET LOCAL stabilize.tenant
-= 'acme'``. A policy of your own can reference the same setting:
+= 'acme'``.
+
+Row-level security on the same setting keeps SQL of your own to one tenant when it reads. Run this as the
+owner for each engine table, after ``mg-tenancy enable``:
 
 .. code-block:: sql
 
+    ALTER TABLE stage_executions ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY engine_rows ON stage_executions USING (true) WITH CHECK (true);
     CREATE POLICY tenant_rows ON stage_executions AS RESTRICTIVE
         USING (stabilize_tenant = current_setting('stabilize.tenant', true)
                OR (current_setting('stabilize.tenant', true) = '*'
                    AND stabilize_is_table_owner('stage_executions'::regclass)));
+
+PostgreSQL shows no row to a role that has a restrictive policy only, which is why there are two. The owner
+is not subject to them. A statement of the runtime role that has not set ``stabilize.tenant`` finds no row.
+This protects against a forgotten filter. It does not stop someone who can run any SQL as the runtime role,
+because that role may set ``stabilize.tenant`` to another tenant. Give code you do not trust a role of its
+own without rights on these tables.
 
 ``PoolOptions(tenant_setting="app.current_tenant")`` makes the engine set your own
 setting to the tenant on each transaction as well, for policies written against it.
