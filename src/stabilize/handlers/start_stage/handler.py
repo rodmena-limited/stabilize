@@ -11,12 +11,14 @@ import logging
 from typing import TYPE_CHECKING
 
 from stabilize.dag.concurrency import waits_for_slot
+from stabilize.dag.edges import JUMP_BYPASS
 from stabilize.dag.multi_merge import is_open
+from stabilize.dag.quorum import misses_quorum
 from stabilize.dag.readiness import PRUNED, PredicatePhase, evaluate_readiness
-from stabilize.dag.startable import IN_PROGRESS, JUMP_BYPASS, by_ref_id, closes, is_dead_end, misses_quorum
+from stabilize.dag.startable import IN_PROGRESS, is_dead_end
 from stabilize.errors import ConcurrencyError, is_store_unavailable, is_transient
 from stabilize.errors.delivery import DuplicateDeliveryError
-from stabilize.handlers.multi_merge import next_firing
+from stabilize.handlers.multi_merge import closing_merges
 from stabilize.handlers.start_stage.slots import leave_slot_queue
 from stabilize.handlers.start_stage.starting import StartStageStarting
 from stabilize.models.stage import JoinType
@@ -246,14 +248,10 @@ class StartStageHandler(StartStageStarting):
         when it is an N-of-M join that too few branches can reach. It is a StartStage for a multi-merge stage
         before it that no upstream can start again.
         """
-        merges = [upstream for upstream in upstreams if is_open(upstream)]
-        if merges:
-            stages = self.repository.retrieve(message.execution_id).stages
-            known = by_ref_id(stages)
-            due = [known[merge.ref_id] for merge in merges if closes(known[merge.ref_id], stages)]
-            if due:
-                self.push_marked(message, "StartStage", *(next_firing(merge) for merge in due))
-                return
+        closing = closing_merges(self.repository, message.execution_id, upstreams)
+        if closing:
+            self.push_marked(message, "StartStage", *closing)
+            return
         if stage.parent_stage_id is not None:
             return
         is_quorum = stage.join_type == JoinType.N_OF_M

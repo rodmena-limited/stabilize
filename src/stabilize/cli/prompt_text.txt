@@ -1180,6 +1180,7 @@ from stabilize import (
     Orchestrator, QueueProcessor, SqliteQueue, SqliteWorkflowStore,
     Task, TaskResult, TaskRegistry,
 )
+from stabilize.events import SqliteEventStore, configure_event_sourcing
 
 
 class ValidateTask(Task):
@@ -1291,6 +1292,7 @@ from stabilize import (
     Orchestrator, QueueProcessor, SqliteQueue, SqliteWorkflowStore,
     Task, TaskResult, TaskRegistry,
 )
+from stabilize.events import SqliteEventStore, configure_event_sourcing
 
 
 class FetchDataTask(Task):

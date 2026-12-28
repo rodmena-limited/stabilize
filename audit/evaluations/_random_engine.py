@@ -45,6 +45,7 @@ from stabilize.tasks.interface import RetryableTask
 HAPPENED: collections.Counter[str] = collections.Counter()
 FLOWS: dict[str, dict[str, Node]] = {}
 RUNS: dict[str, list[tuple[str, frozenset[str]]]] = collections.defaultdict(list)
+NOTES: dict[str, list[tuple[str, list[str]]]] = collections.defaultdict(list)
 CALLS: collections.Counter[tuple[str, str, int]] = collections.Counter()
 SENT_AGAIN: collections.Counter[str] = collections.Counter()
 MANY = 100
@@ -76,11 +77,15 @@ class Body(RetryableTask):
         if node.body == "signal" and stage.context.get("_signal_name") != "go":
             return TaskResult.suspend()
         RUNS[flow].append((node.ref, frozenset(k[5:] for k in stage.context if k.startswith("from_"))))
+        if node.reduces:
+            NOTES[flow].append((node.ref, list(stage.context.get("note") or [])))
         if node.body in ("fail", "stop"):
             return TaskResult.terminal("meant to fail")
         if node.jump and lap < node.jump[1]:
             return TaskResult.jump_to(node.jump[0], context={"lap": lap + 1})
         outputs = {f"from_{node.ref}": 1, **({"lap": lap} if lap else {})}
+        if node.writes:
+            outputs["note"] = node.ref
         if node.body == "continue":
             return TaskResult.failed_continue("meant to go on", outputs=outputs)
         return TaskResult.success(outputs=outputs)
@@ -170,6 +175,8 @@ def build(nodes: dict[str, Node]) -> list[StageExecution]:
             stage.split_type = SplitType.OR
             stage.split_conditions = {s: "1 == 1" if chosen else "1 == 2" for s, chosen in node.split.items()}
         stage.mutex_key, stage.deferred_choice_group = node.mutex, node.group
+        if node.reduces:
+            stage.output_reducers = {"note": "collect"}
         if node.slot:
             stage.concurrency_key, stage.concurrency_limit = node.slot
         if node.milestone:

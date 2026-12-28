@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING, Any
 
 from stabilize.dag.milestone import is_failing
 from stabilize.dag.multi_merge import is_open
-from stabilize.dag.startable import by_ref_id, closes, fires_again, misses_quorum
+from stabilize.dag.quorum import misses_quorum
+from stabilize.dag.startable import by_ref_id, closes, fires_again, start_would_act
 from stabilize.handlers.suspend_wake import WAKE_ID, due_wake
 from stabilize.models.stage.completion_records import recorded_completion, recorded_jump
 from stabilize.models.stage.enums import JoinType
@@ -62,7 +63,7 @@ def plan_running_workflow(workflow: Workflow, queue: Queue | PendingView, store:
         return []
     if fails_beside_active_stages(workflow, pending):
         return [completion(workflow)]
-    if _misses_a_quorum(workflow) and not pending.has_completion(workflow.id):
+    if _misses_a_quorum(workflow, pending) and not pending.has_completion(workflow.id):
         return [completion(workflow)]
     by_id = {stage.id: stage for stage in workflow.stages}
     requested = requested_cancels(workflow, store)
@@ -113,9 +114,18 @@ def _fires_again(workflow: Workflow, stage: StageExecution) -> bool:
     return fires_again(stage, by_ref_id(workflow.stages)) or closes(stage, workflow.stages)
 
 
-def _misses_a_quorum(workflow: Workflow) -> bool:
+def _misses_a_quorum(workflow: Workflow, pending: PendingView) -> bool:
+    """Whether an N-of-M join has to fail and no StartStage is queued, or would act, to say so."""
     top = workflow.top_level_stages()
-    return not is_failing(top) and any(misses_quorum(stage, top) for stage in top)
+    if is_failing(top):
+        return False
+    known = by_ref_id(top)
+    return any(
+        misses_quorum(stage, top)
+        and not start_would_act(stage, known)
+        and not pending.has_pending_message_for_stage(stage.id)
+        for stage in top
+    )
 
 
 def _plan_paused_stage(workflow: Workflow, stage: StageExecution, pending: PendingView) -> list[Message]:

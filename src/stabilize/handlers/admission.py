@@ -12,6 +12,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from stabilize import metrics
+from stabilize.handlers.never_started import cancel_never_started
 from stabilize.models.status import WorkflowStatus
 from stabilize.persistence.store import WorkflowCriteria
 from stabilize.persistence.store.waiting import Waiting
@@ -115,6 +116,8 @@ def promote_waiting(handler: Any, config_id: str, purge: bool, message: Any) -> 
                 if reason is not None:
                     execution.cancel("system", reason)
                 execution.end_time = now
+                if reason is None:
+                    cancel_never_started(handler, txn, execution, now)
                 handler.claim_workflow_status(txn, execution, WorkflowStatus.CANCELED)
                 canceled.append((execution, reason))
                 continue

@@ -75,6 +75,10 @@ JUMP_HISTORY_LIMIT = 100
 REMOVED = object()
 
 
+class _SourceCanceled(Exception):  # noqa: N818
+    """Raised inside the transaction of a jump whose stage has been canceled since the jump was read."""
+
+
 class JumpToStageHandler(StabilizeHandler[JumpToStage]):
     """Handler for JumpToStage messages.
 
@@ -143,6 +147,8 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
             with self.repository.transaction(self.queue) as txn:
                 for stage_id, mutate in mutations:
                     fresh = self.repository.retrieve_stage(stage_id)
+                    if stage_id == message.stage_id and fresh.status == WorkflowStatus.CANCELED:
+                        raise _SourceCanceled
                     if mutate is REMOVED:
                         txn.discard_signals(message.execution_id, fresh.ref_id)
                         txn.remove_stage(stage_id, except_message_id=message.message_id)
@@ -176,7 +182,18 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                         source_handler="JumpToStageHandler",
                     )
 
-        self.retry_on_concurrency_error(attempt, "applying jump atomically")
+        try:
+            self.retry_on_concurrency_error(attempt, "applying jump atomically")
+        except _SourceCanceled:
+            self._ignore(message)
+
+    def _ignore(self, message: JumpToStage) -> None:
+        logger.info(
+            "Ignoring the jump to %s: its stage, or workflow %s, has been canceled or has ended",
+            message.target_stage_ref_id,
+            message.execution_id,
+        )
+        self.push_marked(message, "JumpToStage")
 
     def _handle_with_retry(self, message: JumpToStage) -> None:
         """Handle jump with concurrency retry support."""
@@ -199,6 +216,10 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                     message.stage_id,
                     message.execution_id,
                 )
+                return
+
+            if execution.is_canceled or execution.status.is_complete or source_stage.status == WorkflowStatus.CANCELED:
+                self._ignore(message)
                 return
 
             # Find target stage by ref_id

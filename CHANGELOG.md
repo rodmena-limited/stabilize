@@ -95,6 +95,10 @@ upgrade.
   `TERMINAL` when too few branches can still complete.
 - **Reducers.** They read direct upstream stages only, and strict merging refused the values that they should combine. A
   value now also comes from the nearest earlier stage of a branch.
+- **Settings made after a stage was built.** The store lost `stage.output_reducers = {...}`, and lost `concurrency_key` and
+  `concurrency_limit` when they were set after `Workflow.create`. It keeps them now.
+- **Fields without effect.** `cleanup_on_failure` and `finalizer_names` of a stage were never read or stored. Setting one
+  now raises a `DeprecationWarning` that names the finalizer registry.
 - **Signals.** `STABILIZE_SIGNAL_BUFFER_MAX` could be passed by signals that arrived together, and a signal for a stage that
   was just completing stayed in the buffer.
 - **Instances.** `create_from_context` and `create_from_collection` built no stage when an earlier stage supplies the
@@ -136,6 +140,7 @@ upgrade.
   run again, and CI does not run each version of Python and PostgreSQL that was named.
   [Stability](https://stabilize.readthedocs.io/en/latest/guide/stability.html) lists the cases in which a task runs again.
 - A new page describes what a task may use on its worker.
+- Two complete programs in `stabilize prompt` lacked an import and failed as printed.
 
 ## [0.41.0] - 2026-12-24
 

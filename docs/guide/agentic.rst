@@ -135,7 +135,7 @@ a key without a reducer the last value wins, as described in :doc:`data_flow`.
 A branch may have several stages. The reducer takes the value of the stage that leads into the join. When
 that stage has no such output, it takes the value of the nearest stage before it that has one. A stage
 counts once, even if two branches lead back to it, and a value that lies before another one on the same
-branch is left out:
+branch is left out. A stage that the join names itself counts even when its split did not choose the join:
 
 .. code-block:: text
 

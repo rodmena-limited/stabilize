@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from stabilize.dag.deferred_choice import ON_COMPLETE, claim_mode
-from stabilize.dag.milestone import held_by
+from stabilize.dag.held import held_by
 from stabilize.dag.readiness import PRUNED
 from stabilize.models.status import CONTINUABLE_STATUSES, WorkflowStatus
 

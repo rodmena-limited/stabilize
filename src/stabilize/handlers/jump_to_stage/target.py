@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from stabilize.dag.edges import JUMP_BYPASS
 from stabilize.dag.readiness import MM_CONSUMED
-from stabilize.dag.startable import JUMP_BYPASS
 from stabilize.handlers.jump_to_stage.reset import reset_for_jump
 from stabilize.models.stage import JoinType
 from stabilize.models.stage.engine_keys import HYDRATED_KEYS

@@ -10,7 +10,8 @@ them on the engine and compares.
   pause    as order, with pauses of the workflow in between and signals that come late
   cancel   the workflow is canceled at a random moment and leaves no stage open
   stop     stages stop their own branch, a region is canceled at a random moment and signals come late: the
-           other branches run as in order, and the workflow ends when nothing else can run
+           other branches run as in order, and the workflow ends when nothing else can run. In every fourth
+           workflow the region is in a workflow with a backward jump
   grow     stages add instances while they run: each instance runs once, and the join waits for all of them.
            In every third workflow stages stop or are canceled, as in stop
   restart  stages that have completed are restarted, on the way and after the end: as order otherwise
@@ -21,6 +22,9 @@ them on the engine and compares.
            workflows of loop, stop, pause, cancel, grow, restart and order take turns. Statuses, runs and
            outputs match as they do without a loss, and no sweep pushes a message when none was lost
   threads  PostgreSQL (STABILIZE_PROBE_DSN), 3 threaded processors, 25 workflows at a time: as order
+A stage with a reducer that waits for all its branches receives the value of the nearest stage on each branch,
+once. In order this is checked for each such stage, elsewhere where no stage is run again or added.
+
   CONTROL  a model that expects one more run of the first stage is refuted by one of the first 20
 
 In pause and cancel every third workflow has a backward jump.
@@ -59,6 +63,7 @@ logging.disable(logging.CRITICAL)
 from _random_engine import (  # noqa: E402
     FLOWS,
     HAPPENED,
+    NOTES,
     RUNS,
     Died,
     ShuffledQueue,
@@ -80,6 +85,7 @@ from _random_flows import (  # noqa: E402
     Node,
     behind_a_failure,
     carries,
+    collected,
     expected,
     halted,
     spec,
@@ -92,7 +98,7 @@ from stabilize.recovery import recover_on_startup  # noqa: E402
 LIMIT_S = float(os.environ.get("LIMIT_S", "15"))
 ENOUGH = 10
 MUST_HAPPEN = {
-    "order": ["with events"],
+    "order": ["with events", "reduced values"],
     "crash": ["restarts"],
     "stale": ["repeated deliveries"],
     "pause": ["pauses", "late signals"],
@@ -123,7 +129,10 @@ def drawn(mode: str, seed: int) -> dict[str, Node]:
     recovers = mode in ("crash", "stale")
     nodes = spec(
         seed,
-        loops=mode == "loop" or (mode in ("pause", "cancel") and seed % 3 == 0) or (recovers and seed % 3 == 0),
+        loops=mode == "loop"
+        or (mode in ("pause", "cancel") and seed % 3 == 0)
+        or (recovers and seed % 3 == 0)
+        or (mode == "stop" and seed % 4 == 3),
         stops=mode == "stop" or (recovers and seed % 3 == 1) or (mode == "grow" and seed % 3 == 0),
         grows=mode == "grow" or (recovers and seed % 6 == 2),
     )
@@ -186,6 +195,8 @@ def judge(
         if ran[ref] < fate.low or (exact and ran[ref] > fate.high) or (not fate.high and ran[ref]):
             wrong.append(f"{ref} ran {ran[ref]} times, not {fate.low} to {fate.high}")
         wrong += _inputs(workflow.id, nodes[ref], fate) + _children(ran, nodes[ref], fate, exact)
+        if nodes[ref].reduces and nodes[ref].join in ("AND", "OR") and not restarted:
+            wrong += _notes(workflow.id, nodes, fates, ref)
     wrong += _winners(nodes, seen, fates) if not failed else []
     return wrong
 
@@ -203,6 +214,19 @@ def _ends(nodes: dict[str, Node], seen: dict[str, str], fates: dict[str, Fate]) 
 def _inputs(flow: str, node: Node, fate: Fate) -> list[str]:
     missing = [sorted(fate.sees - keys) for ref, keys in RUNS[flow] if ref == node.ref and fate.sees - keys]
     return [f"{node.ref} did not receive the outputs of {missing[0]}"] if missing else []
+
+
+def _notes(flow: str, nodes: dict[str, Node], fates: dict[str, Fate], ref: str) -> list[str]:
+    """Whether the reducer of a stage that waits for all its branches gave each value it has to give, once."""
+    if any(node.jump or node.role for node in nodes.values()):
+        return []
+    want = collected(nodes, fates, ref)
+    if want is None:
+        return []
+    got = [sorted(notes) for one, notes in NOTES[flow] if one == ref]
+    HAPPENED["reduced values"] += len(got) * len(want)
+    wrong = [notes for notes in got if notes != want]
+    return [f"the reducer of {ref} gave {wrong[0]}, not {want}"] if wrong else []
 
 
 def _children(ran: collections.Counter[str], node: Node, fate: Fate, exact: bool) -> list[str]:
@@ -415,6 +439,10 @@ def again(mode: str, seed: int, times: int) -> None:
 def features(mode: str, seed: int) -> set[str]:
     nodes = drawn(mode, seed).values()
     names = {n.join for n in nodes} | {n.body for n in nodes} | {n.claim for n in nodes if n.group}
+    if sum(bool(n.milestone) for n in nodes) > 1:
+        names.add("gates")
+    if any(n.jump for n in nodes) and any(n.region for n in nodes):
+        names.add("jump+region")
     return names | {name for name in FEATURES if any(getattr(n, name) for n in nodes)}
 
 

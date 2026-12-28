@@ -297,6 +297,15 @@ def test_the_key_of_the_worker_goes_to_its_own_model_endpoint_only(
     assert "authorization" not in other.seen[-1]
 
 
+@pytest.mark.parametrize("url", ["file:///etc/hosts", "ftp://127.0.0.1/x", "gopher://127.0.0.1/x"])
+def test_a_model_address_has_to_be_http(url: str) -> None:
+    asked = alone({"model": "m", "prompt": "p", "base_url": url})
+    refused = LLMTask(policy=WorkerPolicy(private_hosts=("*",))).execute(asked)
+    assert refused.status is S.TERMINAL
+    assert "is not permitted (use http or https)" in error_of(refused)
+    assert "STABILIZE_TASK_PRIVATE_HOSTS" not in error_of(refused)
+
+
 def test_a_key_in_the_context_is_refused_and_taken_out(servers: tuple[Server, Server]) -> None:
     asked = {"model": "m", "prompt": "p", "base_url": servers[0].url, "api_key": "in the context"}
     refused = LLMTask(policy=WorkerPolicy(private_hosts=("*",))).execute(alone(asked))

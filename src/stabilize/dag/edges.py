@@ -1,4 +1,4 @@
-"""Edges that carry no token, because a split did not choose them or the stage before them was pruned."""
+"""Edges that carry no token: a split did not choose them, or the stage before them was pruned."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 PRUNED_FROM = "_pruned_from"
 PRUNED = "_pruned"
+JUMP_BYPASS = "_jump_bypass"
 
 
 def is_dead_edge(stage: StageExecution, upstream: StageExecution) -> bool:

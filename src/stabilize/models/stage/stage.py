@@ -11,6 +11,7 @@ the ref_ids of all stages this stage depends on.
 
 from __future__ import annotations
 
+import warnings
 import weakref
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -110,7 +111,6 @@ class StageExecution(StageNavigationMixin):
     version: int = 0
     stabilize_updated_at: int | None = None
 
-    # Finalizer support: cleanup on failure and registered finalizer names
     cleanup_on_failure: bool = False
     finalizer_names: list[str] = field(default_factory=list)
 
@@ -171,6 +171,26 @@ class StageExecution(StageNavigationMixin):
             self.context["_concurrency_limit"] = self.concurrency_limit
         else:
             self.concurrency_limit = self.context.get("_concurrency_limit", 0)
+        if self.cleanup_on_failure or self.finalizer_names:
+            warnings.warn(
+                f"stage {self.ref_id!r}: cleanup_on_failure and finalizer_names have no effect. "
+                "Register cleanup with stabilize.finalizers.get_finalizer_registry()",
+                DeprecationWarning,
+                stacklevel=3,
+            )
+
+    def context_to_store(self) -> dict[str, Any]:
+        """The context with the settings that a store keeps in it instead of in a column."""
+        held = dict(self.context)
+        if self.output_reducers:
+            held["_output_reducers"] = dict(self.output_reducers)
+        else:
+            held.pop("_output_reducers", None)
+        if self.concurrency_key:
+            held["_concurrency_key"] = self.concurrency_key
+        if self.concurrency_limit:
+            held["_concurrency_limit"] = self.concurrency_limit
+        return held
 
     # ========== Phase-Version State Tracking ==========
 

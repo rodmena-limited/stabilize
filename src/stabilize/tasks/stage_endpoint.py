@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, OpenerDirector, build_opener
 
 from stabilize.tasks.addresses import UnresolvedHostError
@@ -48,5 +49,7 @@ def stage_opener(policy: WorkerPolicy, key: str, url: str) -> OpenerDirector:
     except UnresolvedHostError as error:
         raise URLError(str(error)) from error
     except ValueError as error:
-        raise NotAllowedError(f"'{key}': {error}. The worker allows private hosts in {PRIVATE_HOSTS}.") from error
+        web = urlsplit(url).scheme.lower() in {"http", "https"}
+        hint = f" The worker allows private hosts in {PRIVATE_HOSTS}." if web else ""
+        raise NotAllowedError(f"'{key}': {error}.{hint}") from error
     return build_opener(_NoRedirect(), *build_guarded_handlers(policy.refuses, None))

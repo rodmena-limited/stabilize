@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from stabilize import StageExecution, Task, TaskResult, Workflow
+from stabilize import Orchestrator, StageExecution, Task, TaskResult, Workflow
 from stabilize.models.stage import JoinType, SplitType
 from stabilize.models.status import WorkflowStatus as S
 from tests.flow_engine import Engine, by_ref, show, stage
@@ -21,6 +21,11 @@ class Gives(Task):
         return TaskResult.success(outputs=dict(s.context.get("gives") or {}))
 
 
+class Fails(Task):
+    def execute(self, s: StageExecution) -> TaskResult:
+        return TaskResult.terminal("meant to fail")
+
+
 class Fires(Task):
     def __init__(self) -> None:
         self.triggers: list[str] = []
@@ -32,7 +37,7 @@ class Fires(Task):
 
 def _engine(repository: Any, queue: Any) -> tuple[Engine, Fires]:
     fires = Fires()
-    return Engine(repository, queue, {"gives": Gives(), "fires": fires}), fires
+    return Engine(repository, queue, {"gives": Gives(), "fires": fires, "fails": Fails()}), fires
 
 
 def _gives(ref: str, needs: set[str] | None = None, **context: Any) -> StageExecution:
@@ -81,6 +86,32 @@ def test_the_stages_behind_start_once_after_the_last_firing(repository: Any, que
     assert sorted(fires.triggers) == (["a", "b", "c"] if last == "succeeds" else ["a", "b"]), show(wf, engine)
     assert engine.mark.ran == ["after", "end"], show(wf, engine)
     assert by_ref(wf, "after").context["last"] == fires.triggers[-1]
+
+
+def test_a_merge_ends_when_its_last_upstream_does_not_choose_it(repository: Any, queue: Any) -> None:
+    engine, fires = _engine(repository, queue)
+    chosen = {"m": "1 == 2", "after": "1 == 1"}
+    b = stage("b", "gives", {"later"}, split_type=SplitType.OR, split_conditions=chosen)
+    merge = stage("m", "fires", {"a", "b"}, join_type=MERGE)
+    wf = engine.run([_gives("a"), _gives("later", {"a"}), b, merge, stage("after", "mark", {"m", "b"})])
+    assert wf.status == S.SUCCEEDED, show(wf, engine)
+    assert (fires.triggers, engine.mark.ran) == (["a"], ["after"])
+
+
+def test_a_merge_restarted_after_a_failure_does_not_wait_for_a_merge_that_cannot_run_again(
+    repository: Any, queue: Any
+) -> None:
+    engine, fires = _engine(repository, queue)
+    first = stage("m1", "mark", {"a", "bad"}, join_type=MERGE)
+    second = stage("m2", "fires", {"a", "m1"}, join_type=MERGE)
+    wf = engine.run([_gives("a"), _gives("later", {"a"}), stage("bad", "fails", {"later"}), first, second])
+    assert wf.status == S.TERMINAL, show(wf, engine)
+
+    Orchestrator(queue, store=repository).restart(wf, by_ref(wf, "m2").id)
+    engine.processor.process_all(timeout=20)
+    ended = repository.retrieve(wf.id)
+    assert fires.triggers == ["a", "a", "m1"]
+    assert ended.status == S.TERMINAL, show(ended, engine)
 
 
 def test_a_milestone_behind_a_merge_that_waits_for_the_gated_stage_is_refused() -> None:

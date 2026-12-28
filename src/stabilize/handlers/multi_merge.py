@@ -15,10 +15,11 @@ from stabilize.dag.multi_merge import (
     MM_OPEN,
     MM_TRIGGER,
     consume,
+    is_open,
     multi_merge_candidates,
     unfired,
 )
-from stabilize.dag.startable import can_fire_more
+from stabilize.dag.startable import can_fire_more, closes
 from stabilize.handlers.jump_to_stage.reset import reset_stage_for_retry, reset_tasks
 from stabilize.handlers.reentry import kept_and_removed, stored
 from stabilize.models.stage.enums import JoinType
@@ -49,6 +50,15 @@ def may_fire_more(repository: WorkflowStore, stage: StageExecution, upstreams: l
     if any(upstream.status != WorkflowStatus.NOT_STARTED for upstream in left):
         return True
     return bool(left) and can_fire_more(stage, repository.retrieve(stage.execution.id).stages)
+
+
+def closing_merges(repository: WorkflowStore, execution_id: str, upstreams: list[StageExecution]) -> list[StartStage]:
+    """The messages that let the stages behind go on for each open merge in *upstreams* that cannot fire any more."""
+    merges = {upstream.ref_id for upstream in upstreams if is_open(upstream)}
+    if not merges:
+        return []
+    read = repository.retrieve(execution_id)
+    return [next_firing(one) for one in read.stages if one.ref_id in merges and closes(one, read.stages)]
 
 
 def stays_open(repository: WorkflowStore, stage: StageExecution) -> bool:

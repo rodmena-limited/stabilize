@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from stabilize import Orchestrator, TaskResult, Workflow
-from stabilize.models.stage import JoinType
+from stabilize.models.stage import JoinType, SplitType
 from stabilize.queue.messages import CancelRegion
 from tests.flow_engine import stage
 from tests.lost_messages import Bench, Flow, Run, differences
@@ -110,6 +110,19 @@ FLOWS = {
         may={"runs of slow": {0, 1}},
         ends="SUCCEEDED",
     ),
+    "a_join_that_too_few_branches_reach": Flow(
+        stages=lambda: [
+            stage("a", "work"),
+            stage("b", "work", split_type=SplitType.OR, split_conditions={"j": "1 == 2", "p": "1 == 1"}),
+            stage("j", "work", {"a", "b"}, join_type=JoinType.N_OF_M, join_threshold=2),
+            stage("p", "work", {"b"}, type="lost_parent"),
+        ],
+        may={
+            **{ref: {"CANCELED", "NOT_STARTED", "SUCCEEDED", 0} for ref in ("p", "p<before", "p<after")},
+            **{f"runs of {ref}": {0, 1} for ref in ("p", "p<before", "p<after")},
+        },
+        ends="TERMINAL",
+    ),
     "parents_and_polls": Flow(
         stages=lambda: [
             stage("a", ["work", "then"]),
@@ -158,3 +171,45 @@ def test_a_sweep_before_each_message_pushes_nothing_while_none_is_lost(repositor
             pushed[name] = run.pushed_after
         assert run.seen >= 5, f"{name} handled {run.seen} messages"
     assert not pushed, f"sweeps pushed messages that were still queued, after {pushed}"
+
+
+def test_a_join_that_must_fail_does_not_keep_recovery_from_the_other_stages(
+    repository: Any, queue: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The start of the join is lost, and so is the task of a stage that has to end before the workflow can."""
+    never_starts = {"j": "1 == 2", "slow": "1 == 1"}
+    flow = Flow(
+        stages=lambda: [
+            stage("a", "work"),
+            stage("b", "work", split_type=SplitType.OR, split_conditions=never_starts),
+            stage("j", "work", {"a", "b"}, join_type=JoinType.N_OF_M, join_threshold=2),
+            stage("slow", "work", {"b"}),
+        ],
+        ends="TERMINAL",
+    )
+    run = Run(Bench(repository, queue), flow)
+    refs = {s.id: s.ref_id for s in run.workflow.stages}
+    original, lost, losing = queue.poll_one, [], [("StartStage", "j"), ("RunTask", "slow")]
+
+    def poll_one() -> Any:
+        message = original()
+        while message is not None:
+            name = (type(message).__name__, refs.get(getattr(message, "stage_id", "")))
+            if name not in losing or _status(run.now(), "b") != "SUCCEEDED":
+                return message
+            lost.append(name)
+            queue.ack(message)
+            message = original()
+        return None
+
+    monkeypatch.setattr(queue, "poll_one", poll_one)
+    while run.handle_one():
+        pass
+    assert set(lost) == set(losing), run.came_to()
+    losing.clear()
+    assert run.sweep(), run.came_to()
+    while run.handle_one():
+        pass
+    assert _status(run.now(), "j") == "TERMINAL", run.came_to()
+    assert run.now().status.name == "TERMINAL", run.came_to()
+    assert not run.sweep(), run.came_to()

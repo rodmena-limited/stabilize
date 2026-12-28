@@ -7,7 +7,9 @@ from typing import TYPE_CHECKING
 
 from stabilize.dag.concurrency import WAITING, mutex_claim
 from stabilize.dag.deferred_choice import ON_START, claim_mode
-from stabilize.dag.milestone import Gate, gate_of, is_gated, register_waiter
+from stabilize.dag.edges import JUMP_BYPASS
+from stabilize.dag.held import is_gated
+from stabilize.dag.milestone import Gate, gate_of, register_waiter
 from stabilize.dag.multi_merge import (
     MM_DUE,
     MM_OPEN,
@@ -17,13 +19,13 @@ from stabilize.dag.multi_merge import (
     is_open,
     multi_merge_candidates,
 )
-from stabilize.dag.startable import JUMP_BYPASS, fails_at_its_gates
+from stabilize.dag.startable import fails_at_its_gates, stands_still_at_its_gates
 from stabilize.errors import ConcurrencyError
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.complete_stage.following import start_following, what_follows
 from stabilize.handlers.complete_stage.split_logic import CompleteStagesSplitMixin
 from stabilize.handlers.jump_to_stage.reset import reset_tasks
-from stabilize.handlers.multi_merge import leave_out, may_fire_more, next_firing, rearm
+from stabilize.handlers.multi_merge import closing_merges, leave_out, may_fire_more, next_firing, rearm
 from stabilize.handlers.start_stage.conditions import StartStageConditionsMixin
 from stabilize.handlers.start_stage.orchestration import StartStageOrchestrationMixin
 from stabilize.handlers.start_stage.planner import StartStagePlannerMixin
@@ -157,7 +159,7 @@ class StartStageStarting(
         if not is_open(stage):
             return False
         if may_fire_more(self.repository, stage, upstreams):
-            self.push_marked(message, "StartStage")
+            self.push_marked(message, "StartStage", *closing_merges(self.repository, message.execution_id, upstreams))
             return True
         following = what_follows(self, stage, split=stage.status != WorkflowStatus.SKIPPED)
         stage.context.pop(MM_OPEN)
@@ -195,7 +197,8 @@ class StartStageStarting(
                 CompleteWorkflow(execution_type=message.execution_type, execution_id=message.execution_id),
             )
             return True
-        if gate == Gate.DEADLOCK:
+        at_rest = gate == Gate.WAIT and stage.parent_stage_id is None
+        if gate == Gate.DEADLOCK or (at_rest and stands_still_at_its_gates(workflow.top_level_stages())):
             logger.warning(
                 "Starting stage %s: its milestone %s cannot be reached before it ends",
                 stage.ref_id,

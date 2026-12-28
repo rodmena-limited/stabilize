@@ -49,12 +49,15 @@ class WakeState:
                 self._due = due
                 self._cond.notify_all()
 
-    def wait(self, timeout: float) -> bool:
-        """Wait until work is announced, a delayed message is due, or *timeout* passes; True when announced."""
+    def wait(self, timeout: float, *, until_due: bool = True) -> bool:
+        """Wait until work is announced, a delayed message is due, or *timeout* passes; True when announced.
+
+        Without *until_due* a delayed message does not end the wait: no worker is free to take it.
+        """
         end = time.monotonic() + timeout
         with self._cond:
             while not self._ready:
-                limit = end if self._due is None else min(end, self._due)
+                limit = min(end, self._due) if until_due and self._due is not None else end
                 remaining = limit - time.monotonic()
                 if remaining <= 0:
                     return False
@@ -185,7 +188,7 @@ class PollLoopMixin:
 
                 free = self._reserve()
                 if free == 0:
-                    self._wake.wait(poll_interval)
+                    self._wake.wait(poll_interval, until_due=False)
                     continue
                 self._wake.begin_poll()
                 polled = self._claim(free)

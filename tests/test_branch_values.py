@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from stabilize import StageExecution, Task, TaskResult
+from stabilize import MultiInstanceConfig, StageExecution, Task, TaskResult, Workflow
 from stabilize.models.stage import JoinType, SplitType
 from stabilize.models.status import WorkflowStatus as S
 from tests.flow_engine import Engine, by_ref, show, stage
@@ -93,3 +93,43 @@ def test_the_declared_value_of_a_reduced_key_applies_when_no_branch_gives_one(re
     wf = engine.run([_gives("a"), _gives("b"), join])
     assert wf.status == S.SUCCEEDED, show(wf, engine)
     assert by_ref(wf, "join").context["score"] == 0
+
+
+AFTERWARDS: dict[str, Any] = {
+    "start_time_expiry": 9,
+    "join_type": JoinType.N_OF_M,
+    "join_threshold": 1,
+    "split_type": SplitType.OR,
+    "split_conditions": {"x": "True"},
+    "mi_config": MultiInstanceConfig(3, max_concurrency=2),
+    "deferred_choice_group": "g",
+    "milestone_ref_id": "m",
+    "milestone_status": "RUNNING",
+    "mutex_key": "mk",
+    "cancel_region": "r",
+    "output_reducers": {"k": "sum"},
+    "concurrency_key": "ck",
+    "concurrency_limit": 4,
+}
+
+
+def test_a_setting_made_after_the_stage_was_built_is_stored(repository: Any) -> None:
+    built = [stage("first", "work"), stage("second", "work")]
+    workflow = Workflow.create(application="late", name="late", stages=built)
+    late = built[1]
+    for name, value in AFTERWARDS.items():
+        setattr(late, name, value)
+    repository.store(workflow)
+    read = repository.retrieve_stage(late.id)
+    assert {name: getattr(read, name) for name in AFTERWARDS} == AFTERWARDS
+
+    read.output_reducers = {}
+    repository.store_stage(read)
+    assert repository.retrieve_stage(late.id).output_reducers == {}
+
+
+def test_two_fields_that_do_nothing_say_so() -> None:
+    with pytest.warns(DeprecationWarning, match="have no effect"):
+        StageExecution(ref_id="s", type="t", name="s", finalizer_names=["f"])
+    with pytest.warns(DeprecationWarning, match="have no effect"):
+        StageExecution(ref_id="s", type="t", name="s", cleanup_on_failure=True)

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from stabilize.audit import audit
 from stabilize.handlers.admission import NO_INITIAL_STAGES, limits_concurrency, start_running, try_lock_admission
 from stabilize.handlers.base import StabilizeHandler
+from stabilize.handlers.never_started import cancel_never_started
 from stabilize.models.status import WorkflowStatus
 from stabilize.queue.messages import (
     CancelWorkflow,
@@ -191,6 +192,7 @@ class StartWorkflowHandler(StabilizeHandler[StartWorkflow]):
     def _terminate(self, execution: Workflow, message: StartWorkflow) -> None:
         execution.end_time = self.current_time_millis()
         with self.repository.transaction(self.queue) as txn:
+            cancel_never_started(self, txn, execution, execution.end_time)
             self.claim_workflow_status(txn, execution, WorkflowStatus.CANCELED)
             self._mark(txn, message)
             self.record_workflow_end(execution, WorkflowStatus.CANCELED)

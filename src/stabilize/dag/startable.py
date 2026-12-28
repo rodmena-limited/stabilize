@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from stabilize.dag.dynamic_parent import can_add_upstreams, is_open_dynamic_parent
-from stabilize.dag.edges import is_dead_edge
-from stabilize.dag.milestone import Gate, cut_off, gate_of, held_by, is_failing, is_gated
-from stabilize.dag.multi_merge import fires_again_from, has_passed, is_open, unfired
+from stabilize.dag.edges import JUMP_BYPASS
+from stabilize.dag.held import cut_off, held_by, is_gated
+from stabilize.dag.milestone import Gate, gate_of, is_failing
+from stabilize.dag.multi_merge import fires_again_from, is_open, unfired
+from stabilize.dag.quorum import misses_quorum
 from stabilize.dag.readiness import PredicatePhase, evaluate_readiness
-from stabilize.models.stage.enums import JoinType
 from stabilize.models.status import WorkflowStatus
 
 if TYPE_CHECKING:
@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 
     from stabilize.models.stage import StageExecution
 
-JUMP_BYPASS = "_jump_bypass"
 IN_PROGRESS = frozenset(
     {WorkflowStatus.RUNNING, WorkflowStatus.PAUSED, WorkflowStatus.SUSPENDED, WorkflowStatus.BUFFERED}
 )
@@ -45,24 +44,6 @@ def can_fire_more(stage: StageExecution, stages: Sequence[StageExecution]) -> bo
 def closes(stage: StageExecution, stages: Sequence[StageExecution]) -> bool:
     """True for an open multi-merge stage that no upstream can start again, so what is behind it is due."""
     return is_open(stage) and not can_fire_more(stage, stages)
-
-
-def misses_quorum(stage: StageExecution, stages: Sequence[StageExecution]) -> bool:
-    """True for an N-of-M join that a branch has reached and that too few others can still reach."""
-    if stage.join_type != JoinType.N_OF_M or stage.join_threshold <= 0 or stage.parent_stage_id is not None:
-        return False
-    if stage.status != WorkflowStatus.NOT_STARTED or stage.context.get(JUMP_BYPASS) or stage.context.get("_join_fired"):
-        return False
-    live = [
-        upstream
-        for upstream in _upstreams(stage, by_ref_id(stages))
-        if not is_dead_edge(stage, upstream) and not is_open_dynamic_parent(stage, upstream)
-    ]
-    arrived = sum(has_passed(upstream) for upstream in live)
-    if not arrived or any(can_add_upstreams(upstream) for upstream in live):
-        return False
-    lost = cut_off(stages)
-    return arrived + sum(not has_passed(u) and u.ref_id not in lost for u in live) < stage.join_threshold
 
 
 def start_would_act(stage: StageExecution, known: Mapping[str, StageExecution]) -> bool:
@@ -100,8 +81,17 @@ def is_dead_end(ref_id: str, stages: Sequence[StageExecution]) -> bool:
 
 def fails_at_its_gates(stages: Sequence[StageExecution]) -> bool:
     """True when the workflow is about to fail and none but stages that wait for a milestone are left to run."""
-    if not is_failing(stages):
+    return is_failing(stages) and _only_gated_stages_are_left(stages)
+
+
+def stands_still_at_its_gates(stages: Sequence[StageExecution]) -> bool:
+    """True when every stage that could run waits for a milestone, so that no milestone can move any more."""
+    if is_failing(stages) or any(misses_quorum(stage, stages) or closes(stage, stages) for stage in stages):
         return False
+    return _only_gated_stages_are_left(stages)
+
+
+def _only_gated_stages_are_left(stages: Sequence[StageExecution]) -> bool:
     known = by_ref_id(stages)
     return not any(
         stage.status in IN_PROGRESS

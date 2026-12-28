@@ -9,9 +9,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from stabilize.dag.edges import PRUNED
+from stabilize.dag.edges import JUMP_BYPASS, PRUNED
 from stabilize.dag.multi_merge import MM_TRIGGER, consume, multi_merge_candidates
-from stabilize.dag.startable import JUMP_BYPASS
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.cancel_hooks import run_cancel_hooks
 from stabilize.handlers.deferred_choice import failure_left_by, record_settle_row, settles_on_complete

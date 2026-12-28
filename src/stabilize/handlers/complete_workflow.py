@@ -11,10 +11,13 @@ from typing import TYPE_CHECKING
 
 from stabilize import metrics
 from stabilize.dag.concurrency import waits_for_slot
-from stabilize.dag.milestone import held_by, is_failing
-from stabilize.dag.startable import IN_PROGRESS, by_ref_id, can_go_on, closes, fires_again, misses_quorum
+from stabilize.dag.held import held_by
+from stabilize.dag.milestone import is_failing
+from stabilize.dag.quorum import misses_quorum
+from stabilize.dag.startable import IN_PROGRESS, by_ref_id, can_go_on, closes, fires_again
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.deferred_choice import fail_member, lost_choices
+from stabilize.handlers.never_started import cancel_never_started
 from stabilize.models.status import CONTINUABLE_STATUSES, WorkflowStatus
 from stabilize.queue.messages import (
     CancelStage,
@@ -113,21 +116,14 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
             if status != WorkflowStatus.SUCCEEDED:
                 running_stages = [s for s in execution.top_level_stages() if s.status in IN_PROGRESS]
 
-            never_started: list[StageExecution] = []
-            if status == WorkflowStatus.CANCELED and execution.is_canceled:
-                never_started = [s for s in execution.stages if s.status == WorkflowStatus.NOT_STARTED]
-
             # Save pipeline_config_id before cleanup
             pipeline_config_id = execution.pipeline_config_id
             keep_waiting_pipelines = execution.keep_waiting_pipelines
 
             # Atomic: update execution status + cancel stages + start waiting workflows
             with self.repository.transaction(self.queue) as txn:
-                for stage in never_started:
-                    self.set_stage_status(stage, WorkflowStatus.CANCELED)
-                    stage.end_time = end_time
-                    txn.store_stage(stage)
-                    self.record_stage_end(stage)
+                if status == WorkflowStatus.CANCELED and execution.is_canceled:
+                    cancel_never_started(self, txn, execution, end_time)
                 for stage in lost:
                     logger.info("Deferred choice %s failed with its member %s", stage.deferred_choice_group, stage.name)
                     txn.store_stage(stage)

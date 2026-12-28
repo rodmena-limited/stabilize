@@ -1,16 +1,19 @@
-"""While polls fail the processor polls less and less often and logs one traceback; then it polls as before."""
+"""The poll loop while polls fail, and while no worker is free."""
 
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from stabilize import Orchestrator, QueueProcessor, SqliteQueue, SqliteWorkflowStore, TaskRegistry, Workflow
+from stabilize.queue.messages import StartWorkflow
 from stabilize.queue.processor.config import QueueProcessorConfig
 from tests.flow_engine import Mark, stage
 
@@ -57,6 +60,13 @@ def processor(tmp_path: Path) -> Iterator[QueueProcessor]:
     running.stop()
     store.close()
     queue.close()
+
+
+def _wait_for(condition: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < deadline, "nothing happened for five seconds"
+        time.sleep(0.005)
 
 
 def _tracebacks(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
@@ -124,3 +134,38 @@ def test_a_long_poll_interval_is_not_made_shorter() -> None:
     waits = [quick.failed(UnreachableError()) for _ in range(40)]
     assert waits[:4] == [0.05, 0.1, 0.2, 0.4]
     assert max(waits) == waits[-1] == LONGEST_WAIT_SECONDS
+
+
+def test_the_poll_loop_rests_while_no_worker_is_free_and_a_delayed_message_is_due(
+    processor: QueueProcessor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    free, handled = threading.Event(), []
+    original, looks = processor._reserve, []
+
+    def handle(message: StartWorkflow) -> None:
+        handled.append(message.execution_id)
+        if message.execution_id != "late":
+            free.wait(10)
+
+    def reserve() -> int:
+        looks.append(time.monotonic())
+        return original()
+
+    monkeypatch.setattr(processor, "_reserve", reserve)
+    monkeypatch.setattr(processor._handlers[StartWorkflow], "handle", handle)
+    for name in ("one", "two"):
+        processor.queue.push(StartWorkflow(execution_type="PIPELINE", execution_id=name))
+    processor.start()
+    try:
+        _wait_for(lambda: len(handled) == 2)
+        processor.queue.push(StartWorkflow(execution_type="PIPELINE", execution_id="late"), timedelta(seconds=0.02))
+        time.sleep(0.1)
+        before = len(looks)
+        time.sleep(0.5)
+        during = len(looks) - before
+        assert handled == ["one", "two"] or handled == ["two", "one"]
+        assert 1 <= during <= 3 * 0.5 / POLL_SECONDS, f"the loop looked for a free worker {during} times in 0.5 s"
+        free.set()
+        _wait_for(lambda: "late" in handled)
+    finally:
+        free.set()
