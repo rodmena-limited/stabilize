@@ -38,9 +38,16 @@ _PARAMETER = re.compile(r"\$\{(?P<name>[A-Za-z_]\w*|[0-9]|[@*])(?:\[[^\]]*\])?(?
 _REFERENCE = re.compile(rf"[{LITERAL}{SCOPE}][0-9]+{END}")
 _COMMAND = re.compile(r"[^;&|\n]+")
 _TEST_COMMAND = re.compile(rf"(?<![^\s;&|({{!{END}]){TEST}(?={END}*(?:[\s;&|)]|\Z))")
+_TEST_EXPRESSION = re.compile(
+    r"(?:^|[;&|({!]|(?<![\w-])(?:if|elif|while|until|then|do|else|time))[ \t]*(\[\[\s(?:(?!\s\]\])[\s\S])*\s\]\])",
+    re.MULTILINE,
+)
+_SEPARATOR = re.compile(r"[;&|\n]")
+_GROUP = re.compile(rf"{SCOPE}([0-9]+){END}")
 _BRACES = re.compile(r"[^\s;&|()<>]*\{[^\s{}]*(?:,|\.\.)[^\s{}]*\}[^\s;&|()<>]*")
 _UNMASKED = str.maketrans({END: None, MASKED: " ", PARENTHESIS: "("})
 _STARTS_WITH_EXPANSION = re.compile(f"{END}{END}{DYNAMIC}")
+_WRITTEN_SPACE = re.compile(r"\\+[ntrvf]")
 _QUOTES = re.compile(r"\\+\n?|['\"]")
 _EXPANSION = re.compile(r"\$(?:\w+|[@*#?!$-]|\{[^}]*\}|\([^()]*\))")
 _READABLE = re.compile(r"[\w\[-]")
@@ -206,7 +213,13 @@ class Reading:
     def _texts(self) -> list[str]:
         opened = "\n".join("".join(scope) for scope in self._open)
         texts = [_BRACES.sub(f" {COMPUTED} {COMPUTED} ", text) for text in (*self._closed, opened)]
-        return [_TEST_COMMAND.sub("[", text).replace(TEST, MASKED) for text in texts]
+        texts = [_TEST_COMMAND.sub("[", text).replace(TEST, MASKED) for text in texts]
+        for number in range(len(texts) - 1, -1, -1):
+            for test in _TEST_EXPRESSION.findall(texts[number]):
+                texts[number] = texts[number].replace(test, _SEPARATOR.sub(MASKED, test))
+                for group in _GROUP.findall(test):
+                    texts[int(group)] = f"[[ {_SEPARATOR.sub(MASKED, texts[int(group)])} ]]"
+        return texts
 
     def code(self) -> tuple[str, str]:
         """The command and its quoted parts, read as if the quoted parts were commands.
@@ -215,7 +228,8 @@ class Reading:
         each expansion, and for a quoted part that starts with one.
         """
         texts = "\n".join(self._texts())
-        inner = _EXPANSION.sub(COMPUTED, _QUOTES.sub("", "\n".join([*self._literals, *self._bodies])))
+        inner = _WRITTEN_SPACE.sub("\n", "\n".join([*self._literals, *self._bodies]))
+        inner = _EXPANSION.sub(COMPUTED, _QUOTES.sub("", inner))
         if _STARTS_WITH_EXPANSION.search(texts):
             inner = f"{inner}\n{COMPUTED} "
         return re.sub(rf"[{VALUE}{OUTPUT}][0-9]+{END}", DYNAMIC, _hidden(texts)).translate(_UNMASKED), inner

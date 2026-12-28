@@ -27,7 +27,7 @@ PRIVATE = re.compile("[\x01-\x04\ue000-\ue00f]")
 
 NAMING = "declare|typeset|local|export|readonly|unset|read|mapfile|readarray|getopts|vared"
 BUILTINS = f"{NAMING}|let|integer|nameref|float|printf|test|wait|compgen|complete"
-RUNNERS = ("eval", "trap", "source", "su", "flock", "script", "parallel", "watch", "at", "batch")
+RUNNERS = ("eval", "trap", "source", "su", "flock", "script", "parallel", "watch", "at", "batch", "chmod")
 _WORDS = (*BUILTINS.split("|"), *RUNNERS, "command", "builtin", "alias", "[", "[[", ".")
 _SHELL = re.compile(r"(?:\S*/)?(?:\w*sh|busybox)[-.\d]*")
 _OPTION = re.compile(r"-{0,2}|-[A-Za-z]{1,6}|[A-Za-z]{1,3}")
