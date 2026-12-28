@@ -908,3 +908,145 @@ a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0163\0145\0164'); y=$("$o"); (( ${y##*
 a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); y=$($o); y=${y#*echo }; y=${y%;*}; y=${y//\'/}; (( $y ))
 a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0057\0142\0151\0156\0057'); y=$(${o}wc f); (( y ))
 a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0163\0150'); echo 'echo $((x))' > g; x=1 ba$o g
+a[$(touch MARK)]	cat > f <<< {v}; o=$(echo ' )) )f tac($ (($' | rev); bash -c "echo $o"
+a[$(touch MARK)]	cat > f <<< {v}; o=$(echo ' )) )f tac($ (($' | rev); eval "echo $o"
+a[$(touch MARK)]	cat > f <<< {v}; o=$(echo ' )) )f tac($ (($' | rev); SHELL=/bin/bash flock . -c "echo $o"
+a[$(touch MARK)]	export x={v}; if true; then f=-c; else f=-n; fi; SHELL=/bin/bash flock . "$f" '((x))'
+a[$(touch MARK)]	export x={v}; if true; then f=-c; else f=-q; fi; SHELL=/bin/bash script -q "$f" '((x))' /dev/null
+a[$(touch MARK)]	export x={v}; f=$(printf -- '-'; printf '%x' 12); SHELL=/bin/bash flock . "$f" '((x))'
+a[$(touch MARK)]	export x={v}; f=$(printf -- '-'; printf '%x' 12); SHELL=/bin/bash script -q "$f" '((x))' /dev/null
+a[$(touch MARK)]	export x={v}; echo '$((x))' | SHELL=/bin/bash xargs -n1 -I% split --filter % /etc/hostname
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0055\0143'); export SHELL=/bin/bash; flock . "$f" "$c"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); SHELL=/bin/bash flock -w 5 . "--$f" '((x))'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; export SHELL=/bin/bash; script --comm ": $o" /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; if true; then f=-c; else f=-q; fi; export SHELL=/bin/bash; xargs flock . $f "$o" < /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0055\0143'); SHELL=/bin/bash script -aqe /dev/null "$f" ": $o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; if true; then f=-c; else f=-q; fi; SHELL=/bin/bash flock --timeout 5 -E 3 . $f '((x))'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; for f in x c; do :; done; SHELL=/bin/bash script -aqe /dev/null -"$f" '[[ x -eq 1 ]]'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; for f in x c; do :; done; SHELL=/bin/bash script /dev/null -q -"$f" "$c"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; export SHELL=/bin/bash; timeout 3 script -q --c "$o" /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; for f in x c; do :; done; export SHELL=/bin/bash; xargs -I% flock . -"$f" ": $o" <<< 1
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; export SHELL=/bin/bash; script /dev/null -q --comm "$o"
+a[$(touch MARK)]	export x={v}; echo '$((x))' | xargs -d '\n' -I% python3 -c 'import os,sys;os.execvp("bash",["bash","-c",sys.argv[1]])' %
+a[$(touch MARK)]	export x={v}; touch ': $((x))'; find . -maxdepth 1 -name '*x*' -execdir perl -e 'exec "bash","-c",shift' {} \;
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; if true; then f=-c; else f=-q; fi; export SHELL=/bin/bash; timeout 3 script -q $f '[[ x -eq 1 ]]' /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0055\0143'); export SHELL=/bin/bash; xargs -I% flock . "$f" '((x))' <<< 1
+a[$(touch MARK)]	export x={v}; echo '$((x))' | xargs -n1 -I% perl -e 'exec "bash","-c",shift' %
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo "$c" | awk '{print | "bash"}'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; export SHELL=/bin/bash; xargs -I% flock . -c$n '((x))' <<< 1
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | SHELL=/bin/bash xargs -rI% split --filter % /etc/hostname
+a[$(touch MARK)]	export x={v}; echo '$((x))' | SHELL=/bin/bash env xargs -I% split --filter % /etc/hostname
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; if true; then f=-c; else f=-n; fi; SHELL=/bin/bash script -aqe /dev/null "$f" 'let x'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0055\0143'); SHELL=/bin/bash flock . $f '[[ x -eq 1 ]]'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143'); SHELL=/bin/bash xargs flock . "-$f" 'let x' < /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; if true; then f=-c; else f=-q; fi; export SHELL=/bin/bash; xargs flock . $f '[[ x -eq 1 ]]' < /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; SHELL=/bin/bash timeout 3 script -q --comm ": $o" /dev/null
+a[$(touch MARK)]	o=$(printf '%b' '\0044\0050\0050\0040\0044\0050\0147\0151\0164\0040\0143\0157\0156\0146\0151\0147\0040\0141\0056\0142\0051\0040\0051\0051'); git init -q .; git config a.b {v}; eval echo "$o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143'); export SHELL=/bin/bash; flock -w 5 . "-$f" "$c"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; export SHELL=/bin/bash; flock --timeout 5 -E 3 . -c$n ": $o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143'); export SHELL=/bin/bash; script -aqe /dev/null "-$f" ": $o"
+a[$(touch MARK)]	o=$(printf '%b' '\0044\0050\0050\0040\0044\0050\0147\0151\0164\0040\0143\0157\0156\0146\0151\0147\0040\0141\0056\0142\0051\0040\0051\0051'); git init -q .; git config a.b {v}; x="$o"; : "${x@P}"
+a[$(touch MARK)]	export x={v}; printf '%s' ': $((x))' | xargs -0 -I% python3 -c 'import os,sys;os.execvp("bash",["bash","-c",sys.argv[1]])' %
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=-c; SHELL=/bin/bash script -q $f "$c" /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); SHELL=/bin/bash flock --timeout 5 -E 3 . "--$f" "$o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; export SHELL=/bin/bash; timeout 3 script -q --c '((x))' /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143'); export SHELL=/bin/bash; flock . "-$f" "$o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; if true; then f=-c; else f=-q; fi; SHELL=/bin/bash xargs -I% flock . $f ": $o" <<< 1
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); export SHELL=/bin/bash; script -q "--$f" "$o" /dev/null
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I % perl -e 'exec "bash","-c",shift' %
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); python3 -c 'import subprocess,sys;subprocess.run(["ba"+"sh","-c",sys.argv[1]])' ': $((x))'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; SHELL=/bin/bash script -q --c '((x))' /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; SHELL=/bin/bash script -q --comm '((x))' /dev/null
+a[$(touch MARK)]	o=$(printf '%b' '\0044\0050\0050\0040\0044\0050\0147\0151\0164\0040\0143\0157\0156\0146\0151\0147\0040\0141\0056\0142\0051\0040\0051\0051'); git init -q .; git config a.b {v}; timeout 3 bash -c "echo $o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0055\0143'); export SHELL=/bin/bash; script /dev/null -q "$f" ": $o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; SHELL=/bin/bash timeout 3 script -q --c '((x))' /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=-c; SHELL=/bin/bash timeout 3 script -q $f '((x))' /dev/null
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; export SHELL=/bin/bash; env flock . -c$n "$c"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); export SHELL=/bin/bash; env flock . "--$f" "$c"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); SHELL=/bin/bash script -aqe /dev/null "--$f" "$c"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; if true; then f=-c; else f=-q; fi; SHELL=/bin/bash script -aqe /dev/null $f "$o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; f=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); SHELL=/bin/bash script -aqe /dev/null "--$f" 'let x'
+a[$(touch MARK)]	export x={v}; echo 'let x' | xargs -I% -- perl -e 'exec "bash","-c",shift' %
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); c='((x))'; :; export SHELL=/bin/bash; script /dev/null -q --comm "$c"
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0142\0165\0163\0171\0142\0157\0170'); y=$("$o" cat f); (( y ))
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0157\0040\0170\0164\0162\0141\0143\0145'); PS4='$((x))' bash $o -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0145\0170'); PS4='$((x))' bash "$o" -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0133\0170\0135'); [[ -v b["$o"] ]]
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0166\0040\0142\0133\0170\0135'); [[ -v b[$o] ]]
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; d=.; find "$d" -maxdepth 0 -exec awk 'BEGIN{system("bash s")}' \;
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find -P . -maxdepth 0 -exec awk 'BEGIN{system("bash s")}' \;
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find $E . -maxdepth 0 -exec awk 'BEGIN{system("bash s")}' \;
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -print -exec perl -e 'exec "bash","s"' \;
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; flock . $BASH ./s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; flock . $BASH s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; git -c alias.z='!bash' z s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/awk foo; ./foo 'BEGIN{for(i=1;i<ARGC;i++)s=s" \047"ARGV[i]"\047";system("bash" s)}' -c '. ./s'
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 find . -maxdepth 0 -exec awk 'BEGIN{system("bash s")}' \;
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; xargs -I% find . -maxdepth 0 -exec perl -e 'exec "bash","s"' \; <<< 1
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/python3 foo; ./foo -c 'import os,sys;os.execvp("bash",["bash"]+sys.argv[1:])' -c ': $((x))'
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 find . -maxdepth 0 -exec perl -e 'exec "bash","s"' \;
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; git -c alias.z='!bash' z -s <<< 'let x'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/awk foo; ./foo 'BEGIN{for(i=1;i<ARGC;i++)s=s" \047"ARGV[i]"\047";system("bash" s)}' -O extglob -c 'let x'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; git -c alias.z='!bash' z -c '((x))'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; git -c alias.z='!bash' z -ec 'let x'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/python3 foo; ./foo -c 'import os,sys;os.execvp("bash",["bash"]+sys.argv[1:])' -c '. ./s'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; git -c alias.z='!bash' z -c '. ./s'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/awk foo; ./foo 'BEGIN{for(i=1;i<ARGC;i++)s=s" \047"ARGV[i]"\047";system("bash" s)}' -c ": $o"
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'echo' \; -exec awk 'BEGIN{system("bash s")}' \;
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/python3 foo; ./foo -c 'import os,sys;os.execvp("bash",["bash"]+sys.argv[1:])' s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; git -c alias.z='!bash' z <<< 'let x'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/awk foo; ./foo 'BEGIN{for(i=1;i<ARGC;i++)s=s" \047"ARGV[i]"\047";system("bash" s)}' ./s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/awk foo; ./foo 'BEGIN{for(i=1;i<ARGC;i++)s=s" \047"ARGV[i]"\047";system("bash" s)}' -c '((x))'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; git -c alias.z='!bash' z -c "$c"
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; d=.; find "$d" -maxdepth 0 -exec perl -e 'exec "bash","s"' \;
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; git -c alias.z='!bash' z -O extglob -c 'let x'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/awk foo; ./foo 'BEGIN{for(i=1;i<ARGC;i++)s=s" \047"ARGV[i]"\047";system("bash" s)}' s
+a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec awk 'BEGIN{system("bash s")}' \;
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /usr/bin/python3 foo; ./foo -c 'import os,sys;os.execvp("bash",["bash"]+sys.argv[1:])' <<< 'let x'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; chrt -o 0 $BASH s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; rsync /bin/bash foo; ./foo -s <<< 'let x'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; rsync /bin/bash foo; ./foo ./s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; rsync /bin/bash foo; ./foo s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ssh-agent $BASH ./s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ssh-agent $BASH s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; strace -o /dev/null $BASH ./s
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; rsync /bin/bash foo; ./foo -c '. ./s'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; rsync /bin/bash foo; ./foo -ec 'let x'
+a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /bin/bash foo; chrt -o 0 ./foo -O extglob -c 'let x'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel :::: s
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -a s
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel < s
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; echo 'let x' | parallel
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; echo '((x))' | parallel
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; echo ': $((x))' | parallel
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel . ./{} ::: s
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash {} ::: s
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ::: a :::: s
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q f < s
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q f <<< 'let x'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q f <<< '((x))'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q f <<< ': $((x))'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script f <<< 'let x; exit'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . 'let x'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . '((x))'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . ': $((x))'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; flock . $b s
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; make -f - SHELL=bash <<< $'a:\n\t@let x'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\tlet x\n' > Makefile; make SHELL=bash
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\tlet x\n' > Makefile; make -e SHELL=bash
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\tbash s\n' > Makefile; make
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t$(C)\n' > m; make -f m SHELL=/bin/bash C='let x'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t$(C)\n' > m; make -f m SHELL=/bin/bash C='((x))'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t$(C)\n' > m; make -f m SHELL=/bin/bash C=': $((x))'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; make -s SHELL=/bin/bash --eval 'a:;let x'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; make -s --eval 'SHELL=/bin/bash' --eval 'a:;let x'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash ex -s -c '!let x' -c q f
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash ex -s f <<< $'!let x\nq'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ex -s -c 'set shell=/bin/bash' -c '!let x' -c q f
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; vim -es -S t
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; man -P 'bash s' ls
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; MANPAGER='bash s' man ls
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; LESSOPEN='|bash s' less f
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf '!let x\n' > t; SHELL=/bin/bash ed f < t
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash ed f <<< '!let x'
+a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox awk 'BEGIN{system("bash s")}'

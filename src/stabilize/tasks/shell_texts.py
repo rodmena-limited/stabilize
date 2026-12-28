@@ -141,6 +141,12 @@ class Texts(Spelled):
                 names = [*self.variables, *one.names]
             elif not one.signs.isdisjoint("$`"):
                 names = [*names, "@"]
+            if not one.signs.isdisjoint("$`") and "" not in seen:
+                seen.add("")
+                waiting.append(self.kept(apart=False))
+            elif one.open and one.names and " " not in seen:
+                seen.add(" ")
+                waiting.append(self.pieces.get("kept", NOTHING))
             self.mark(*(f"counted {name}" for name in one.names))
             for name in names:
                 if name not in seen:
@@ -200,6 +206,11 @@ class Texts(Spelled):
         """The command makes a file, and the name of the file holds *held*."""
         self.store(edited(held) if held.keys else NOTHING, (NAMES,))
         self.grow(self.pieces, "files", Held(names=held.names))
+
+    def kept(self, *, apart: bool) -> Held:
+        """What the command keeps in files, in functions and traps, or with *apart* what another process can find."""
+        inside = self.pieces.get("exported" if apart else "kept", NOTHING)
+        return either(inside, *self.stores.values(), self.file_names())
 
     def file_names(self) -> Held:
         """What the names of files can hold. A program that is not known can create any file."""
@@ -307,11 +318,15 @@ class Texts(Spelled):
                 self.exposed.append(held)
             elif held.keys or always:
                 self.expose(held)
+                self.run_unknown(held, apart=False)
         else:
             anytime, self.anytime = self.anytime, True
             for text in texts:
                 self.held(self.document(text))
             self.anytime = anytime
+
+    def run_unknown(self, held: Held, *, apart: bool) -> Held:
+        raise NotImplementedError
 
     def document(self, text: str) -> Word:
         raise NotImplementedError

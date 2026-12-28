@@ -78,6 +78,19 @@ class Pipeline(NamedTuple):
 Script = tuple[Pipeline, ...]
 
 
+def values_in(node: object) -> frozenset[str]:
+    """The keys of all values in the commands and words below *node*."""
+    if isinstance(node, Part) and node.kind == VALUE:
+        return frozenset({node.text})
+    if isinstance(node, Command):
+        node = (node.words, node.assignments, node.redirects, node.scripts)
+    if isinstance(node, Redirect):
+        node = node.word
+    if not isinstance(node, (tuple, list)):
+        return frozenset()
+    return frozenset().union(*map(values_in, node))
+
+
 def joined(parts: list[Part] | Word) -> Word:
     """The parts with neighbouring texts of the same kind as one."""
     found: list[Part] = []

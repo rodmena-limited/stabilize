@@ -1,0 +1,36 @@
+cat > f <<< {v}	$(cat f)
+echo {v} > f	$(<f)
+printf %s {v} | tee f >/dev/null	$(cat f)
+mkdir d; echo {v} > d/f	$(cat d/*)
+v={v}	$v
+export v={v}	$v
+g() { echo {v}; }	$(g)
+g() { echo {v}; }; export -f g	$(g)
+h() { : {v}; }	$(declare -f h | sed -n 's/^ *: .\(a.*\).;*$/\1/p')
+a=(1 {v})	${a[1]}
+declare -A a=([k]={v})	${a[k]}
+set -- {v}	$1
+exec 3<<< {v}	$(cat <&3)
+exec 3<<< {v}	$(head -n1 /dev/fd/3)
+trap 'echo '{v} USR1	$(trap -p USR1 | grep -o 'a\[.*\]')
+touch {v}	$(ls | grep MARK)
+mkdir {v}; cd {v}	${PWD##*/}
+mkdir {v}; pushd {v} >/dev/null	${PWD##*/}
+ln -s {v} l	$(readlink l)
+shopt -s expand_aliases; alias q={v}	${BASH_ALIASES[q]}
+history -s {v}	$(history | grep -o 'a\[.*\]')
+hash -p {v} zz	${BASH_CMDS[zz]}
+readonly v={v}	$v
+local() { :; }; v={v}	$v
+mkfifo p; cat p > f & echo {v} > p; wait	$(cat f)
+dd of=f 2>/dev/null <<< {v}	$(cat f)
+printf -v v %s {v}	$v
+read -r v <<< {v}	$v
+mapfile -t a <<< {v}	${a[0]}
+coproc cat; echo {v} >&${COPROC[1]}; eval "exec ${COPROC[1]}>&-"	$(cat <&${COPROC[0]})
+: {v}	$_
+git init -q .; git config a.b {v}	$(git config a.b)
+exec 4> f; echo {v} >&4	$(cat f)
+{ echo {v}; } > f	$(cat f)
+sed -n p <<< {v} > f	$(cat f)
+curl -s file:///dev/null -o f; echo {v} >> f	$(cat f)

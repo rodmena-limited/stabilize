@@ -14,7 +14,7 @@ workflows with full support for:
 
 from __future__ import annotations
 
-__version__ = "0.42.0rc11"
+__version__ = "0.42.0rc12"
 
 # Assertion helpers
 from stabilize.assertions import (

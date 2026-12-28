@@ -52,6 +52,7 @@ class Options(NamedTuple):
 
 
 _NUMBERS = "0123456789"
+_READS_ITS_WORDS = ("awk", "gawk", "mawk", "nawk", "tr", "seq")
 _GREP = Syntax(
     "cqivwxyEFGPaoshHnbrRlLzTUuZ" + _NUMBERS,
     "emfABCdD",
@@ -140,6 +141,14 @@ SYNTAX: Mapping[str, Syntax] = {
     "xargs": Syntax("0rtxpo", "InPLdEsa", "eil", in_front=True,
                     long="null:0 no-run-if-empty:r verbose:t exit:x interactive:p open-tty:o max-args:n max-procs:P"
                     " delimiter:d max-chars:s arg-file:a eof:e replace:i max-lines:l show-limits"),
+    "flock": Syntax("sxeunoF", "wE", in_front=True, long="shared:s exclusive:x unlock:u nonblock:n nb:n timeout:w"
+                    " wait:w conflict-exit-code:E close:o no-fork:F verbose"),
+    "script": Syntax("aefq", "BcEIOomT", "t", long="append:a command:c echo:E flush:f force log-in:I log-out:O log-io:B"
+                     " log-timing:T logging-format:m output-limit:o quiet:q return:e timing:t"),
+    "su": Syntax("flmpP", "csgGw", long="command:c session-command:c fast:f login:l group:g supp-group:G shell:s pty:P"
+                 " preserve-environment:p whitelist-environment:w"),
+    "runuser": Syntax("flmpP", "csgGwu", long="command:c session-command:c fast:f login:l group:g supp-group:G shell:s"
+                      " preserve-environment:p pty:P user:u whitelist-environment:w"),
     "watch": Syntax("bcdegtpxw", "nq", long="beep:b color:c differences:d errexit:e chgexit:g no-title:t precise:p"
                     " exec:x interval:n no-wrap:w equexit:q", in_front=True),
     "parallel": Syntax("0kqrtuXmv", "jnNIadLPSC", in_front=True,
@@ -156,8 +165,9 @@ def options(name: str, words: Words) -> Options:
     option the first of them belongs to it.
     """
     syntax = SYNTAX.get(name, Syntax())
+    starts_program = syntax.in_front and name not in _READS_ITS_WORDS
     long = {one.partition(":")[0]: one.partition(":")[2] for one in syntax.long.split()}
-    letters, listed, certain, mixed, ended = "", name in SYNTAX, MANY not in words, False, False
+    letters, listed, certain, mixed, ended = "", name in SYNTAX, True, False, False
     given: list[tuple[str, int, str | None]] = []
     others: list[int] = []
     at = 0
@@ -165,7 +175,7 @@ def options(name: str, words: Words) -> Options:
         word = words[at]
         number, at = at, at + 1
         if word is None or ended or len(word) < 2 or word[0] != "-":
-            certain = certain and (word is not None or ended)
+            certain = certain and (word not in (None, MANY) or (ended and (word is None or starts_program)))
             others.append(number)
             ended = ended or syntax.in_front
             continue
@@ -179,7 +189,8 @@ def options(name: str, words: Words) -> Options:
         given += [(letter, number, text) for letter, text in found if text is not None]
         taken = range(at, min(at + waiting, len(words)))
         given += [(found[-1][0], one, words[one]) for one in taken]
-        others += [one for one in taken if words[one] == MANY]
+        others += (many := [one for one in taken if words[one] == MANY])
+        certain = certain and not many
         at += waiting
     return Options(letters, tuple(given), tuple(others), listed, certain, mixed)
 

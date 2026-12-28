@@ -380,3 +380,147 @@ run `make all` for $(cost)	x=$(bash -c "$CMD"); (( x > 3 )) && echo {v}
 run `make all` for $(cost)	printf "%s\n" {v} | "$TOOL"
 run `make all` for $(cost)	d=$(dirname "$0"); . "$d/lib.sh"; echo {v}
 run `make all` for $(cost)	d=$(date +%F); trap "echo $d" EXIT; m={v}; echo "$m"
+a[$(touch MARK)]	MSG={v} bash < install.sh
+a[$(touch MARK)]	export MSG={v}; bash
+a[$(touch MARK)]	export MSG={v}; cat install.sh | sh
+a[$(touch MARK)]	export MSG={v}; make SHELL=/bin/bash
+a[$(touch MARK)]	make SHELL=/bin/bash MSG={v}
+a[$(touch MARK)]	make SHELL=/bin/bash MSG={v} VERSION="$(git describe)" build
+a[$(touch MARK)]	export MSG={v}; make SHELL=/bin/bash VERSION="$(git describe)" build
+a[$(touch MARK)]	split -l 100 big.txt part_; echo {v}
+a[$(touch MARK)]	split -l 100 --filter 'gzip > $FILE.gz' big.txt; echo {v}
+a[$(touch MARK)]	export MSG={v}; split -l 100 --filter 'gzip > $FILE.gz' big.txt
+a[$(touch MARK)]	tmux new-session -d -s work 'top'; echo {v}
+a[$(touch MARK)]	tmux send-keys -t work "$CMD" Enter; echo {v}
+a[$(touch MARK)]	vim -es -c '%s/a/b/g' -c wq f; echo {v}
+a[$(touch MARK)]	export EDITOR=vim; git commit -m {v}
+a[$(touch MARK)]	ssh -o StrictHostKeyChecking=no host 'ls'; echo {v}
+a[$(touch MARK)]	ssh "$H" "cd $D && ls"; echo {v}
+a[$(touch MARK)]	find . -name '*.sh' -exec bash {} \;; echo {v}
+a[$(touch MARK)]	find . -name '*.sh' -exec bash {} {v} \;
+a[$(touch MARK)]	ls *.sh | xargs -I% bash % {v}
+a[$(touch MARK)]	ls *.sh | xargs -I% bash % "$x"; echo {v}
+a[$(touch MARK)]	xargs -I% bash -c 'echo "$1"' _ % < list; echo {v}
+a[$(touch MARK)]	xargs -I% bash -eo pipefail -c 'echo "$1" | wc' _ % < list; echo {v}
+a[$(touch MARK)]	xargs -P4 -I% bash -c 'echo "$1"' _ % < list; echo {v}
+a[$(touch MARK)]	flock -n /tmp/l -c 'echo hi'; echo {v}
+a[$(touch MARK)]	flock -n /tmp/l echo {v}
+a[$(touch MARK)]	flock /tmp/l bash -c 'echo "$1"' _ {v}
+a[$(touch MARK)]	flock -n 9 && echo {v}
+a[$(touch MARK)]	(flock -n 9; echo {v}) 9> l
+a[$(touch MARK)]	flock "$LOCK" echo {v}
+a[$(touch MARK)]	flock -w "$T" "$LOCK" echo {v}
+a[$(touch MARK)]	flock -n "$LOCK" -c 'echo hi'; echo {v}
+a[$(touch MARK)]	flock $OPTS lock echo {v}
+a[$(touch MARK)]	script -qc 'ls' /dev/null; echo {v}
+a[$(touch MARK)]	script -q -c 'ls' out.txt; echo {v}
+a[$(touch MARK)]	script out.txt; echo {v}
+a[$(touch MARK)]	script -q "$OUT" -c ls; echo {v}
+a[$(touch MARK)]	su - app -c 'ls'; echo {v}
+a[$(touch MARK)]	su app -c "ls"; echo {v}
+a[$(touch MARK)]	su -s /bin/bash app -c 'ls'; echo {v}
+a[$(touch MARK)]	runuser -u app -- echo {v}
+a[$(touch MARK)]	runuser -l app -c 'ls'; echo {v}
+a[$(touch MARK)]	sudo -u app bash -c 'echo "$1"' _ {v}
+a[$(touch MARK)]	watch -n1 'ls'; echo {v}
+a[$(touch MARK)]	parallel -j4 'echo {}' ::: a b; echo {v}
+a[$(touch MARK)]	parallel -j4 gzip {} ::: *.txt; echo {v}
+a[$(touch MARK)]	trap 'rm -f f' EXIT; echo {v} > f; cat f
+a[$(touch MARK)]	trap 'echo done' EXIT; x={v}; echo "$x"
+a[$(touch MARK)]	f() { echo "$1"; }; f {v}
+a[$(touch MARK)]	f() { local m="$1"; echo "$m"; }; export M={v}; f "$M"
+a[$(touch MARK)]	echo {v} > f; bash script.sh f
+a[$(touch MARK)]	echo {v} > f; bash -c 'cat "$1"' _ f
+a[$(touch MARK)]	echo {v} > f; bash -c "cat f"
+a[$(touch MARK)]	echo {v} > f; bash -c "cat '$F'"
+a[$(touch MARK)]	echo {v} > f; xargs -I% bash -c 'cat "$1"' _ % < list
+a[$(touch MARK)]	history -c; echo {v}
+a[$(touch MARK)]	echo {v} > /tmp/m; docker run -v /tmp/m:/m img bash -c 'cat /m'
+a[$(touch MARK)]	echo {v} > msg; docker exec app sh -c 'test -f msg'
+a[$(touch MARK)]	echo {v} > msg; docker exec app bash -c '[ -f msg ] && cat msg'
+a[$(touch MARK)]	export V={v}; docker run -e V img bash -c 'echo "$V"'
+a[$(touch MARK)]	export V={v}; docker run -e V img bash -c "echo $D"
+a[$(touch MARK)]	prompt={v}; bash -c 'read x; echo "$x"' <<< "$prompt"
+a[$(touch MARK)]	timeout 5 gzip *.txt; echo {v}
+a[$(touch MARK)]	timeout 60 rm -f *.txt && echo {v}
+a[$(touch MARK)]	nice -n 5 tar czf a.tgz *.txt; echo {v}
+a[$(touch MARK)]	nohup ./run *.txt; echo {v}
+a[$(touch MARK)]	env LANG=C sort *.txt; echo {v}
+a[$(touch MARK)]	flock l gzip *.txt; echo {v}
+a[$(touch MARK)]	sudo chown app *.txt; echo {v}
+a[$(touch MARK)]	awk '{print $1}' *.txt; echo {v}
+a[$(touch MARK)]	awk '{print $1}' *.txt | sort -u; echo {v}
+a[$(touch MARK)]	sed -n 1p *.txt; echo {v}
+a[$(touch MARK)]	timeout 5 $CMD; echo {v}
+a[$(touch MARK)]	timeout $T ls; echo {v}
+a[$(touch MARK)]	xargs -n1 ls *.txt; echo {v}
+a[$(touch MARK)]	stdbuf -oL tail -f *.log; echo {v}
+a[$(touch MARK)]	time ls *.txt; echo {v}
+a[$(touch MARK)]	grep -r foo *.txt; echo {v}
+a[$(touch MARK)]	cp *.txt /tmp; echo {v}
+a[$(touch MARK)]	timeout 5 cp *.txt {v}
+a[$(touch MARK)]	timeout 5 ls *.txt {v}
+a[$(touch MARK)]	x=$(timeout 5 cat *.txt); echo "$x" {v}
+a[$(touch MARK)]	n=$(wc -l < f); (( n > 3 )); echo {v} > g
+a[$(touch MARK)]	n=$(ls | wc -l); if (( n > 3 )); then echo {v} >> log; fi
+a[$(touch MARK)]	n=$(git rev-list --count HEAD); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(jq length f.json); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(jq .count f.json); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(cat n.txt); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(grep -c foo f); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(stat -c %s f); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(date +%s); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(awk '{s+=$1} END {print s}' f); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(head -n1 f); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	f() { echo {v}; }; n=$(cat n.txt); (( n )); f
+a[$(touch MARK)]	for i in 1 2 3; do sleep $((i*2)); curl -d {v} https://x && break; done
+a[$(touch MARK)]	i=0; until curl -s https://x -o out; do (( i++ < 5 )) || exit 1; sleep 1; done; echo {v} >> out
+a[$(touch MARK)]	s=$(date +%s); make; e=$(date +%s); echo "$((e-s))s {v}" >> log
+a[$(touch MARK)]	[[ $(uname) == Linux ]] && echo {v} > f
+a[$(touch MARK)]	read n < f; echo $((n+1)); echo {v} > notes
+a[$(touch MARK)]	n=$(sed -n 1p f); echo $((n+1)); echo {v} > notes
+a[$(touch MARK)]	export MSG={v}; python3 -c 'import subprocess; subprocess.run(["bash", "deploy.sh"])'
+a[$(touch MARK)]	export MSG={v}; python3 -c 'import subprocess; subprocess.run(["bash", "deploy.sh"])' "$D"
+a[$(touch MARK)]	export MSG={v}; bash deploy.sh; python3 -c 'import sys; print(sys.argv)' "$D"
+a[$(touch MARK)]	export MSG={v}; bash -c 'x=$(date); echo "$x"'; python3 x.py "$D"
+a[$(touch MARK)]	export MSG={v}; node -e 'let m = process.env.MSG; console.log(m)'
+a[$(touch MARK)]	export MSG={v}; ruby -e 'puts ENV["MSG"]'
+a[$(touch MARK)]	export MSG={v}; awk 'BEGIN { print ENVIRON["MSG"] }'
+a[$(touch MARK)]	export MSG={v}; sed -n 's/a/b/p' "$F"
+a[$(touch MARK)]	python3 -c 'import sys; print(sys.argv[1])' {v}
+a[$(touch MARK)]	python3 -c 'import subprocess,sys; subprocess.run(["git","commit","-m",sys.argv[1]])' {v}
+a[$(touch MARK)]	python3 -c 'import subprocess,sys; subprocess.run(["bash","-c","echo \"$1\"","_",sys.argv[1]])' {v}
+a[$(touch MARK)]	export MSG={v}; export SHELL=/bin/bash; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; export SHELL=/bin/bash; make test
+a[$(touch MARK)]	export MSG={v}; make -C "$D" test
+a[$(touch MARK)]	export MSG={v}; make -j"$(nproc)" test
+a[$(touch MARK)]	export MSG={v}; make "$T"
+a[$(touch MARK)]	export MSG={v}; vim -es -c 'wq' "$F"
+a[$(touch MARK)]	export MSG={v}; less "$F"
+a[$(touch MARK)]	n=$(echo "$X" | tr -d ' '); echo $((n+1)); echo {v} > notes
+a[$(touch MARK)]	export MSG={v}; cp "$SRC" "$DST"; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; cp "$SRC" app; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; cp *.sh /tmp/x/; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; docker exec app /bin/bash -c 'ls'; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; docker run --entrypoint=/bin/bash app -c 'ls'; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; chsh -s /bin/bash app; ./build.sh "$D"
+a[$(touch MARK)]	useradd -m -s /bin/bash app; echo {v}
+a[$(touch MARK)]	export MSG={v}; useradd -m -s /bin/bash app; ./build.sh
+a[$(touch MARK)]	export MSG={v}; ln -sf ../lib/x.sh x.sh; ./x.sh
+a[$(touch MARK)]	export MSG={v}; cp build.sh run.sh; ./run.sh "$D"
+a[$(touch MARK)]	cp app.py main.py; python3 main.py {v}
+a[$(touch MARK)]	export MSG={v}; cp a b; python3 -c 'import os; print(os.environ["MSG"])'
+a[$(touch MARK)]	export MSG={v}; ln -s "$V" current; current/bin/app "$D"
+a[$(touch MARK)]	export MSG={v}; tar xzf app.tgz; ./app/run "$D"
+a[$(touch MARK)]	export MSG={v}; ps aux | grep bash; ./build.sh "$D"
+a[$(touch MARK)]	kill -0 $$; ls -l /proc/$$/exe; echo {v}
+a[$(touch MARK)]	find . -name '*.txt' -exec grep -l foo {} \; -exec gzip {} \;; echo {v}
+a[$(touch MARK)]	find . -name '*.txt' -exec cp {} /tmp \; ; echo {v}
+a[$(touch MARK)]	find . -type f -newer x -exec sh -c 'echo "$1"' _ {} \; ; echo {v}
+a[$(touch MARK)]	find "$DIR" -name '*.log' -mtime +7 -delete; echo {v}
+a[$(touch MARK)]	find . -name {v} -print
+a[$(touch MARK)]	find . -name {v} -exec rm -f {} +
+a[$(touch MARK)]	find . -name '*.txt' -exec sed -i 's/a/b/' {} +; echo {v}
+a[$(touch MARK)]	find . -name '*.txt' -print0 | xargs -0 grep -l {v}
+a[$(touch MARK)]	find . -name '*.txt' | while read -r f; do echo "$f" {v}; done
+a[$(touch MARK)]	fd -e txt -x gzip {}; echo {v}

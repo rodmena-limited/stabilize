@@ -75,11 +75,9 @@ class Codes(Builtins):
         return either(*(self.read(code, apart=apart) for code in codes))
 
     def run_unknown(self, held: Held, *, apart: bool) -> Held:
-        """Commands that *held* can be. They can use the variables, the arguments and the input of their shell."""
-        given = either(self.variable("@"), self.pieces.get("own name", NOTHING), self.input)
-        if apart:
-            given = either(given, self.pieces.get("exported", NOTHING))
-        else:
+        """Commands that *held* can be. They can use what their shell has: variables, arguments, input and files."""
+        given = either(self.variable("@"), self.pieces.get("own name", NOTHING), self.input, self.kept(apart=apart))
+        if not apart:
             self.expose(held)
         if given.keys:
             self.expose(given)
@@ -139,13 +137,15 @@ class Codes(Builtins):
         if script is None:
             script = Reader(text, _NO_PLACEHOLDER, {}, foreign=self.foreign, small=small, others=self.codes).whole()
             self.scripts[f"{small} {text}"] = script
+        names = [f"code {at}" for at in MARK.findall(text) if f"open code {at}" in self.marks]
+        for name in names:
+            self.run_unknown(self.pieces.get(name, OPEN), apart=apart)
         level, certain = self.level, self.certain
         self.level, self.certain = level + 1, set()
         try:
             output, _ = self.run(script, self.input)
         finally:
             self.level, self.certain = level, certain
-        names = [f"code {at}" for at in MARK.findall(text) if f"open code {at}" in self.marks]
         return either(output, *(self.run_unknown(self.pieces.get(name, OPEN), apart=apart) for name in names))
 
     def remember(self, word: Word) -> None:

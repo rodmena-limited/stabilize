@@ -88,7 +88,10 @@ a variable. Code that the command hands to ``eval``, ``trap``, ``bash -c`` or an
 the same way. If another program makes that code, as in ``echo 'x tel' | rev | bash``, the task counts each variable
 that the code can reach as evaluated. The same holds for code with a part that the command does not show, as in
 ``msg={value}; dir=$(cat place.txt); trap "rm -rf $dir" EXIT``. With ``trap 'rm -rf "$dir"' EXIT`` the shell reads the
-variable only when it runs the code, and the value passes. The task ends before the command runs if the value can get into an evaluated
+variable only when it runs the code, and the value passes. A part that the command does not show can hold a command of
+its own, such as ``$(cat f)``. For this reason the task also counts what the command keeps in files, functions and
+traps: ``echo {value} > f; bash -c "ls '$dir'"`` refuses a value with a command substitution, and
+``bash -c 'ls "$1"' _ "$dir"`` takes it. The task ends before the command runs if the value can get into an evaluated
 text and can become a command there. That is the case for a value with one of these:
 
 * a ``$`` or a backquote
@@ -128,7 +131,11 @@ program counts as an unknown one.
 
 A program such as ``awk`` or ``python3`` can start a shell itself. If a text for such a program names a shell and holds
 code that evaluates, as in ``awk 'BEGIN{system("bash -c \"let x\"")}'``, each exported variable that the text names
-counts as evaluated. If a part of such a text is not known, all exported variables count.
+counts as evaluated. If a part of such a text is not known, all exported variables count. The same holds for programs
+that give a text to the shell in ``SHELL``, such as ``split --filter``, ``flock -c``, ``script -c`` or ``vim``, and for
+every program when the command itself sets ``SHELL`` to a shell other than ``sh`` and ``dash``, or copies or links a
+shell under another name. If the task cannot tell
+which word of ``flock``, ``script``, ``su``, ``watch`` or ``parallel`` is the code, it does not read the command.
 
 If a variable in ``env`` holds a ``$`` or a backquote, the task also refuses a value that can name this variable in an
 evaluated text. In a command that it does not read, it then takes only values without letters and digits.

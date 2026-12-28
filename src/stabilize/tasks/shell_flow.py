@@ -28,6 +28,7 @@ from stabilize.tasks.shell_parts import (
     UnreadableError,
     Word,
     constant,
+    values_in,
 )
 from stabilize.tasks.shell_spelled import LATEST, PATH
 from stabilize.tasks.shell_syntax import DECLARING
@@ -187,6 +188,7 @@ class Flow(Codes):
         self.mark(f"function {name}")
         if "all exported" in self.marks:
             self.grow(self.pieces, "exported", self.anything())
+        self.grow(self.pieces, "kept", Held(values_in(command.scripts), edited=True))
         state = self.anytime, self.function, self.fixed, self.recent
         self.anytime, self.function, self.fixed, self.recent = True, name, True, None
         output, error = self.run(command.scripts[0], self.pieces.get(f"input {name}", OPEN))

@@ -1,0 +1,34 @@
+-c
+-co errexit
+-c -o errexit
+-c -O extglob
+-c +o errexit
+-c +O extglob
+-oc errexit
+-o errexit -c
+-O extglob -c
+-xc
+-cx
+-c -x
+-c --
+-c -
+-c -e --
+--norc -c
+--norc --noprofile -c
+-c --norc
+-ec
+-uc
+-c -u -e
++x -c
+-c +x +e
+-o errexit -o nounset -c
+-eo pipefail -c
+-c -eo pipefail
+-euo pipefail -c
+-euoc pipefail
+-ceuo pipefail
+--posix -c
+-cO extglob
+-Oc extglob
+-coO errexit extglob
+-c -oO errexit extglob

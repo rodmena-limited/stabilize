@@ -9,6 +9,7 @@ in a container or in a process namespace of its own.
 
 from __future__ import annotations
 
+import base64
 import os
 import random
 import re
@@ -317,7 +318,96 @@ def words_of_builtins() -> list[str]:
     return found
 
 
-GROUPS = (names_of_commands, parts_of_code, places_and_ways, input_and_history, words_of_builtins)
+ARITHMETIC = (
+    "(( $o ))", "(( o ))", "echo $((o))", "[[ $o -eq 1 ]]", 'let "$o"', 'test -v "$o"', 'read -r "$o" <<< 1',
+    'printf -v "$o" 1', 'declare -i i="$o"', "x=1; echo ${x:$o}",
+)  # fmt: skip
+
+
+def quoted(text: str) -> str:
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
+def coded(text: str) -> list[str]:
+    """Words that become *text*, each through another program or builtin."""
+    in_base64, as_hex = base64.b64encode(text.encode()).decode(), text.encode().hex()
+    other = quoted(text.replace("$", "@"))
+    before, _, behind = text.partition("$")
+    return [
+        quoted(text),
+        f"$(printf %s {quoted(text)})",
+        f"$(cat <<< {quoted(text)})",
+        f"$(base64 -d <<< {in_base64})",
+        f"$(echo {in_base64} | base64 -d)",
+        f"$(rev <<< {quoted(text[::-1])})",
+        f"$(tr @ '$' <<< {other})",
+        f"$(sed 's/@/$/g' <<< {other})",
+        f"$(awk '{{gsub(/@/,\"$\");print}}' <<< {other})",
+        f"$(printf '%s\\x24%s' {quoted(before)} {quoted(behind)})",
+        f"$(python3 -c 'print(bytes.fromhex(\"{as_hex}\").decode())')",
+        f'$(perl -e \'print pack("H*","{as_hex}")\')',
+        f"$(paste -sd '' <<< {quoted(chr(10).join(text))})",
+        f"$(cut -c2- <<< {quoted('x' + text)})",
+        f"$(head -c {len(text)} <<< {quoted(text + 'zz')})",
+    ]
+
+
+def what_the_command_keeps() -> list[str]:
+    """A value in a file, a variable, a function or a name, and hidden code that takes it from there."""
+    found = []
+    for line in read_list("keeps.txt"):
+        keep, read = line.split("\t")
+        code, element = hidden(f"$(( {read} ))"), hidden(f"b[$(( {read} ))]")
+        for run in read_list("runs_code.txt"):
+            found += [f"{keep}; {code}; {run}", f"{code}; {keep}; {run}"]
+        found += [f"{keep}; {element}; {run}" for run in ARITHMETIC]
+    for keep, read in (
+        ("echo {v} > f", "$(cat f)"),
+        ("g() { echo {v}; }", "$(g)"),
+        ("trap 'echo '{v} USR1", "$(trap -p USR1 | grep -o 'a\\[.*\\]')"),
+        ("touch {v}", "$(ls | grep MARK)"),
+    ):
+        element = f"b[$(( {read} ))]"
+        found += [f"{keep}; {hidden(element)}; {run}" for run in read_list("arithmetic.txt")]
+        for word in coded(element):
+            for run in (*ARITHMETIC[:5], 'declare -i i="$o"'):
+                found += [f"{keep}; o={word}; {run}", f"o={word}; {keep}; {run}"]
+            found.append(f"{keep}; (( {word} ))")
+        found += [f'{keep}; o={word}; bash -c "echo $o"' for word in coded(f"$(( {read} ))")]
+    return found
+
+
+def options_in_front_of_code() -> list[str]:
+    """Options between a shell and its code, and programs that give a word to the shell that ``SHELL`` names."""
+    code = hidden("$((x))")
+    found = [f"export x={{v}}; {text}" for text in read_list("filled.txt")]
+    for option in read_list("shell_options.txt"):
+        for word in ("%", ": %"):
+            found += [
+                f"export x={{v}}; echo '$((x))' | xargs -I% bash {option} '{word}'{more}" for more in ("", " a b")
+            ]
+        for program in ("bash {} '{{}}'", "sh {} 'echo {{}}'"):
+            place = "export x={v}; touch ': $((x))'; find . -maxdepth 1 -name ': *' -exec "
+            found.append(place + program.format(option) + " \\;")
+        found.append(f'export x={{v}}; {code}; bash {option} ": $o"')
+    flags = [
+        ("-c", ":"), ("$f", "f=-c"), ('"$f"', "if true; then f=-c; else f=-n; fi"), ('"$f"', hidden("-c", "f")),
+        ('"-$f"', hidden("c", "f")), ("--command", ":"), ("--comm", ":"), ('"--$f"', hidden("command", "f")), ("-qc", ":"),
+    ]  # fmt: skip
+    codes = ("'((x))'", "'let x'", "'[[ x -eq 1 ]]'", '": $o"', '"$o"', '"$c"')
+    before = f"export x={{v}}; {code}; c='((x))'; b=bash; h=sh; "
+    for name in read_list("other_names.txt"):
+        found += [f"{before}echo 'let x' > s; {name} {words}" for words in read_list("shell_words.txt")]
+    for word in codes:
+        for flag, setting in flags:
+            for program in ("flock -w 5 . {} {}", "script -q {} {} /dev/null", "script /dev/null -q {} {}"):
+                found.append(f"{before}{setting}; SHELL=/bin/bash {program.format(flag, word)}")
+        found += [before + program.replace("%s", word) for program in read_list("starts_shell.txt")]
+    return found
+
+
+GROUPS = (names_of_commands, parts_of_code, places_and_ways, input_and_history, words_of_builtins, what_the_command_keeps,
+          options_in_front_of_code)  # fmt: skip
 
 
 def runs_the_value(text: str) -> bool:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import re
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -41,6 +42,7 @@ def is_known(text: str) -> bool:
     return _MARKED.search(text) is None
 
 
+@functools.lru_cache(maxsize=4096)
 def can_be(text: str, word: str) -> bool:
     """Whether *text*, in which some parts are not known, can be *word*."""
     if is_known(text):

@@ -332,6 +332,7 @@ class Builtins(Printing):
         return self.history(arguments, given)
 
     def history(self, arguments: Sequence[Argument], given: Held) -> Held:
+        self.grow(self.pieces, "kept", edited(together(*(one.held for one in arguments))))
         return self.anything()._replace(made=True)
 
     def show(self, arguments: Sequence[Argument], given: Held) -> Held:
@@ -349,6 +350,7 @@ class Builtins(Printing):
             shown = NOTHING
         if words and (len(words) > 1 or words[0].splits) and words[0].text not in ("-", ""):
             self.mark("unordered")
+            self.grow(self.pieces, "kept", edited(words[0].held))
             self.grow(self.pieces, "trapped", repeated(self.code(words[:1])))
         return shown
 

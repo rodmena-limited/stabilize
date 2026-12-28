@@ -37,9 +37,17 @@ from stabilize.tasks.shell_outputs import (
     writes_files,
 )
 from stabilize.tasks.shell_parts import PROCESS
-from stabilize.tasks.shell_shells import CODE_INPUT, CODE_OPTION, CODE_WORDS, SHELL, evaluates
+from stabilize.tasks.shell_shells import (
+    CODE_INPUT,
+    CODE_OPTION,
+    CODE_WORDS,
+    COPIES_SHELL,
+    OWN_PROGRAM,
+    SHELL,
+    evaluates,
+)
 from stabilize.tasks.shell_spelled import PATH
-from stabilize.tasks.shell_starters import SHELLS, Starters
+from stabilize.tasks.shell_starters import ASSIGNS, SHELLS, Starters
 from stabilize.tasks.shell_texts import OPENED, OWN_FILES, OWN_PROCESS, side_by_side
 
 if TYPE_CHECKING:
@@ -117,8 +125,8 @@ class Programs(Starters):
             self.grow(self.pieces, "fed", either(given, exported, *(one.held for one in arguments)))
         if ANY in base and any(can_be(base, shell) for shell in (*SHELLS, "env", "xargs")):
             return self.guess(tuple(arguments), given)
-        if SHELL.fullmatch(base):
-            return self.shell(base, arguments, given)
+        if SHELL.fullmatch(base) or OWN_PROGRAM.fullmatch(name):
+            return self.shell(base if base != "exe" else "bash", arguments, given)
         if self.can_be_written([name], runs=True) and ("/" in name or self.is_own(name)):
             return either(self.run_file([Argument(frozenset({name})), *arguments]), self.anything())
         if base in _WRAPPERS:
@@ -126,7 +134,7 @@ class Programs(Starters):
         if base in ("xargs", "find", "fd"):
             return self.for_each(base, arguments, given)
         if any(OWN_PROCESS.search(text) for one in arguments for text in one.texts):
-            self.mark("descriptors")
+            self.mark("descriptors", "copies a shell")
             self.store(self.anything(), (OPENED,))
             return self.anything()
         if base in _SHOWS_PROCESSES:
@@ -194,12 +202,12 @@ class Programs(Starters):
         """What a shell prints that one of *arguments* starts, as in ``docker exec app sh -c code``."""
         found = [NOTHING]
         for number, one in enumerate(arguments):
-            names = [text.rpartition("/")[2] for text in one.texts]
+            names = [text.rpartition("/")[2] for text in one.texts if not ASSIGNS.match(text)]
             behind = arguments[number + 1 :]
-            if any(ANY in name and any(can_be(name, shell) for shell in SHELLS) for name in names):
-                if any(re.fullmatch(r"-\w*c", word.text or "") for word in behind):
-                    return self.guess(tuple(behind), given)
-            elif any(SHELL.fullmatch(name) for name in names):
+            is_open = any(ANY in name and any(can_be(name, shell) for shell in SHELLS) for name in names)
+            if is_open and any(re.fullmatch(r"-\w*c", word.text or "") for word in behind):
+                return self.guess(tuple(behind), given)
+            if any(SHELL.fullmatch(name) for name in names):
                 for before in arguments[:number]:
                     self.set_for_program(before, always=False)
                 found += [self.shell(name, behind, given) for name in names if SHELL.fullmatch(name)]
@@ -357,7 +365,9 @@ class Programs(Starters):
         own = together(*(one.held for one in arguments), given if given != OPEN else NOTHING)
         exported = self.pieces.get("exported", NOTHING)
         held = together(own, self.stored(), exported)
-        self.expose_elsewhere(arguments, either(own, self.stored()))
+        if any(COPIES_SHELL.search(text) for one in arguments for text in one.texts):
+            self.mark("copies a shell")
+        self.expose_elsewhere(name, arguments, either(own, self.stored()))
         if own.keys or exported.keys:
             self.store(edited(together(own, exported)))
         self.mark("moves")
@@ -393,6 +403,10 @@ class Programs(Starters):
         """A program that writes a file from another. Each name can be that of a file with a text of the command."""
         texts = [text.rpartition("=")[2] for one in arguments for text in one.texts if not text.startswith("-")]
         self.mark("copies", *(f"made {text}" for text in texts))
+        if any(SHELL.fullmatch(text.rpartition("/")[2]) or OWN_PROGRAM.fullmatch(text) for text in texts):
+            self.mark("copies a shell")
+        elif not all(map(is_known, texts)):
+            self.mark(*(f"can be a shell {text}" for text in texts if is_known(text)))
         if self.stores and any(self.can_be_written(one.texts, runs=True) for one in arguments):
             self.mark(*(f"file {text}" for text in texts))
 

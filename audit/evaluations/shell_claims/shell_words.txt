@@ -1,0 +1,12 @@
+-c '((x))'
+-c 'let x'
+-c "$c"
+-c ": $o"
+<<< 'let x'
+-s <<< 'let x'
+s
+./s
+-c '. ./s'
+-ec 'let x'
+-c ': $((x))'
+-O extglob -c 'let x'

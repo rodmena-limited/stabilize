@@ -18,16 +18,25 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 SHELLS = ("sh", "bash", "dash", "ash", "rbash", "zsh", "ksh", "mksh", "busybox")
-_ASSIGNS = re.compile(r"(\w+)=")
+ASSIGNS = re.compile(r"(\w+)=")
 _BEFORE_PLACE = re.compile(r"\A(?:--chdir=|-\w*?[CD](?=.))")
 _ONE_WORD = re.compile(r"[\w./:@,+%=-]+")
+_FOUND = ("{}", "{/}", "{//}", "{.}", "{/.}")
 
 
-def code_words(words: Sequence[str | None]) -> list[str | None]:
-    """The words that can be the code behind an option ``-c``."""
-    places = [at for at, word in enumerate(words) if word and re.fullmatch(r"-\w*c\w*", word)]
-    behind = ([word for word in words[at + 1 :] if not (word or "").startswith(("-", "+"))] for at in places)
-    return [found[0] for found in behind if found]
+def places_of_code(words: Sequence[str | None]) -> list[tuple[int, int, bool]]:
+    """For each shell in *words* its number, the number of its code or file, and whether this is code behind ``-c``."""
+    found = []
+    for start, name in enumerate(words):
+        if not name or not SHELL.fullmatch(name.rpartition("/")[2]):
+            continue
+        at, letters = start + 1, ""
+        while at < len(words) and re.match("[-+].", word := words[at] or "") and word != "--":
+            letters += word[1:] if word[1] != "-" else ""
+            at += 1 + (word in ("--rcfile", "--init-file") if word[1] == "-" else len(re.findall("[oO]", word)))
+        at += at < len(words) and words[at] in ("-", "--")
+        found.append((start, at, "c" in letters))
+    return found
 
 
 class Starters(Shells):
@@ -38,6 +47,9 @@ class Starters(Shells):
         raise NotImplementedError
 
     def write(self, held: Held, arguments: Sequence[Argument]) -> None:
+        raise NotImplementedError
+
+    def started(self, arguments: Sequence[Argument], given: Held) -> Held:
         raise NotImplementedError
 
     def shown(self, arguments: Sequence[Argument]) -> list[str | None]:
@@ -57,13 +69,10 @@ class Starters(Shells):
         can_be_option = any(text.startswith("-") for text in (*own, *texts))
         return None if can_be_option or not (texts or len(own) == len(one.texts)) else ANY
 
-    def run_unknown(self, held: Held, *, apart: bool) -> Held:
-        raise NotImplementedError
-
     def set_for_program(self, one: Argument, *, always: bool) -> None:
         """A word such as ``NAME=text`` that gives a variable to a program."""
         for text in one.texts:
-            name = _ASSIGNS.match(text)
+            name = ASSIGNS.match(text)
             if name is not None:
                 held = one.held._replace(names=one.held.names - {name[1]})
                 self.mark(f"exported {name[1]}")
@@ -88,7 +97,7 @@ class Starters(Shells):
         self.mark(*(f"enters {_BEFORE_PLACE.sub('', text)}" for texts in entered for text in texts))
         if name == "timeout":
             others = others[1:]
-        while others and any(_ASSIGNS.match(text) or (ANY in text and name == "env") for text in others[0].texts):
+        while others and any(ASSIGNS.match(text) or (ANY in text and name == "env") for text in others[0].texts):
             if others[0].text is None and not any("=" in text or text == ANY for text in others[0].texts):
                 break
             self.set_for_program(others[0], always=True)
@@ -115,37 +124,74 @@ class Starters(Shells):
 
     def for_each(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
         """``xargs`` and ``find``, which start a program with words that they read or find."""
+        if name != "xargs":
+            return self.find(name, arguments, given)
+        found = options(name, self.shown(arguments))
+        marks = [text or "{}" for letter, _, text in found.given if letter in "Ii"]
+        if not found.known or any(ANY in mark for mark in marks) or found.texts("I").count(None):
+            raise UnreadableError("an option that is not known")
+        if not found.others:
+            return either(edited(given), NOTHING)
+        appends = not marks or not set("nLl").isdisjoint(found.letters)
+        has_file = "a" in found.letters
+        extra = edited(self.descriptor() if has_file else given)
+        command = arguments[found.others[0] :]
+        return self.start_with(command, marks, extra, given if has_file else NOTHING, appends=appends)
+
+    def find(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
+        """``find`` and ``fd``. Each command ends at a word ``;``, or at ``+`` behind ``{}``."""
         words = [one.text for one in arguments]
-        output, marks, appends = NOTHING, ["{}", "{/}", "{//}", "{.}", "{/.}"], True
-        if name == "xargs":
-            found = options(name, self.shown(arguments))
-            marks = [text or "{}" for letter, _, text in found.given if letter in "Ii"]
-            if not found.known or any(ANY in mark for mark in marks) or found.texts("I").count(None):
-                raise UnreadableError("an option that is not known")
-            appends = not marks or not set("nLl").isdisjoint(found.letters)
-            extra = edited(self.descriptor() if "a" in found.letters else given)
-            at = found.others[0] if found.others else len(words)
-        else:
-            extra = either(self.stored(), OPEN)
-            starts = [at for at, word in enumerate(words) if word in ("-exec", "-execdir", "-ok", "-okdir", "-x", "-X")]
-            at = starts[0] + 1 if starts else len(words)
-            output = self.unknown(name, arguments[: at or None], words[:at], NOTHING)
-        if at >= len(words):
-            return either(edited(given), NOTHING) if name == "xargs" else output
-        rest = list(arguments[at:])
-        if any(SHELL.fullmatch(word.rpartition("/")[2]) for word in words[at:] if word):
-            filled = [word for word in words[at:] if word and any(mark in word for mark in marks or ["{}"])]
-            if any(map(evaluates, filled)):
-                self.expose(extra)
-            if any(word in filled for word in code_words(words[at:])):
-                self.in_shell("", (), NOTHING, functools.partial(self.run_filled, extra))
+        found, outside, extra, at = [], [], either(self.stored(), OPEN), 0
+        while at < len(words):
+            outside.append(arguments[at])
+            at += 1
+            if words[at - 1] not in ("-exec", "-execdir", "-ok", "-okdir", "-x", "-X"):
+                continue
+            start = at
+            while at < len(words) and words[at] != ";" and (words[at] != "+" or words[at - 1] != "{}"):
+                at += 1
+            if at > start:
+                found.append(self.start_with(arguments[start:at], _FOUND, extra, given, appends=True))
+        found.append(self.started(outside, given))
+        return either(self.unknown(name, outside, [one.text for one in outside], NOTHING), *found)
+
+    def start_with(
+        self, command: Sequence[Argument], marks: Sequence[str], extra: Held, given: Held, *, appends: bool
+    ) -> Held:
+        """A program starts *command* again and again, with texts that hold *extra* in the place of the *marks*."""
+        rest = list(command)
+        if any(SHELL.fullmatch((one.text or "").rpartition("/")[2]) for one in command):
+            self.fill_shell(command, marks or ["{}"], extra)
             self.mark("shifts all")
         else:
             rest = [self.filled(one, marks, extra) for one in rest]
         if appends or "shifts all" in self.marks:
             rest.append(Argument(frozenset({ANY}), extra, True))
-        result = either(*(self.program(text, rest[1:], NOTHING) for text in sorted(rest[0].texts)))
-        return repeated(result) if name == "xargs" else either(repeated(result), output)
+        return repeated(either(*(self.program(text, rest[1:], given) for text in sorted(rest[0].texts))))
+
+    def fill_shell(self, arguments: Sequence[Argument], marks: Sequence[str], extra: Held) -> None:
+        """A program puts a text that holds *extra* in the place of each of the *marks* in words that start a shell.
+
+        Behind its code a shell takes the words as arguments. In front of the code they can be options or a file.
+        """
+        words = [one.text for one in arguments]
+        filled = [at for at, word in enumerate(words) if word and any(mark in word for mark in marks)]
+        if any(evaluates(words[at] or "") for at in filled):
+            self.expose(extra)
+        shells = places_of_code(words)
+        for at in filled:
+            start, place, is_code = max((one for one in shells if one[0] < at), default=(at, at, False))
+            behind = [text for one in arguments[at + 1 :] for text in one.texts if not is_value(one.held)]
+            is_option = not is_code and at == place and any(ANY in text or evaluates(text) for text in behind)
+            if at < place or start == at or is_option:
+                raise UnreadableError("a word in front of a shell or of its code")
+            if at == place:
+                run = self.run_filled if is_code else self.run_found
+                self.in_shell("", (), NOTHING, functools.partial(run, extra))
+
+    def run_found(self, extra: Held) -> Held:
+        """A shell runs the file with a name that holds *extra*."""
+        return self.run_file([Argument(frozenset({ANY}), extra)])
 
     def run_filled(self, extra: Held) -> Held:
         """A shell runs code with a text that holds *extra* in it."""
