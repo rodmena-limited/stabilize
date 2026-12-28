@@ -382,6 +382,7 @@ class Builtins(Programs):
         if held.keys:
             self.grow(self.pieces, "exported", held)
         texts = [text for one in arguments for text in one.texts]
+        self.mark(*(f"enters {text}" for text in texts))
         if any("/proc" in text for text in texts):
             raise UnreadableError("the directory of a process")
         is_known = all(text and text != "-" and ANY not in text for text in texts)

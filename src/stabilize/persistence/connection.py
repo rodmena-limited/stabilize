@@ -23,6 +23,7 @@ from stabilize.persistence.connect_errors import ATTRIBUTE, CONNECT_ARGUMENT, Co
 from stabilize.persistence.floors import require_sqlite_floor
 from stabilize.persistence.network_options import network_options
 from stabilize.persistence.pool_options import DEFAULT_POOL_OPTIONS, PoolOptions
+from stabilize.persistence.pool_recovery import begin_attempts
 from stabilize.persistence.pool_timeouts import EXPECTED_ATTRIBUTE, expected_timeouts, merged_options
 from stabilize.persistence.worker_tag import worker_application_name
 
@@ -164,6 +165,8 @@ class ConnectionManager(metaclass=SingletonMeta):
                     "open": True,
                     "kwargs": kwargs,
                     "connection_class": engine_connection_class(),
+                    "reconnect_timeout": resolved.reconnect_timeout,
+                    "reconnect_failed": begin_attempts,
                 }
                 libpq_options = merged_options(resolved, kwargs, connection_string)
                 if libpq_options is not None:

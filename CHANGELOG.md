@@ -4,7 +4,7 @@
 
 An independent audit of 0.41.0 confirmed 32 faults in security, tenant separation, recovery, flow control and
 operation. This release fixes them, or states in the guides what stays as it is, and it fixes the related faults that
-came up on the way (#161 to #175). **Read the upgrade notes first.** Several defaults are stricter, and a workflow that
+came up on the way (#161 to #177). **Read the upgrade notes first.** Several defaults are stricter, and a workflow that
 relied on an old one ends `TERMINAL` with an error that names the setting. No schema change is needed.
 
 ### Upgrade notes
@@ -179,6 +179,9 @@ three processors in one process, 25 small workflows on PostgreSQL took 105 s. Th
 - **Lost network paths.** A statement whose server has gone fails after about a minute. It took about fifteen.
 - **Failed polls.** The processor waits longer after each failed poll, up to 5 s, and logs the traceback once.
 - **Locks.** The lock of a limited pipeline follows `PoolOptions.lock_timeout`. It was always 30 s.
+- **After an outage (#177, reported by pdfapi).** A pool finds a PostgreSQL server that has come back within about 5 s.
+  The pauses between its attempts doubled up to 128 s, and a worker had no connection for that long. The new field
+  `PoolOptions.reconnect_timeout` sets the length of one series of attempts, which is 10 s by default.
 - **Speed next to the database.** 0.40.0 and 0.41.0 used more CPU time than 0.38.0 there. The engine measures the distance of
   each connection and sends `BEGIN` on its own when the server is near. In one local run the throughput was 1.07 times that
   of 0.38.0, and with 20 ms added it was that of 0.41.0.

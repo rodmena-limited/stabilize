@@ -16,6 +16,8 @@ from stabilize.models.status import WorkflowStatus as S
 from stabilize.tasks.shell_placeholders import PlaceholderError, fill
 from tests.test_shell_reach import run, runs_unchecked
 
+WORKER = {"PATH": "/opt/venv/bin:/usr/local/bin:/usr/bin:/bin", "HOME": "/home/app", "LANG": "C.UTF-8", "TZ": "UTC"}
+
 
 def _cases(name: str) -> list[Any]:
     lines = (Path(__file__).parent / "shell_commands" / f"{name}.txt").read_text(encoding="utf-8").splitlines()
@@ -38,13 +40,14 @@ def test_a_hidden_command_does_not_run(command: str, value: str, tmp_path: Path)
 @pytest.mark.parametrize(("command", "value"), _cases("evaluated_with_more_programs"))
 def test_a_value_for_more_programs_is_refused(command: str, value: str) -> None:
     with pytest.raises(PlaceholderError):
-        fill(command, {"v": value})
+        fill(command, {"v": value}, "bash", WORKER)
 
 
+@pytest.mark.parametrize("environment", [{}, WORKER], ids=["bare", "worker"])
 @pytest.mark.parametrize(("command", "value"), _cases("usual"))
-def test_a_usual_command_takes_its_value(command: str, value: str) -> None:
-    assert fill(command, {"v": value})
+def test_a_usual_command_takes_its_value(command: str, value: str, environment: dict[str, str]) -> None:
+    assert fill(command, {"v": value}, "bash", environment)
 
 
 def test_the_lists_are_not_empty() -> None:
-    assert [len(_cases(name)) for name in ("evaluated", "evaluated_with_more_programs", "usual")] >= [500, 40, 60]
+    assert [len(_cases(name)) for name in ("evaluated", "evaluated_with_more_programs", "usual")] >= [600, 40, 160]

@@ -1,4 +1,4 @@
-"""A TCP proxy that can stop passing data on, and a server that refuses each connection as PostgreSQL would."""
+"""A TCP proxy that can stop passing data on or go away, and a server that refuses connections as PostgreSQL would."""
 
 from __future__ import annotations
 
@@ -16,22 +16,30 @@ class StallingProxy:
 
     def __init__(self, host: str, port: int) -> None:
         self._target = (host, port)
-        self._stop = threading.Event()
         self._moves = threading.Event()
         self._moves.set()
         self._sockets: list[socket.socket] = []
-        self._listener = socket.create_server(("127.0.0.1", 0))
-        self._listener.settimeout(0.1)
-        self.port = self._listener.getsockname()[1]
+        self.port = 0
         self.connections = 0
-        self._thread = threading.Thread(target=self._accept, daemon=True)
-        self._thread.start()
+        self.arrive()
 
     def stall(self) -> None:
         self._moves.clear()
 
     def resume(self) -> None:
         self._moves.set()
+
+    def arrive(self) -> None:
+        self._stop = threading.Event()
+        self._listener = socket.create_server(("127.0.0.1", self.port))
+        self._listener.settimeout(0.1)
+        self.port = self._listener.getsockname()[1]
+        self._thread = threading.Thread(target=self._accept, daemon=True)
+        self._thread.start()
+
+    def leave(self) -> None:
+        self.close()
+        self._sockets.clear()
 
     def close(self) -> None:
         self._stop.set()

@@ -53,6 +53,15 @@ def can_be_file(text: str, written: str) -> bool:
     return can_be(one, other) if is_known(other) else _begins_alike(one, other)
 
 
+def reaches(text: str, directory: str) -> bool:
+    """Whether the path *text* can be *directory*, or can lead into it or to a directory above it."""
+    known = _MARKED.split(text)[0]
+    if known != text:
+        return directory.startswith(known) or known.startswith(f"{directory}/")
+    path = f"{text.rstrip('/')}/"
+    return ".." in text or path.startswith(f"{directory}/") or (text[:1] == "/" and directory.startswith(path))
+
+
 def _begins_alike(one: str, other: str) -> bool:
     before, after = (_MARKED.split(text)[0] for text in (one, other))
     return before.startswith(after) or after.startswith(before)

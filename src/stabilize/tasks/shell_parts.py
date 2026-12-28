@@ -14,6 +14,10 @@ class UnreadableError(Exception):
     """The command has a form that the reader does not take."""
 
 
+class EndlessError(UnreadableError):
+    """Following the texts of the command takes too many steps."""
+
+
 class Part(NamedTuple):
     """A piece of a word: a text, a value, code from elsewhere, or an expansion.
 

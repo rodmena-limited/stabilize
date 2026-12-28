@@ -39,7 +39,7 @@ _COMPARES = re.compile(r"-(?:eq|ne|lt|le|gt|ge)")
 _HANDLER = "command_not_found_handle"
 _LOOPS = ("while", "until", "for", "for ((")
 _CAPTURES_DIGITS = re.compile(r"[^()]*(?:\((?:\[0-9\]|\[\[:digit:\]\])[+*]?\)[^()]*)+")
-_MOST_LISTS, _MOST_ROUNDS = 24, 40
+_MOST_ROUNDS = 40
 
 
 class Flow(Codes):
@@ -49,7 +49,7 @@ class Flow(Codes):
         self.main = script
         if "SHELLOPTS" in self.environment:
             self.mark("traced", "all exported")
-        for _ in range(_MOST_ROUNDS):
+        for self.round in range(1, _MOST_ROUNDS + 1):
             self.changed, self.exposed, self.time = False, [], 0
             self.settled, self.certain = self.environment.keys().isdisjoint(UNSETTLING), set()
             self.run(script, OPEN)
@@ -61,6 +61,7 @@ class Flow(Codes):
         """What the commands of *script* print, and what they write as errors."""
         outputs, errors = [], []
         for pipeline in script:
+            self.step()
             if not self.fixed:
                 self.time += 1
             if pipeline.background:
@@ -267,6 +268,7 @@ class Flow(Codes):
             ), given
         outputs, errors = [], []
         for arguments in self.arguments(command.words):
+            self.step()
             output, error = self.call(arguments, given)
             outputs.append(output)
             errors.append(error)
@@ -314,21 +316,16 @@ class Flow(Codes):
 
     def remember_list(self, name: str, arguments: tuple[Argument, ...], *, more: bool) -> None:
         """Keep the words of a list. In a loop or in a function it can grow any number of times."""
-        lists = self.lists.setdefault(name, {})
         shown = tuple(item._replace(word=()) for item in arguments)
-        time = LATEST if self.anytime else self.time
         found = [shown]
         if more and (self.anytime or self.fixed):
             shown = (Argument(frozenset({ANY}), either(*(one.held for one in arguments)), True),)
         if more:
-            before = [one for at, known in lists.items() if at < time for one in known]
+            time = LATEST if self.anytime else self.time
+            before = [one for at, known in self.lists.get(name, {}).items() if at < time for one in known]
             found = [(*one, *shown) for one in before or [()]]
         for one in found:
-            if one not in lists.setdefault(time, []):
-                lists[time].append(one)
-                self.changed = True
-        if sum(map(len, lists.values())) > _MOST_LISTS:
-            raise UnreadableError("too many lists")
+            self.keep_list(name, one)
 
     def call(self, arguments: tuple[Argument, ...], given: Held) -> tuple[Held, Held]:
         """The command *arguments*, whose first word can be one of several names."""

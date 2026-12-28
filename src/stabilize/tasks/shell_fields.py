@@ -4,18 +4,17 @@ from __future__ import annotations
 
 import re
 from itertools import product
+from math import prod
 from typing import TYPE_CHECKING
 
 from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, Held, edited, either, together
 from stabilize.tasks.shell_names import ANY, Argument
 from stabilize.tasks.shell_parts import TEXT, VARIABLE, Part, Word, constant
-from stabilize.tasks.shell_spelled import SHOWN, WILDCARD
+from stabilize.tasks.shell_spelled import MOST_LISTS, SHOWN, WILDCARD
 from stabilize.tasks.shell_texts import Texts
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
-
-MOST_LISTS = 24
 
 
 class Fields(Texts):
@@ -25,10 +24,7 @@ class Fields(Texts):
     def arguments(self, words: Sequence[Word]) -> list[tuple[Argument, ...]]:
         """The lists of words that *words* can become."""
         choices = [self.choices(word) for word in words]
-        count = 1
-        for one in choices:
-            count *= len(one)
-        if count > MOST_LISTS:
+        if prod(map(len, choices)) > MOST_LISTS:
             choices = [one if len(one) == 1 else [(self.any_of(one),)] for one in choices]
         return [tuple(item for one in chosen for item in one) for chosen in product(*choices)]
 
@@ -79,7 +75,8 @@ class Fields(Texts):
     def split_again(self, arguments: Sequence[Argument]) -> list[tuple[Argument, ...]]:
         """The words that a shell makes of *arguments* when their variable has no quotes."""
         found = [self.words_of(one.texts, one.held, one.word) for one in arguments]
-        if any(len(one) > 1 for one in found) and len(found) > 4:
+        count = prod(map(len, found))
+        if count > MOST_LISTS or (count > 1 and len(found) > 4):
             found = [one if len(one) == 1 else [(self.any_of(one),)] for one in found]
         return [tuple(item for one in chosen for item in one) for chosen in product(*found)]
 

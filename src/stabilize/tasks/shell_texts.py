@@ -8,7 +8,7 @@ commands are read again until nothing changes.
 from __future__ import annotations
 
 import re
-from itertools import pairwise
+from itertools import pairwise, takewhile
 from typing import TYPE_CHECKING
 
 from stabilize.tasks.shell_held import (
@@ -44,9 +44,9 @@ from stabilize.tasks.shell_spelled import (
     BRACES,
     INTEGERS,
     LATEST,
-    LONGEST_TEXT,
-    MOST_TEXTS,
+    MOST_LISTS,
     NUMBERS,
+    PATH,
     POSITIONAL,
     SHOWS_ALL,
     WILDCARD,
@@ -136,7 +136,7 @@ class Texts(Spelled):
                 self.expose(argument.held)
                 if argument.held.keys or (given is not None and given.keys):
                     raise UnreadableError("a name from a value")
-                self.mark("loaded own")
+                self.mark("loaded own", "named any")
             elif "[" in text:
                 self.expose(either(of_text(text.partition("[")[2]), argument.held._replace(names=frozenset())))
                 self.add_key(text.partition("[")[0], argument.held)
@@ -216,11 +216,7 @@ class Texts(Spelled):
         """Give a text to the variable *name*. Without *listed* it can also be an element of a list."""
         name = self.references.get(name, name)
         if name in self.lists and not listed:
-            known = self.lists[name].setdefault(LATEST if self.anytime else self.time, [])
-            element = (Argument(frozenset({ANY}), held, True),)
-            if element not in known:
-                known.append(element)
-                self.changed = True
+            self.keep_list(name, (Argument(frozenset({ANY}), held, True),))
         if name in INTEGERS or f"integer {name}" in self.marks:
             self.expose(held)
         if name in PROMPTS:
@@ -230,20 +226,42 @@ class Texts(Spelled):
         if name == "IFS":
             for text in texts:
                 self.mark(f"separator {text}")
+        if name == "PATH":
+            before = self.spelled.get(name, frozenset()) | {self.environment.get(name, PATH)} if more else {""}
+            texts = frozenset(":".join(dict.fromkeys((one + text).split(":"))) for one in before for text in texts)
         if more:
             held = side_by_side([self.variables.get(name, NOTHING), held])
+        if more and name != "PATH":
+            texts = frozenset()
             self.mark(f"longer {name}")
         if f"edited {name}" in self.marks:
             held = edited(held)
         self.grow(self.variables, name, held)
         if name in self.environment or f"exported {name}" in self.marks or "all exported" in self.marks:
             self.grow(self.pieces, "exported", held)
-        old = self.spelled.get(name, frozenset())
-        texts = old if more else old | texts
-        if len(texts) > MOST_TEXTS or any(len(text) > LONGEST_TEXT for text in texts):
-            texts = frozenset({ANY})
-        if texts != old:
-            self.spelled[name] = texts
+        found = self.with_texts(name, texts)
+        if found != self.spelled.get(name, frozenset()):
+            self.spelled[name] = found
+            self.changed = True
+
+    def keep_list(self, name: str, words: tuple[Argument, ...]) -> None:
+        """The variable *name* can be the list *words*. Of too many lists only the words stay that all begin with."""
+        lists, time = self.lists.setdefault(name, {}), LATEST if self.anytime else self.time
+        known = [one for found in lists.values() for one in found]
+        many = f"many lists {name}" in self.marks
+        if not many and len(known) < MOST_LISTS:
+            if words not in lists.setdefault(time, []):
+                lists[time].append(words)
+                self.changed = True
+            return
+        self.mark(f"many lists {name}")
+        full = [one for one in (*known, words) if one]
+        same = takewhile(lambda at: not at[0].splits and all(one == at[0] for one in at), zip(*full, strict=False))
+        begins = [at[0] for at in same]
+        rest = Argument(frozenset({ANY}), either(*(item.held for one in full for item in one)), True)
+        found = {0: [*([()] if () in (*known, words) else []), (*begins, rest)]}
+        if found != lists:
+            self.lists[name] = found
             self.changed = True
 
     def prompt(self, held: Held, texts: frozenset[str], *, always: bool = True) -> None:

@@ -11,16 +11,17 @@ from itertools import product
 from typing import TYPE_CHECKING
 
 from stabilize.tasks.shell_builtins import Builtins
-from stabilize.tasks.shell_held import OPEN, Held, edited, either, is_value, together
+from stabilize.tasks.shell_held import NOTHING, OPEN, Held, edited, either, is_value, together
 from stabilize.tasks.shell_names import ANY, Argument
-from stabilize.tasks.shell_parts import CODE, TEXT, Part, UnreadableError, Word
+from stabilize.tasks.shell_parts import CODE, TEXT, EndlessError, Part, UnreadableError, Word
+from stabilize.tasks.shell_spelled import MOST_LISTS, PREFIX_ROUNDS
 from stabilize.tasks.shell_syntax import Reader
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 _NO_PLACEHOLDER = re.compile(r"(?!)")
-_MOST_CALLS = 24
+_LONGEST_CODE = 1_000_000
 
 
 class Codes(Builtins):
@@ -32,10 +33,12 @@ class Codes(Builtins):
         self.grow(self.pieces, f"arguments {function}", either(*(one.held for one in arguments)))
         shown = tuple(one._replace(word=(), splits=one.splits or self.is_pattern(one)) for one in arguments)
         calls = self.calls.setdefault(function, [])
+        if shown not in calls and (len(calls) >= MOST_LISTS or self.round > PREFIX_ROUNDS):
+            shown = (Argument(frozenset({ANY}), self.pieces.get(f"arguments {function}", NOTHING), True),)
         if shown not in calls:
             calls.append(shown)
             self.changed = True
-        if len(calls) > _MOST_CALLS or len(arguments) > 400:
+        if len(calls) > 2 * MOST_LISTS or len(arguments) > 4 * MOST_LISTS:
             raise UnreadableError("too many calls")
 
     @staticmethod
@@ -70,23 +73,30 @@ class Codes(Builtins):
             if part.kind == TEXT:
                 text += part.text
                 continue
+            if part.kind == CODE:
+                text += f"\ue000{self.codes.index(part)}\ue001"
+                continue
             texts = self.spell_part(part)
             held = self.held((part,))
             if len(texts) == 1 and not held.keys and ANY not in (only := next(iter(texts))):
                 text += only
+                if len(text) > _LONGEST_CODE:
+                    raise EndlessError("code that is too long")
                 continue
-            name = f"code {part!r}"
+            at = self.names.setdefault(repr(part), len(self.codes))
+            name = f"code {at}"
             self.grow(self.pieces, name, held)
-            code = Part(CODE, name, True)
-            if code not in self.codes:
-                self.codes.append(code)
-            text += f"\ue000{self.codes.index(code)}\ue001"
+            if at == len(self.codes):
+                self.codes.append(Part(CODE, name, True))
+            text += f"\ue000{at}\ue001"
+        self.step(len(text))
         return text
 
     def read(self, text: str) -> Held:
         """Run *text* as commands."""
         if self.level > 12:
             raise UnreadableError("code in code")
+        self.step(len(text))
         small = self.sh or "echo reads codes" in self.marks
         script = self.scripts.get(f"{small} {text}")
         if script is None:

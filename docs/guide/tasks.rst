@@ -102,8 +102,14 @@ reason. To pass such a value anyway, put it in ``env`` and check it in the comma
 Some forms the task does not read, such as a coprocess, ``select``, ``alias``, ``mapfile -C`` or ``${ cmd; }``. It
 also stops where shells read a text in different ways, for example at ``((`` in a command for ``dash``. Such a
 command takes values of letters, digits, blanks and harmless punctuation only, and the error says what the task
-could not follow. The task does not read a script file either: ``bash deploy.sh {value}`` takes any text, and the
-script has to be careful with it.
+could not follow. The same is true of a command whose texts hold each other without an end. The task does not read a
+script file either: ``bash deploy.sh {value}`` takes any text, and the script has to be careful with it. A script that
+the command itself writes and then runs is read. The task counts every text of the command as a part of such a script,
+so give it its values through ``env``.
+
+The task knows what usual programs such as ``wc``, ``tr`` or ``date`` print. It treats such a program as an unknown one
+if the command writes a file with that name, or puts a directory into ``PATH`` that it can write into, such as ``.``,
+``$PWD`` or ``/tmp``. A directory such as ``/opt/bin`` or ``$HOME/.cargo/bin`` changes nothing.
 
 These rules describe ``bash``, ``dash`` and the other shells that follow ``sh``. With ``zsh``, ``ksh`` or a
 shell the task does not know, a value with a command substitution is refused in every command. A program that
@@ -113,7 +119,9 @@ few harmless characters only.
 .. warning::
 
    A value that is code runs. ``bash -c {script}`` and ``eval {script}`` run the whole value, which can be what
-   you want. Quoting does not protect a value that stands inside code for another program, as in
+   you want. A value that the command writes into a file and then runs as a script is code in the same way.
+
+   Quoting does not protect a value that stands inside code for another program, as in
    ``sh -c "echo {value}"``, ``eval``, ``ssh``, ``trap``, ``mapfile -C`` or a here-document for ``bash`` or
    ``python3``. That program reads the value as a part of its code. Give the value as an argument, as in
    ``sh -c 'echo "$1"' _ {value}``, or through ``env``. A variable that a program runs as a command, such as

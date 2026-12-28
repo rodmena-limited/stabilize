@@ -6,6 +6,7 @@ They tell which program or builtin a word such as ``$tool`` starts.
 from __future__ import annotations
 
 import re
+from itertools import takewhile
 from typing import TYPE_CHECKING
 
 from stabilize.tasks.shell_held import EVERY, NOTHING, OPEN, Held, either
@@ -18,6 +19,7 @@ from stabilize.tasks.shell_parts import (
     VALUE,
     VARIABLE,
     Command,
+    EndlessError,
     Part,
     Script,
     Word,
@@ -53,12 +55,16 @@ _SET_BY_SHELL = (
     (re.compile("BASH_.*|FUNCNAME|DIRSTACK|MAPFILE|REPLY|OPTARG|HOSTNAME|HOSTTYPE|MACHTYPE|OSTYPE"), ANY),
 )
 WILDCARD = re.compile(r"[*?\[]")
+PATH = "/usr/bin:/bin"
+_BUILTIN = ("echo", "printf", "command", "type")
 BRACES = re.compile(r"\{.*(?:,|\.\.).*\}", re.DOTALL)
-MOST_TEXTS = 40
+MOST_TEXTS, MOST_LISTS = 40, 100
+EXACT_ROUNDS, PREFIX_ROUNDS = 5, 12
 _MASKED = {code: 0xE100 + code for code in range(1, 128) if not chr(code).isalnum()}
 SHOWN = {hidden: code for code, hidden in _MASKED.items()}
 LONGEST_TEXT = 4000
 LATEST = 1 << 60
+MOST_STEPS, STEP = 40_000, 64
 
 
 class Spelled:
@@ -81,6 +87,9 @@ class Spelled:
         self.codes: list[Part] = []
         self.exposed: list[Held] = []
         self.scripts: dict[str, Script] = {}
+        self.names: dict[str, int] = {}
+        self.steps = 0
+        self.round = 0
         self.seen: dict[str, None] = {}
         self.running = False
         self.level = 0
@@ -95,6 +104,12 @@ class Spelled:
         self.function = ""
         self.input = OPEN
 
+    def step(self, length: int = 0) -> None:
+        """Count a command or a text of *length* characters. Texts of a command that hold each other can be endless."""
+        self.steps += 1 + length // STEP
+        if self.steps > MOST_STEPS:
+            raise EndlessError("too many texts")
+
     def grow(self, where: dict[str, Held], name: str, held: Held) -> None:
         old = where.get(name, NOTHING)
         new = either(old, held)
@@ -107,6 +122,34 @@ class Spelled:
         if not self.marks.issuperset(marks):
             self.marks.update(marks)
             self.changed = True
+
+    def with_texts(self, name: str, texts: frozenset[str]) -> frozenset[str]:
+        """The texts that the variable *name* can be when it can also be one of *texts*.
+
+        A text can be made of an earlier one, as in ``PATH="/bin:$PATH"``, and these have no end. After some rounds the
+        beginning of such a text stands for all texts that begin with it.
+        """
+        old = self.spelled.get(name, frozenset())
+        if f"many {name}" in self.marks:
+            return old
+        new = texts - old
+        if old and self.round > EXACT_ROUNDS:
+            new = frozenset(self.beginning(text, old) for text in new if not self.is_covered(text, old))
+        if len(old | new) > MOST_TEXTS or any(len(text) > LONGEST_TEXT for text in new):
+            self.mark(f"many {name}")
+            return frozenset({ANY})
+        return old | new
+
+    @staticmethod
+    def is_covered(text: str, known: frozenset[str]) -> bool:
+        return any(one.endswith(ANY) and text.startswith(one.removesuffix(ANY)) for one in known)
+
+    def beginning(self, text: str, known: frozenset[str]) -> str:
+        """The longest beginning that *text* shares with one of *known*, followed by anything."""
+        if self.round > PREFIX_ROUNDS:
+            return ANY
+        shared = (takewhile(lambda at: at[0] == at[1], zip(text, one, strict=False)) for one in known)
+        return max(("".join(char for char, _ in one) for one in shared), key=len).rstrip(ANY) + ANY
 
     def shifts(self) -> bool:
         """Whether ``$1`` and so on can stand for later arguments of a call."""
@@ -135,7 +178,7 @@ class Spelled:
             return frozenset({ANY})
         texts = set(self.spelled.get(name, ()))
         if self.anytime or name not in self.certain:
-            texts.add(self.environment.get(name, ""))
+            texts.add(self.environment.get(name, PATH if name == "PATH" else ""))
         if "loaded" in self.marks and name not in self.environment:
             texts.add(LOADED)
         texts |= {text for known, text in _SET_BY_SHELL if known.fullmatch(name)}
@@ -162,7 +205,7 @@ class Spelled:
             if masked and (part.quoted or part.kind == TEXT):
                 options = frozenset(text.translate(_MASKED) for text in options)
             if len(found) * len(options) > MOST_TEXTS:
-                return frozenset({ANY})
+                options = frozenset({ANY})
             found = {one + other for one in found for other in options}
         return frozenset(found)
 
@@ -179,7 +222,8 @@ class Spelled:
             if part.operator == "":
                 return self.spell_variable(part.text)
             if part.operator in ("-", ":-", "=", ":="):
-                return self.spell_variable(part.text) | self.spell(part.word)
+                texts = self.spell_variable(part.text)
+                return (texts - {""} if part.operator[0] == ":" else texts) | self.spell(part.word)
             if part.operator in ("+", ":+"):
                 return self.spell(part.word) | {""}
         return frozenset({ANY})
@@ -209,7 +253,8 @@ class Spelled:
             if any(redirect.descriptor != "2" for redirect in command.redirects) or None in words or name is None:
                 return frozenset({ANY})
             rest = [word or "" for word in words[1:]]
-            if f"function {name}" in self.marks or self.is_own(name) or WILDCARD.search("".join(rest)):
+            is_other = f"function {name}" in self.marks or (name not in _BUILTIN and self.is_own(name))
+            if is_other or WILDCARD.search("".join(rest)):
                 return frozenset({ANY})
             if BRACES.search("".join(rest)) or "~" in "".join(rest) or "\\" in "".join(rest):
                 return frozenset({ANY})

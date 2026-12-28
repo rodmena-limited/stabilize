@@ -11,7 +11,7 @@ from stabilize.tasks.shell_fields import Fields
 from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, OPEN, Held, either, is_value
 from stabilize.tasks.shell_names import ANY, Argument
 from stabilize.tasks.shell_outputs import options
-from stabilize.tasks.shell_parts import PROCESS, VALUE, UnreadableError
+from stabilize.tasks.shell_parts import PROCESS, VALUE, EndlessError, UnreadableError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -155,6 +155,8 @@ class Shells(Fields):
             for text in dict.fromkeys(form for seen in list(self.seen) for form in (seen, *decoded_once(seen))):
                 try:
                     found.append(self.read(text))
+                except EndlessError:
+                    raise
                 except UnreadableError:
                     self.anytime, self.function, self.fixed, self.input, self.level = state
                     if EVALUATES.search(text):

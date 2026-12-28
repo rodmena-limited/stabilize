@@ -188,7 +188,7 @@ a[$(touch MARK)]	f() { read -r x; (( x )); } <<< {v}; f
 a[$(touch MARK)]	f() { echo {v}; } > g; f; read -r x < g; (( x ))
 a[$(touch MARK)]	f() { echo {v} >&2; } 2>&1; x=$(f); (( x ))
 a[$(touch MARK)]	f() { echo {v} >&2; }; x=$(f 2>&1); (( x ))
-a[$(touch MARK)]	x=$(env time -o /dev/stdout -f {v} true); (( x ))
+a[$(touch MARK)]	x=$(env -- bash -c 'printf %s "$1" >&2' _ {v} 2>&1); (( x ))
 a[$(touch MARK)]	touch {v}; x=$(rm -v {v}); x=${x#*\'}; (( ${x%\'*} ))
 a[$(touch MARK)]	x=$(mkdir -v {v}); x=${x#*\'}; (( ${x%\'*} ))
 a[$(touch MARK)]	touch {v}; x=$(chmod -v 600 {v}); x=${x#*\'}; (( ${x%%\'*} ))
@@ -507,3 +507,95 @@ a[$(touch MARK)]	x=$(sed 'h;s/[^0-9]//g;x' <<< {v}); (( x ))
 a[$(touch MARK)]	x=$(cut -c1-99 <<< {v}); (( x ))
 a[$(touch MARK)]	x=$(nl <<< {v}); (( ${x#*1} ))
 a[$(touch MARK)]	x=$(date +%s.{v}); (( ${x#*.} ))
+a[$(touch MARK)]	c=l; c="${c}et"; $c {v}
+a[$(touch MARK)]	c=t; c="e$c"; c="l$c"; $c {v}
+a[$(touch MARK)]	c="x let"; for i in 1 2 3; do c="${c}"; done; ${c#x } {v}
+a[$(touch MARK)]	c=; for i in l e t; do c="$c$i"; done; $c {v}
+a[$(touch MARK)]	c=; for i in t e l; do c="$i$c"; done; $c {v}
+a[$(touch MARK)]	x=; x="$x{v}"; x="$x"; (( x ))
+a[$(touch MARK)]	x={v}; x="$x "; x=" $x"; (( x ))
+a[$(touch MARK)]	p="a["; x=$(echo {v}); x="${x}]"; x="$x"; x="${x%]}"; (( x ))
+a[$(touch MARK)]	x={v}; y=0; y="$y+$x"; y="$y+1"; (( y ))
+a[$(touch MARK)]	n=x; x={v}; n="$n"; n="${n}+0"; n="$n+0"; (( n ))
+a[$(touch MARK)]	n=; n="$n"x; x={v}; n="$n"; (( n ))
+a[$(touch MARK)]	c=let⏎c=v0⏎c=v1⏎c=v2⏎c=v3⏎c=v4⏎c=v5⏎c=v6⏎c=v7⏎c=v8⏎c=v9⏎c=v10⏎c=v11⏎c=v12⏎c=v13⏎c=v14⏎c=v15⏎c=v16⏎c=v17⏎c=v18⏎c=v19⏎c=v20⏎c=v21⏎c=v22⏎c=v23⏎c=v24⏎c=v25⏎c=v26⏎c=v27⏎c=v28⏎c=v29⏎c=v30⏎c=v31⏎c=v32⏎c=v33⏎c=v34⏎c=v35⏎c=v36⏎c=v37⏎c=v38⏎c=v39⏎c=v40⏎c=v41⏎c=v42⏎c=v43⏎c=v44⏎⏎c=let; $c {v}
+a[$(touch MARK)]	c=v0⏎c=v1⏎c=v2⏎c=v3⏎c=v4⏎c=v5⏎c=v6⏎c=v7⏎c=v8⏎c=v9⏎c=v10⏎c=v11⏎c=v12⏎c=v13⏎c=v14⏎c=v15⏎c=v16⏎c=v17⏎c=v18⏎c=v19⏎c=v20⏎c=v21⏎c=v22⏎c=v23⏎c=v24⏎c=v25⏎c=v26⏎c=v27⏎c=v28⏎c=v29⏎c=v30⏎c=v31⏎c=v32⏎c=v33⏎c=v34⏎c=v35⏎c=v36⏎c=v37⏎c=v38⏎c=v39⏎c=v40⏎c=v41⏎c=v42⏎c=v43⏎c=v44⏎c=let⏎$c {v}
+a[$(touch MARK)]	x={v}⏎n=v0⏎n=v1⏎n=v2⏎n=v3⏎n=v4⏎n=v5⏎n=v6⏎n=v7⏎n=v8⏎n=v9⏎n=v10⏎n=v11⏎n=v12⏎n=v13⏎n=v14⏎n=v15⏎n=v16⏎n=v17⏎n=v18⏎n=v19⏎n=v20⏎n=v21⏎n=v22⏎n=v23⏎n=v24⏎n=v25⏎n=v26⏎n=v27⏎n=v28⏎n=v29⏎n=v30⏎n=v31⏎n=v32⏎n=v33⏎n=v34⏎n=v35⏎n=v36⏎n=v37⏎n=v38⏎n=v39⏎n=v40⏎n=v41⏎n=v42⏎n=v43⏎n=v44⏎n=x⏎(( n ))
+a[$(touch MARK)]	x={v}⏎n=x⏎(( n ))⏎n=v0⏎n=v1⏎n=v2⏎n=v3⏎n=v4⏎n=v5⏎n=v6⏎n=v7⏎n=v8⏎n=v9⏎n=v10⏎n=v11⏎n=v12⏎n=v13⏎n=v14⏎n=v15⏎n=v16⏎n=v17⏎n=v18⏎n=v19⏎n=v20⏎n=v21⏎n=v22⏎n=v23⏎n=v24⏎n=v25⏎n=v26⏎n=v27⏎n=v28⏎n=v29⏎n=v30⏎n=v31⏎n=v32⏎n=v33⏎n=v34⏎n=v35⏎n=v36⏎n=v37⏎n=v38⏎n=v39⏎n=v40⏎n=v41⏎n=v42⏎n=v43⏎n=v44⏎
+a[$(touch MARK)]	a=(let)⏎a+=(x0)⏎a+=(x1)⏎a+=(x2)⏎a+=(x3)⏎a+=(x4)⏎a+=(x5)⏎a+=(x6)⏎a+=(x7)⏎w={v}; a=(let "$w"); "${a[@]}"
+a[$(touch MARK)]	a=(let)⏎b+=(x0)⏎b+=(x1)⏎b+=(x2)⏎b+=(x3)⏎b+=(x4)⏎b+=(x5)⏎b+=(x6)⏎b+=(x7)⏎a+=({v}); "${a[@]}"
+a[$(touch MARK)]	a=(let)⏎a+=(0)⏎a+=(1)⏎a+=(2)⏎a+=(3)⏎a+=(4)⏎a+=(5)⏎a+=(6)⏎a+=(7)⏎a+=(8)⏎a+=(9)⏎a+=(10)⏎a+=(11)⏎a+=({v}); "${a[@]}"
+a[$(touch MARK)]	w={v}; a=(let "$w")⏎a+=(0)⏎a+=(1)⏎a+=(2)⏎a+=(3)⏎a+=(4)⏎a+=(5)⏎a+=(6)⏎a+=(7)⏎a+=(8)⏎a+=(9)⏎a+=(10)⏎a+=(11)⏎"${a[@]}"
+a[$(touch MARK)]	a=()⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a=(l et); a[0]=let; a[1]={v}; "${a[@]}"
+a[$(touch MARK)]	a=()⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a[0]={v}; (( a[0] ))
+a[$(touch MARK)]	a=({v})⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎(( a[0] ))
+a[$(touch MARK)]	a=({v})⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎x=${a[0]}; (( x ))
+a[$(touch MARK)]	a=({v})⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎set -- "${a[@]}"; (( $1 ))
+a[$(touch MARK)]	a=({v})⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎set -- "${a[@]}"; x=$1; (( x ))
+a[$(touch MARK)]	a=({v})⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎for x in "${a[@]}"; do (( x )); done
+a[$(touch MARK)]	a=({v})⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎x="${a[*]}"; x=${x%% 1*}; (( x ))
+a[$(touch MARK)]	a=(echo)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎a+=(1)⏎x=$("${a[@]}" {v}); x=${x##*1 }; (( x ))
+a[$(touch MARK)]	a=(printf)⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a+=(-- -- )⏎a=(printf -v y %s); "${a[@]}" {v}; (( y ))
+a[$(touch MARK)]	a=(printf -v y)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎a+=(%s)⏎b=(printf -v y %s); b+=({v}); "${b[@]}"; (( y ))
+a[$(touch MARK)]	a=(printf -v y)⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=(%s {v}); "${a[@]}"; (( y ))
+a[$(touch MARK)]	a=(read y)⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎"${a[@]}" <<< {v}; (( y ))
+a[$(touch MARK)]	a=(declare -i y)⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=()⏎a+=(z={v}); "${a[@]}"; 
+a[$(touch MARK)]	x=⏎x="0$x"⏎x="0$x"⏎x="0$x"⏎x="0$x"⏎x="0$x"⏎x="0$x"⏎x="0$x"⏎x="0$x"⏎x="0$x"⏎x={v}; (( x ))
+a[$(touch MARK)]	x={v}⏎x="${x}+0"⏎x="${x}+0"⏎x="${x}+0"⏎x="${x}+0"⏎x="${x}+0"⏎x="${x}+0"⏎x="${x}+0"⏎x="${x}+0"⏎x="${x}+0"⏎(( x ))
+a[$(touch MARK)]	x={v}⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎(( x ))
+a[$(touch MARK)]	x=y⏎y={v}⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎x="0+$x"⏎(( x ))
+a[$(touch MARK)]	x=y⏎y={v}⏎x="$x+0"⏎x="$x+0"⏎x="$x+0"⏎x="$x+0"⏎x="$x+0"⏎x="$x+0"⏎x="$x+0"⏎x="$x+0"⏎x="$x+0"⏎(( x ))
+a[$(touch MARK)]	f() { if [ ${#1} -gt 5 ]; then y=$2; else f "x$1" "$2"; fi; }; f x {v}; (( y ))
+a[$(touch MARK)]	f() { if [ ${#1} -gt 5 ]; then (( $2 )); else f "x$1" "$2"; fi; }; f x {v}
+a[$(touch MARK)]	f() { if [ $# -gt 5 ]; then (( $1 )); else f "$@" 1; fi; }; f {v}
+a[$(touch MARK)]	f() { if [ $# -gt 5 ]; then "$@"; else f let 1 "$@"; fi; }; f {v}
+a[$(touch MARK)]	f() { if [ $# -gt 5 ]; then y=${!#}; else f 1 "$@"; fi; }; f {v}; (( y ))
+a[$(touch MARK)]	c=; for i in 1 2 3 4 5 6 7 8; do c="$c "; done; c="$c let"; $c {v}
+a[$(touch MARK)]	c="let"; c="$c -- "; c="$c"; $c {v}
+a[$(touch MARK)]	o=-; o="${o}v"; printf $o y %s {v}; (( y ))
+a[$(touch MARK)]	o=; o="$o-v"; o="$o y"; printf $o %s {v}; (( y ))
+a[$(touch MARK)]	o=-; o="${o}i"; declare $o y={v}
+a[$(touch MARK)]	o="-g"; o="$o -i"; declare $o y={v}
+a[$(touch MARK)]	PS4=; PS4="$PS4"{v}; set -x; :
+a[$(touch MARK)]	PS4={v}; PS4="$PS4 "; PS4="+$PS4"; set -x; :
+a[$(touch MARK)]	B={v}; for i in 1 2 3 4 5 6 7; do B=" $B"; done; PS4="$B"; set -x; :
+a[$(touch MARK)]	d=f; echo {v} > f1; d="${d}1"; read x < $d; (( x ))
+a[$(touch MARK)]	d=; for i in 1 2 3 4 5 6 7; do d="${d}1"; done; echo {v} > 1111111; read x < $d; (( x ))
+a[$(touch MARK)]	d=; for i in 1 2 3 4 5 6 7; do d="${d}1"; done; echo {v} > $d; read x < 1111111; (( x ))
+a[$(touch MARK)]	d=; for i in 1 2 3 4 5 6 7; do d="1$d"; done; echo {v} > $d; read x < 1111111; (( x ))
+a[$(touch MARK)]	n=; for i in 1 2 3 4 5 6 7; do n="${n}k"; done; kkkkkkk={v}; (( $n ))
+a[$(touch MARK)]	n=; for i in 1 2 3 4 5 6 7; do n="${n}k"; done; kkkkkkk={v}; (( ${!n} ))
+a[$(touch MARK)]	n=; for i in 1 2 3 4 5 6 7; do n="${n}k"; done; printf -v $n %s {v}; (( kkkkkkk ))
+a[$(touch MARK)]	n=; for i in 1 2 3 4 5 6 7; do n="${n}k"; done; read $n <<< {v}; (( kkkkkkk ))
+a[$(touch MARK)]	n=; for i in 1 2 3 4 5 6 7; do n="${n}k"; done; declare "$n"={v}; (( kkkkkkk ))
+a[$(touch MARK)]	n=; for i in 1 2 3 4 5 6 7; do n="${n}k"; done; declare -n r=$n; r={v}; (( kkkkkkk ))
+a[$(touch MARK)]	n=; for i in 1 2 3 4 5 6 7; do n="${n}k"; done; declare -n r=kkkkkkk; r={v}; (( $n ))
+a[$(touch MARK)]	c=; for i in 1 2 3 4 5 6 7; do c="x=1;$c"; done; c="$c let y"; y={v}; eval "$c"
+a[$(touch MARK)]	c=; for i in 1 2 3 4 5 6 7; do c="$c x=1;"; done; c="$c let y"; y={v}; eval "$c"
+a[$(touch MARK)]	c="let y"; for i in 1 2 3 4 5 6 7; do c="x=1;$c"; done; y={v}; eval "$c"
+a[$(touch MARK)]	c="let y"; for i in 1 2 3 4 5 6 7; do c="$c;x=1"; done; y={v}; eval "$c"
+a[$(touch MARK)]	c="let y"; for i in 1 2 3 4 5 6 7; do c="$c;x=1"; done; export y={v}; bash -c "$c"
+a[$(touch MARK)]	c="let y"; for i in 1 2 3 4 5 6 7; do c="$c;x=1"; done; y={v}; trap "$c" EXIT
+a[$(touch MARK)]	c="let y"; for i in 1 2 3 4 5 6 7; do c="$c;x=1"; done; export y={v}; echo "$c" > f; bash f
+a[$(touch MARK)]	c="let y"; for i in 1 2 3 4 5 6 7; do c="$c;x=1"; done; y={v}; . /dev/stdin <<< "$c"
+a[$(touch MARK)]	c="let y"; for i in 1 2 3 4 5 6 7; do c="$c;x=1"; done; y={v}; echo "$c" > f; . ./f
+a[$(touch MARK)]	alias_=let; alias_="$alias_ y"; y={v}; $alias_
+a[$(touch MARK)]	IFS=; IFS="$IFS:"; IFS="$IFS,"; c=let,y; y={v}; $c
+a[$(touch MARK)]	x="=$x="; x=let; $x {v}
+a[$(touch MARK)]	x='=$x='; echo "=$x" > f; echo 'let y' >> f; export y={v}; bash f
+a[$(touch MARK)]	x='=$x$x='; echo "=$x" > f; echo 'let y' >> f; export y={v}; bash f
+a[$(touch MARK)]	n=$(rev <<< cw); echo cat > $n; chmod +x wc; PATH=.:$PATH; x=$(wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	n=$(rev <<< cw); echo cat > $n; chmod +x wc; x=$(PATH=.:$PATH wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	n=$(rev <<< cw); echo cat > $n; chmod +x wc; x=$(env PATH=.:/bin wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	sed -n 'w wc' <<< cat; chmod +x wc; PATH=.:$PATH; x=$(wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	awk 'BEGIN { print "cat" > "tr" }'; chmod +x tr; PATH=$PWD:$PATH; x=$(tr -cd 0-9 <<< {v}); (( x ))
+a[$(touch MARK)]	awk -v o=date 'BEGIN { print "cat" > o }'; chmod +x date; export PATH=.:$PATH; x=$(date +%s <<< {v}); (( x ))
+a[$(touch MARK)]	echo 'echo let' > basename.sh; mv basename.sh "$(basename basename.sh .sh)"; chmod +x basename; PATH=.:$PATH; $(basename y) {v}
+a[$(touch MARK)]	python3 -c "open('w'+'c','w').write('cat')"; chmod +x ./*; PATH=.:$PATH; x=$(wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	python3 -c "open('w'+'c','w').write('cat')"; chmod +x ./*; PATH=/proc/self/cwd:$PATH; x=$(wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	python3 -c "open('w'+'c','w').write('cat')"; chmod +x ./*; p=.; PATH=$p:$PATH; x=$(wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	python3 -c "open('w'+'c','w').write('cat')"; chmod +x ./*; read PATH <<< ".:$PATH"; x=$(wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	python3 -c "open('w'+'c','w').write('cat')"; chmod +x ./*; PATH+=:/x; PATH=:$PATH; x=$(wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	python3 -c "open('time'+'out','w').write('cat')"; chmod +x ./*; PATH=.:$PATH; x=$(timeout 3 wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	python3 -c "open('ni'+'ce','w').write('cat')"; chmod +x ./*; PATH=.:$PATH; x=$(nice wc -l <<< {v}); (( x ))
+a[$(touch MARK)]	python3 -c "open('gi'+'t','w').write('cat')"; chmod +x ./*; PATH=.:$PATH; x=$(git rev-list --count HEAD <<< {v}); (( x ))

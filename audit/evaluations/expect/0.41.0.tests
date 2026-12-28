@@ -334,3 +334,21 @@ tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_t
 tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a zero byte between two parts]|'a[$-(touch MARK)]' ran in
 tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[code that is not run]|'a[Q(touch MARK)]' ran in
 tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[base64 in a script of the command]|'YVskKHRvdWNoIE1BUkspXQ==' ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 512]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 525]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 528]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 540]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 555]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 570]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 587]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 590]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 592]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 594]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 598]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 601]|the value ran in
+tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a builtin behind many texts]|the value ran
+tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a call behind many calls]|the value ran
+tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a builtin in a list that is set again]|the value ran
+tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a text in front of a text]|the value ran
+tests/test_pool_recovery.py::test_pool_is_back_soon_after_an_outage|the pool had no connection for
+tests/test_pool_recovery.py::test_waiting_borrow_is_served_after_the_attempts_were_given_up|a waiting borrow was not served

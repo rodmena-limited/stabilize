@@ -119,3 +119,47 @@ Fix `x` and $(y)	declare -A c; for w in a b a; do c[$w]=$(( ${c[$w]:-0} + 1 )); 
 Fix `x` and $(y)	arr=(a b c); for ((i=0; i<${#arr[@]}; i++)); do echo "${arr[$i]}" {v}; done
 Fix `x` and $(y)	printf '%s\n' {v} | base64 > f; n=$(wc -c < f); echo $((n))
 Rml4	echo {v} | base64 -d > f.bin; n=$(wc -c < f.bin); echo $((n))
+costs $5 (net) `x` a[1]	j=a; j="${j}b"; echo "$j" {v}
+costs $5 (net) `x` a[1]	out=; for f in a b c; do out="$out$f"; done; echo "$out" {v}
+costs $5 (net) `x` a[1]	out=; for f in *; do out="$out $f"; done; echo "$out" {v}
+costs $5 (net) `x` a[1]	PATH="$PATH:/opt/bin"; PATH="$PATH:/x"; echo {v}
+costs $5 (net) `x` a[1]	export PATH="/opt/bin:$PATH"; git commit -m {v}
+costs $5 (net) `x` a[1]	args="-a"; args="$args -b"; args="$args -c"; echo $args {v}
+costs $5 (net) `x` a[1]	args="-a"; if [ -n "$X" ]; then args="$args -b"; fi; args="$args -c"; curl $args -d {v} http://x
+costs $5 (net) `x` a[1]	CFLAGS="$CFLAGS -O2"; CFLAGS="$CFLAGS -g"; export CFLAGS; echo {v} > note; make
+costs $5 (net) `x` a[1]	msg={v}; msg="$msg - done"; echo "$msg"
+costs $5 (net) `x` a[1]	msg={v}; msg="$msg - done"; msg="$msg!"; mail -s "$msg" x@y < /dev/null
+costs $5 (net) `x` a[1]	s=""; while read -r l; do s="$s$l,"; done < list; echo "$s {v}"
+costs $5 (net) `x` a[1]	s=""; n=0; while read -r l; do s="$s$l,"; n=$((n+1)); done < list; echo "$s $n {v}"
+costs $5 (net) `x` a[1]	a=(); a+=(-x); a+=(-y); a+=("$HOME"); prog "${a[@]}" {v}
+costs $5 (net) `x` a[1]	a=(); for i in 1 2 3; do a+=("-e" "$i"); done; prog "${a[@]}" {v}
+costs $5 (net) `x` a[1]	i=0; i=$((i+1)); i=$((i+1)); echo $i {v}
+costs $5 (net) `x` a[1]	x=1; x="${x}0"; x="${x}0"; if [ "$x" -gt 5 ]; then echo {v}; fi
+costs $5 (net) `x` a[1]	x=1; x="${x}0"; x="${x}0"; if (( x > 5 )); then echo {v}; fi
+costs $5 (net) `x` a[1]	d=/srv; d="$d/app"; d="$d/logs"; mkdir -p "$d"; echo {v} >> "$d/x.log"
+costs $5 (net) `x` a[1]	d=/srv; d=$d/app; d=$d/logs; cd $d && echo {v}
+costs $5 (net) `x` a[1]	f=a.tar.gz; f=${f%.gz}; f=${f%.tar}; echo $f {v}
+costs $5 (net) `x` a[1]	s=x; s="$s$s"; s="$s$s"; echo "$s" {v}
+costs $5 (net) `x` a[1]	s=x; for i in 1 2 3 4 5; do s="$s$s"; done; echo "$s" {v}
+costs $5 (net) `x` a[1]	opts=""; [ -f x ] && opts="$opts -x"; [ -f y ] && opts="$opts -y"; [ -f z ] && opts="$opts -z"; [ -f w ] && opts="$opts -w"; tool $opts -- {v}
+costs $5 (net) `x` a[1]	LD_LIBRARY_PATH="/a:${LD_LIBRARY_PATH:-}"; export LD_LIBRARY_PATH; echo {v}
+costs $5 (net) `x` a[1]	r=0; until curl -s -d {v} http://x; do r="${r}1"; [ ${#r} -gt 5 ] && break; done
+costs $5 (net) `x` a[1]	f() { local acc="$1"; shift; for w in "$@"; do acc="$acc,$w"; done; echo "$acc"; }; f a b c {v}
+costs $5 (net) `x` a[1]	f() { if [ $# -gt 1 ]; then local a=$1; shift; f "$a,$@"; else echo "$1"; fi; }; f a b c {v}
+costs $5 (net) `x` a[1]	f() { [ "$1" = xxx ] && return; echo "$1"; f "x$1"; }; f ""; echo {v}
+costs $5 (net) `x` a[1]	sql="select 1"; sql="$sql where a = 2"; sql="$sql order by 1"; psql -c "$sql" -v note={v}
+costs $5 (net) `x` a[1]	cat > s.py <<'E'⏎import sys⏎print(sys.argv[1:], f"{len(sys.argv)}")⏎E⏎python3 s.py {v}
+costs $5 (net) `x` a[1]	cat > q.sql <<'E'⏎select :'note';⏎E⏎psql -v note={v} -f q.sql
+costs $5 (net) `x` a[1]	cmd=(curl -s); cmd+=(-H "A: 1"); [ -n "$T" ] && cmd+=(-H "B: $T"); cmd+=(--max-time 5); cmd+=(-X POST); cmd+=(-o out); cmd+=(-w "%{http_code}"); cmd+=(-d {v}); cmd+=("$URL"); "${cmd[@]}"
+costs $5 (net) `x` a[1]	n=0; msg={v}; while [ $n -lt 3 ]; do n=$((n+1)); msg="$msg."; done; echo "$msg"
+costs $5 (net) `x` a[1]	log=""; add() { log="$log$1; "; }; add one; add two; add {v}; echo "$log"
+costs $5 (net) `x` a[1] $(y)	export PATH="$HOME/.cargo/bin:$PATH"; git commit -m {v}; n=$(git rev-list --count HEAD); (( n > 3 )) && echo many
+costs $5 (net) `x` a[1] $(y)	PATH=$PATH:/usr/local/go/bin; go build ./...; echo {v} | tee log; n=$(date +%s); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	export PATH=/opt/a:$PATH; export PATH=/opt/b:$PATH; n=$(date +%s); (( n % 2 )); git commit -m {v}
+costs $5 (net) `x` a[1] $(y)	PATH+=:/opt/x; n=$(date +%s); (( n )); git commit -m {v}
+costs $5 (net) `x` a[1] $(y)	PATH=./node_modules/.bin:$PATH; tool=$(command -v gmake || echo make); $tool all; echo {v}
+costs $5 (net) `x` a[1] $(y)	PATH="$PWD/bin:$PATH"; name=$(basename "$PWD"); mail -s {v} "$name"
+costs $5 (net) `x` a[1] $(y)	source venv/bin/activate; pip install x; n=$(wc -l < x); echo $((n+1)); echo {v}
+costs $5 (net) `x` a[1] $(y)	apt-get install -y jq curl; curl -d {v} https://x/; n=$(date +%s); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	docker run --rm app date; git commit -m {v}; n=$(git rev-list --count HEAD); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	export PATH="/usr/local/bin:/usr/bin:/bin"; cp a b; git commit -m {v}; echo $(( $(date +%s) + 1 ))

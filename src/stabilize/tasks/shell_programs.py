@@ -21,7 +21,7 @@ from stabilize.tasks.shell_held import (
     either,
     together,
 )
-from stabilize.tasks.shell_names import ANY, Argument, can_be, can_be_file
+from stabilize.tasks.shell_names import ANY, LOADED, Argument, can_be, can_be_file, is_known, reaches
 from stabilize.tasks.shell_outputs import (
     CODES,
     inserted,
@@ -34,6 +34,7 @@ from stabilize.tasks.shell_outputs import (
 )
 from stabilize.tasks.shell_parts import PROCESS, UnreadableError
 from stabilize.tasks.shell_shells import CODE_INPUT, CODE_OPTION, CODE_WORDS, EVALUATES, SHELL, Shells
+from stabilize.tasks.shell_spelled import PATH
 from stabilize.tasks.shell_texts import NAMES, OPENED, OWN_FILES, OWN_PROCESS, PROMPTS, side_by_side
 
 if TYPE_CHECKING:
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
 _SHELLS = ("sh", "bash", "dash", "ash", "rbash", "zsh", "ksh", "mksh", "busybox")
 _REACHES_MORE = re.compile(r"ENVIRON|\bARG[VC]|getline|system|FILENAME|\benv\b|\$ENV|\$__|input|print[^;}\n]*[|>]")
 _PLACES = ("/bin/", "/usr/bin/", "/usr/local/bin/", "/sbin/", "/usr/sbin/", "/opt/homebrew/bin/")
+_CAN_BE_WRITTEN = re.compile(r"\A(?![/" + LOADED + r"])|\A[/.]*(?:tmp|var/tmp|dev|proc)\b|\.\.")
 _ASSIGNS = re.compile(r"(\w+)=")
 _IN_OPTION = re.compile(r"\A(?:--[\w-]+=|-\w*?[oO](?=.))")
 _WRAPPERS = {"env": "uSCP", "timeout": "ks", "nice": "n", "nohup": "", "stdbuf": "ioe", "setsid": "", "busybox": "",
@@ -64,11 +66,19 @@ _NO_OUTPUT = frozenset(
 _COPIES = frozenset(("cp", "mv", "ln", "install", "dd", "rsync", "split", "patch"))
 _SHOWS_PROCESSES = frozenset(("ps", "pstree", "top", "htop", "lsof", "fuser", "w", "systemctl"))
 _ONE_LINE = ("cat", "tee", "tac", "sort", "uniq", "less", "more", "sponge", "zcat")
+_LISTED = sorted({*_WRAPPERS, *_WHOLE, *_EDITORS, *_OF_WORDS, *_COPIES, "git", "curl", "xargs", "find"} - {"["})
+_NAMES_LISTED = re.compile(rf"(?:(?<![\w./-])|(?<=-\w))(?:[\w.-]*/)*(?:{'|'.join(_LISTED)})(?![\w.-])")
 
 
 class Programs(Shells):
     def program(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
-        """What the program *name* prints."""
+        """What the program *name* prints. Another program can stand in its place."""
+        output = self.listed_program(name, arguments, given)
+        if not self.is_own(name):
+            return output
+        return either(output, self.unknown(name, arguments, [one.text for one in arguments], given))
+
+    def listed_program(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
         base = name.rpartition("/")[2]
         words = [one.text for one in arguments]
         if any(part.kind == PROCESS and part.operator == ">" for one in arguments for part in one.word):
@@ -77,7 +87,7 @@ class Programs(Shells):
             return self.guess(tuple(arguments), given)
         if SHELL.fullmatch(base):
             return self.shell(base, arguments, given)
-        if ("/" in name or "PATH" in self.variables) and self.can_be_written([name], runs=True):
+        if self.can_be_written([name], runs=True) and ("/" in name or self.is_own(name)):
             return either(self.run_file([Argument(frozenset({name})), *arguments]), self.anything())
         if base in _WRAPPERS:
             return self.wrapped(base, arguments, given)
@@ -92,22 +102,33 @@ class Programs(Shells):
         if base in CODE_OPTION | CODE_WORDS | CODE_INPUT:
             self.run_words(base, arguments, given)
         started = self.started(arguments, given)
-        if prints_digits(base, words) and not self.is_own(name):
+        if prints_digits(base, words):
             return started
-        if self.is_own(name):
-            output = self.unknown(name, arguments, words, given)
-        else:
-            output = self.printed_by(base, arguments, words, given)
+        output = self.printed_by(base, arguments, words, given)
         if output.keys and reads_codes(base, words):
             output = output._replace(hidden=True)
         return either(output, started) if started != NOTHING else output
 
     def is_own(self, name: str) -> bool:
-        """Whether a program can be another one than its name says, because the command made it or names its place."""
+        """Whether a program can be another one than its name says.
+
+        The command can make a file with that name, or look for programs in a directory that it can write into.
+        """
         if "/" in name:
             return not name.startswith(_PLACES) or can_be(name, "..")
-        made = [mark.removeprefix("made ") for mark in self.marks if mark.startswith("made ")]
-        return "PATH" in self.variables and any(can_be_file(name, one) for one in made)
+        given = set(self.environment.get("PATH", PATH).split(":"))
+        if "named any" in self.marks or any(place[:1] != "/" for place in given):
+            return True
+        places = {place for text in self.spelled.get("PATH", ()) for place in text.split(":")}
+        if any(_CAN_BE_WRITTEN.search(place) or not is_known(place) for place in places - given):
+            return True
+        used = [mark.partition(" ")[2] for mark in self.marks if mark.startswith(("made ", "file "))]
+        begins = tuple(f"{place}/" for place in given)
+        made = [one for one in used if can_be_file(name, one)]
+        if not places:
+            made = [one for one in made if is_known(one.rpartition("/")[2]) or one.startswith(begins)]
+        used += [mark.removeprefix("enters ") for mark in self.marks if mark.startswith("enters ")]
+        return bool(made) and (bool(places) or any(reaches(one, place) for one in used for place in given))
 
     def started(self, arguments: Sequence[Argument], given: Held) -> Held:
         """What a shell prints that one of *arguments* starts, as in ``docker exec app sh -c code``."""
@@ -263,6 +284,9 @@ class Programs(Shells):
         if CODES.fullmatch(name) and self.stores:
             texts = [one for word in words for one in re.findall(r"[\w./-]+", word or "")]
             self.mark(*(f"file {text}" for text in texts))
+        texts = [text for one in arguments for text in one.texts]
+        self.mark(*(f"made {listed}" for text in texts for listed in _NAMES_LISTED.findall(text)))
+        self.mark(*(f"enters {text}" for text in texts if text[:1] == "/" and is_known(text)))
         names = held.names | extra.names if given == OPEN or not given.names else ALL_NAMES
         made = bool(given.names) or CODES.fullmatch(name) is not None
         made = made or any(word and " " in word and EVALUATES.search(word) for word in words)

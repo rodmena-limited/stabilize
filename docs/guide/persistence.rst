@@ -313,6 +313,17 @@ connection string or in ``PGCONNECT_TIMEOUT`` is kept.
 They do not help when the server's machine still answers at the TCP level and PostgreSQL does not. Set
 ``PoolOptions(statement_timeout=...)`` for that, or restart the process when ``is_healthy`` stays False.
 
+When PostgreSQL comes back
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+While PostgreSQL refuses connections, the pool tries again in series of 10 s. The attempts of a series
+follow each other after 1, 2 and 4 s, and the next series begins when one ends. The pool finds a server
+that is back within about 5 s, however long it was away. ``PoolOptions(reconnect_timeout=...)`` sets the
+length of a series in seconds. A longer series makes fewer attempts and has longer pauses.
+
+Up to 0.41.0 a series lasted 300 s and its pauses doubled up to 128 s, so a worker could stay without a
+connection for that long after the server had come back.
+
 Several tenants on one database
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
