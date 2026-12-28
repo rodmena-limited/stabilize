@@ -83,7 +83,8 @@ shell evaluates:
 
 It follows the value through variables, lists, function arguments, pipes, files, here-documents, exported
 variables and the usual programs that change text. A program that it does not know counts as one that can print
-any part of its input. Code that the command hands to ``eval``, ``trap``, ``bash -c`` or another shell is read in
+any part of its input. What the shell and the programs print as errors counts as well, because ``2>&1`` can put it into
+a variable. Code that the command hands to ``eval``, ``trap``, ``bash -c`` or another shell is read in
 the same way. If another program makes that code, as in ``echo 'x tel' | rev | bash``, the task counts each variable
 that the code can reach as evaluated. The task ends before the command runs if the value can get into an evaluated
 text and can become a command there. That is the case for a value with one of these:
@@ -110,7 +111,16 @@ so give it its values through ``env``.
 
 The task knows what usual programs such as ``wc``, ``tr`` or ``date`` print. It treats such a program as an unknown one
 if the command writes a file with that name, or puts a directory into ``PATH`` that it can write into, such as ``.``,
-``$PWD`` or ``/tmp``. A directory such as ``/opt/bin`` or ``$HOME/.cargo/bin`` changes nothing.
+``$PWD`` or ``/tmp``. A directory such as ``/opt/bin`` or ``$HOME/.cargo/bin`` changes nothing. The task also knows
+the usual options of these programs. With another option, or with a word that can be an option and is not known, the
+program counts as an unknown one.
+
+A program such as ``awk`` or ``python3`` can start a shell itself. If a text for such a program names a shell and holds
+code that evaluates, as in ``awk 'BEGIN{system("bash -c \"let x\"")}'``, each exported variable that the text names
+counts as evaluated.
+
+If a variable in ``env`` holds a ``$`` or a backquote, the task also refuses a value that can name this variable in an
+evaluated text. In a command that it does not read, it then takes only values without letters and digits.
 
 These rules describe ``bash``, ``dash`` and the other shells that follow ``sh``. With ``zsh``, ``ksh`` or a
 shell the task does not know, a value with a command substitution is refused in every command. A program that

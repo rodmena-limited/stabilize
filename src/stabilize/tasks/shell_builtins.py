@@ -43,7 +43,7 @@ _SETTINGS = frozenset((
 ))  # fmt: skip
 
 
-def _options(arguments: Sequence[Argument], with_word: str) -> tuple[dict[str, Argument | None], int]:
+def _options(arguments: Sequence[Argument], flags: str, with_word: str = "") -> tuple[dict[str, Argument | None], int]:
     """The options in front of the other words, each with its word, and the number of these arguments."""
     found: dict[str, Argument | None] = {}
     at = 0
@@ -62,6 +62,8 @@ def _options(arguments: Sequence[Argument], with_word: str) -> tuple[dict[str, A
                     found[letter] = arguments[at]
                     at += 1
                 break
+            if letter not in flags:
+                raise UnreadableError("an option that is not known")
             found[letter] = None
     return found, at
 
@@ -92,6 +94,7 @@ class Builtins(Programs):
                 if len(texts) > 1 or ANY in next(iter(texts)):
                     raise UnreadableError("an option of a declaration")
                 letters += next(iter(texts))[1:]
+        self.export_code(letters, exported=exported)
         if "n" in letters and any(word[0].kind == LIST for word in words):
             raise UnreadableError("a reference to a list")
         for word in words:
@@ -132,6 +135,7 @@ class Builtins(Programs):
         if any(one.text is None for one in options):
             raise UnreadableError("an option of a declaration")
         letters = "".join((one.text or "")[1:] for one in options)
+        self.export_code(letters, exported=exported)
         for one in arguments:
             for text in one.texts if one not in options else ():
                 name, sign, behind = split_assignment(text)
@@ -148,6 +152,11 @@ class Builtins(Programs):
 
     def export_arguments(self, arguments: Sequence[Argument], given: Held) -> Held:
         return self.declare_arguments(arguments, given, exported=True)
+
+    def export_code(self, letters: str, *, exported: bool) -> None:
+        """An exported function: every program finds its code in the environment."""
+        if "f" in letters and (exported or "x" in letters):
+            self.grow(self.pieces, "exported", self.anything())
 
     def plain_name(self, name: str) -> str:
         return name.partition("[")[0]
@@ -181,6 +190,8 @@ class Builtins(Programs):
     def refer(self, name: str, word: Word) -> None:
         texts = self.spell(word) if word else frozenset({ANY})
         target = next(iter(texts))
+        if word:
+            self.expose_name(Argument(texts, self.held(word)))
         if len(texts) > 1 or not re.fullmatch(r"[A-Za-z_]\w*", target):
             raise UnreadableError("a reference to a name that is not known")
         target = self.references.get(target, target)
@@ -220,26 +231,25 @@ class Builtins(Programs):
 
     def printf(self, arguments: Sequence[Argument], given: Held) -> Held:
         everything = together(*(one.held for one in arguments))
-        target: Argument | None = None
-        if arguments and any(ANY in text or text.startswith("-") for text in arguments[0].texts):
-            text = arguments[0].text
-            if text is None or (text.startswith("-v") and arguments[0].held.keys):
-                if any(names_target(text) for text in arguments[0].texts):
+        targets: list[Argument] = []
+        while arguments and any(ANY in text or text.startswith("-") for text in arguments[0].texts):
+            first, text = arguments[0], arguments[0].text
+            if text is None or (text.startswith("-v") and first.held.keys):
+                if any(names_target(text) for text in first.texts):
                     self.expose(everything)
-            elif text == "-v":
-                target, arguments = (arguments[1] if len(arguments) > 1 else None), arguments[2:]
-            elif text.startswith("-v"):
-                target, arguments = Argument(frozenset({text[2:]}), arguments[0].held), arguments[1:]
-            elif text == "--":
-                arguments = arguments[1:]
+                break
+            if not text.startswith("-v"):
+                arguments = arguments[text == "--" :]
+                break
+            targets += [Argument(frozenset({text[2:]}), first.held)] if text != "-v" else arguments[1:2]
+            arguments = arguments[1 + (text == "-v") :]
         held = self.formatted(arguments)
-        if target is None:
-            return held
-        for name in self.expose_name(target, held):
-            texts = {arguments[0].text} if len(arguments) == 1 and arguments[0].text else {ANY}
-            shown = frozenset(text if text and "%" not in text and "\\" not in text else ANY for text in texts)
-            self.assign(name, held, shown)
-        return NOTHING
+        texts = {arguments[0].text} if len(arguments) == 1 and arguments[0].text else {ANY}
+        shown = frozenset(text if text and "%" not in text and "\\" not in text else ANY for text in texts)
+        for target in targets:
+            for name in self.expose_name(target, held):
+                self.assign(name, held, shown)
+        return NOTHING if targets else held
 
     def formatted(self, arguments: Sequence[Argument]) -> Held:
         """What ``printf`` prints for a format and its words."""
@@ -268,8 +278,8 @@ class Builtins(Programs):
         return either(held, around)._replace(names=names)
 
     def read_variables(self, arguments: Sequence[Argument], given: Held) -> Held:
-        options, at = _options(arguments, "adinNptu")
-        held = edited(self.descriptor() if "u" in options else given)
+        options, at = _options(arguments, "ersE", "adinNptu")
+        held = edited(either(given, self.descriptor()) if "u" in options else given)
         names = list(arguments[at:])
         if options.get("a") is not None:
             names.append(options["a"] or arguments[-1])
@@ -283,16 +293,17 @@ class Builtins(Programs):
         return NOTHING
 
     def read_lines(self, arguments: Sequence[Argument], given: Held) -> Held:
-        options, at = _options(arguments, "dnOsuCc")
+        options, at = _options(arguments, "t", "dnOsuCc")
         if "C" in options:
             raise UnreadableError("code for each line")
-        held = edited(self.descriptor() if "u" in options else given)
+        held = edited(either(given, self.descriptor()) if "u" in options else given)
         for name in self.expose_name(arguments[at], held) if at < len(arguments) else ["MAPFILE"]:
             self.mark(f"list {name}")
             self.assign(name, held, frozenset({ANY}))
         return NOTHING
 
     def getopts(self, arguments: Sequence[Argument], given: Held) -> Held:
+        arguments = arguments[_options(arguments, "")[1] :]
         words = edited(together(*(one.held for one in arguments[2:])) if len(arguments) > 2 else self.variable("@"))
         self.assign("OPTARG", words, frozenset({ANY}))
         for name in self.expose_name(arguments[1], words) if len(arguments) > 1 else []:
@@ -327,7 +338,7 @@ class Builtins(Programs):
         return NOTHING
 
     def wait(self, arguments: Sequence[Argument], given: Held) -> Held:
-        options, _ = _options(arguments, "p")
+        options, _ = _options(arguments, "fn", "p")
         target = options.get("p")
         for name in self.expose_name(target) if target is not None else []:
             self.assign(name, NOTHING, frozenset({ANY}))
@@ -355,12 +366,16 @@ class Builtins(Programs):
                     self.mark("all exported")
                 if arguments[at].text in ("xtrace", "verbose", "monitor"):
                     self.mark("traced")
+                if arguments[at].text == "posix":
+                    self.assign("POSIXLY_CORRECT", NOTHING, frozenset({"y"}))
                 at += 1
         if not arguments:
             return self.printed_variables()
         if at < len(arguments):
-            words = arguments[at + (arguments[at].text == "--") :]
-            self.pass_arguments(self.function, tuple(words))
+            ends = arguments[at].text in ("--", "-", "+")
+            self.pass_arguments(self.function, tuple(arguments[at + ends :]))
+            if arguments[at].text == "+":
+                self.pass_arguments(self.function, tuple(arguments[at:]))
         return NOTHING
 
     def shop_options(self, arguments: Sequence[Argument], given: Held) -> Held:
@@ -408,7 +423,8 @@ class Builtins(Programs):
         return self.printed_variables()
 
     def evaluate(self, arguments: Sequence[Argument], given: Held) -> Held:
-        return self.code(arguments) if arguments else NOTHING
+        words = arguments[1:] if arguments and arguments[0].text == "--" else arguments
+        return self.code(words) if words else NOTHING
 
     def trap(self, arguments: Sequence[Argument], given: Held) -> Held:
         words = arguments[1:] if arguments and arguments[0].text == "--" else arguments
@@ -421,19 +437,21 @@ class Builtins(Programs):
 
     def source(self, arguments: Sequence[Argument], given: Held) -> Held:
         self.mark("loaded")
+        while arguments and arguments[0].text in ("--", "-p"):
+            arguments = arguments[1 + (arguments[0].text == "-p") :]
         return self.run_file(arguments) if arguments else NOTHING
 
     def execute(self, arguments: Sequence[Argument], given: Held) -> Held:
-        at = _options(arguments, "a")[1] if arguments and arguments[0].text is not None else 0
-        if any(one.held.keys for one in arguments[:at]):
-            raise UnreadableError("the name of a program from a value")
+        options, at = _options(arguments, "cl", "a") if arguments and arguments[0].text is not None else ({}, 0)
+        if "a" in options:
+            raise UnreadableError("another name for a program")
         output, _ = self.call(tuple(arguments[at:]), given)
         return output
 
     def command_word(self, arguments: Sequence[Argument], given: Held) -> Held:
         if arguments and arguments[0].text is None:
             return self.execute(arguments, given)
-        options, at = _options(arguments, "")
+        options, at = _options(arguments, "pvV")
         if "v" in options or "V" in options:
             return together(OPEN, *(one.held for one in arguments[at:]))
         return self.execute(arguments[at:], given)
@@ -444,7 +462,7 @@ class Builtins(Programs):
         return self.printed_variables() if self.values else OPEN
 
     def show_type(self, arguments: Sequence[Argument], given: Held) -> Held:
-        options, at = _options(arguments, "")
+        options, at = _options(arguments, "afptP")
         if not {"p", "P", "t"}.isdisjoint(options):
             return together(OPEN, *(one.held for one in arguments[at:]))
         return self.printed_variables()

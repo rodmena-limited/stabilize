@@ -3,21 +3,23 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
-from typing import NamedTuple
+from typing import TYPE_CHECKING
 
 from stabilize.tasks.shell_held import ALL_NAMES, ANY_SIGN, HIDES, NOTHING, Held, either, of_text
+from stabilize.tasks.shell_names import ANY, NUMBER
+from stabilize.tasks.shell_options import MANY, Options, Words, options
 
-Words = Sequence[str | None]
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
 
 CODES = re.compile(r"python[\d.]*|perl|ruby|node|nodejs|deno|bun|php|lua[\w.]*|tclsh|Rscript|julia|guile|emacs")
 _DIGITS_ONLY = re.compile(r"(?:0-9|\[:digit:\]|\\n|[0-9.,\n ])+-?")
-_KEEPS_DIGITS = re.compile(r"(?:-[Ernsu]+|s([/|,#])\[\^(?:0-9|\[:digit:\])[.,-]?\]\1\1g;?)")
+_KEEPS_DIGITS = re.compile(r"s([/|,#])\[\^(?:0-9|\[:digit:\])[.,-]?\]\1\1g;?")
 _DIGIT_PATTERN = re.compile(r"\^?(?:(?:\[0-9\]|\[\[:digit:\]\]|\\\.|\[[.,:-]\])(?:\\?[+*?]|\\?\{\d*,?\d*\\?\})?)+\$?")
 _STAT = re.compile(r"(?:%[sYXZihugabW]|[\d\s.,:-])+")
 _DATE = re.compile(r"\+(?:%-?[sYymdeHMSjuwNFTRGVI]|[\d\s.,:/-])+")
 _CURL_FORMAT = re.compile(r"(?:%\{(?:http_code|response_code|time_\w+|size_\w+|num_\w+)\}|\\n|[\d\s.,:-])+")
-_CURL_PRINTS = re.compile(r"-\w*[DKivI]\w*|--(?:dump-header|config|trace|libcurl|include|head|next|verbose).*|-:")
+_FILE = re.compile(r"/dev/null|(?!-\Z|/dev/|/proc|.*[" + ANY + NUMBER + r"]|.*/(?:fd|std))[\s\S]+")
 _JQ_COUNTS = re.compile(r"(?:[\w.\[\]\s\"?-]*\|)*\s*(?:length|tonumber)\s*|(?:\[[^\]\[,]*\]|[\w.\[\]]*)\s*\|\s*length")
 _PYTHON_COUNTS = re.compile(r"(?:import sys;?\s*)?print\(len\([\w.\[\]]*(?:\(\))?(?:\.split\(\))?\)\)")
 _AWK_TEXT = r"(?:/(?:[^/\\\n]|\\.)+/|\"[^\"\\\n]*\")"
@@ -63,154 +65,93 @@ _JOINS = re.compile(r"[+%*]|join|format|replace|sub\b|\[::|\bf[\"']|concat|\$\w|
 _SAFE_SET = re.compile(r"(?:a-z|A-Z|0-9|\[:(?:lower|upper|digit|alpha|alnum|space|blank):\]|\\[nrt]|[^\\\[-])*-?")
 
 
-class Options(NamedTuple):
-    """The words of a program apart: the letters of its options, their words, and the other words by number."""
-
-    letters: str
-    long: tuple[str, ...]
-    words: tuple[int, ...]
-    others: tuple[int, ...]
-    known: bool
-
-
-def options(words: Words, with_word: str = "", with_word_long: Sequence[str] = ()) -> Options:
-    """Take *words* apart. *with_word* are the letters of the options that have a word behind them."""
-    letters, long, behind, others = "", [], [], []
-    known, at, ended = True, 0, False
-    while at < len(words):
-        word = words[at]
-        if word is None or ended or len(word) < 2 or word[0] != "-":
-            known = known and (word is not None or ended)
-            others.append(at)
-        elif word == "--":
-            ended = True
-        elif word.startswith("--"):
-            long.append(word)
-            if word in with_word_long:
-                at += 1
-                behind.append(at)
-        else:
-            for number, letter in enumerate(word[1:], 2):
-                letters += letter
-                if letter in with_word:
-                    if number == len(word):
-                        at += 1
-                        behind.append(at)
-                    break
-        at += 1
-    return Options(letters, tuple(long), tuple(one for one in behind if one < len(words)), tuple(others), known)
-
-
-def _grep(words: Words) -> bool:
-    found = options(words, "emfABCd")
-    files = len(found.others) - (0 if set("ef") & set(found.letters) else 1)
-    if not found.known or files > 1 or set("dHrRlLnbTZ") & set(found.letters) or len(found.long) > ("--count" in words):
-        return False
-    if "c" in found.letters or "--count" in words:
-        return True
-    if "f" in found.letters or found.letters.count("e") > 1:
-        return False
-    at = found.words[0] if "e" in found.letters and found.words else found.others[0] if found.others else -1
-    return "o" in found.letters and at >= 0 and _DIGIT_PATTERN.fullmatch(words[at] or "") is not None
-
-
-def _tr(words: Words) -> bool:
-    *flags, kept = words or [None]
-    return set("".join(one or "?" for one in flags)) in ({*"-cd"}, {*"-Cd"}) and _matches(_DIGITS_ONLY, kept)
-
-
 def _matches(pattern: re.Pattern[str], word: str | None) -> bool:
     return word is not None and pattern.fullmatch(word) is not None
 
 
-def _sed(words: Words) -> bool:
-    return bool(words) and all(_matches(_KEEPS_DIGITS, word) for word in words) and "s" in (words[-1] or "")[:1]
+def _programs(found: Options, words: Words) -> list[str | None]:
+    """The programs or patterns that ``sed`` and ``grep`` get: those behind ``-e``, or their first other word."""
+    return found.texts("e") if "e" in found.letters else [words[at] for at in found.others[:1]]
 
 
-def _stat(words: Words) -> bool:
-    forms = [words[at + 1] for at, word in enumerate(words[:-1]) if word in ("-c", "--format", "-f")]
-    others = [word for word in words if word and word[0] == "-" and word not in ("-c", "--format", "-f", "-L", "--")]
-    return len(forms) == 1 and not others and _matches(_STAT, forms[0])
-
-
-def _date(words: Words) -> bool:
-    return any(_matches(_DATE, word) for word in words)
-
-
-def _curl(words: Words) -> bool:
-    found = options(
-        words, "owHdXuAebmFTxr", ("--output", "--write-out", "--header", "--data", "--request", "--max-time")
-    )
-    forms = [words[at + 1] for at, word in enumerate(words[:-1]) if word and re.fullmatch(r"-\w*w|--write-out", word)]
-    files = [words[at + 1] for at, word in enumerate(words[:-1]) if word and re.fullmatch(r"-\w*o|--output", word)]
-    files += [match[1] for word in words if word and (match := re.match(r"(?:-[a-zA-Z]*o|--output=)(.+)", word))]
-    silent = bool(files) and not any(
-        name is None or name == "-" or re.match(r"/dev/(?!null)|/proc", name) for name in files
-    )
-    if len(found.others) > 1 or found.letters.count("o") > 1:
+def _grep(found: Options, words: Words) -> bool:
+    letters = set(found.letters)
+    patterns = _programs(found, words)
+    files = len(found.others) - ("e" not in letters)
+    if files > 1 or found.mixed or letters & set("dDHrRlLnbTZuUf"):
         return False
-    return (
-        silent
-        and len(forms) == 1
-        and _matches(_CURL_FORMAT, forms[0])
-        and not any(
-            _CURL_PRINTS.fullmatch(word) for word in words if word and word not in forms and word.startswith("-")
-        )
-    )
+    return "c" in letters or ("o" in letters and len(patterns) == 1 and _matches(_DIGIT_PATTERN, patterns[0]))
 
 
-def _jq(words: Words) -> bool:
-    found = options(words, "", ())
-    return bool(found.others) and not found.long and _matches(_JQ_COUNTS, words[found.others[0]])
+def _tr(found: Options, words: Words) -> bool:
+    is_kept = set(found.letters) in ({*"cd"}, {*"Cd"}) and len(found.others) == 1
+    return is_kept and _matches(_DIGITS_ONLY, words[found.others[0]])
 
 
-def _awk(words: Words) -> bool:
-    found = options(words, "Fv")
-    program = words[found.others[0]] if found.others else None
-    if program is None or not found.known or found.long or set(found.letters) - {"F"} or _sets_variable(words):
-        return False
-    return _AWK_COUNTS.fullmatch(program) is not None
+def _sed(found: Options, words: Words) -> bool:
+    programs = _programs(found, words)
+    return set(found.letters) <= set("Ernsue") and len(programs) == 1 and _matches(_KEEPS_DIGITS, programs[0])
 
 
-def _sets_variable(words: Words) -> bool:
-    """Whether a word such as ``ORS=text`` can give a variable to awk."""
-    return any(word is None or re.match(r"[A-Za-z_]\w*=", word) for word in words[1:])
+def _stat(found: Options, words: Words) -> bool:
+    return found.letters.count("c") == 1 and not found.mixed and _matches(_STAT, found.texts("c")[0])
 
 
-def _python(words: Words) -> bool:
-    return len(words) > 1 and words[0] == "-c" and _matches(_PYTHON_COUNTS, words[1])
+def _date(found: Options, words: Words) -> bool:
+    return len(found.others) == 1 and not found.mixed and _matches(_DATE, words[found.others[0]])
+
+
+def _curl(found: Options, words: Words) -> bool:
+    forms, files = found.texts("w"), found.texts("o")
+    is_silent = len(forms) == len(files) == 1 and _matches(_FILE, files[0])
+    return is_silent and len(found.others) + found.letters.count("U") == 1 and _matches(_CURL_FORMAT, forms[0])
+
+
+def _jq(found: Options, words: Words) -> bool:
+    return bool(found.others) and _matches(_JQ_COUNTS, words[found.others[0]])
+
+
+def _awk(found: Options, words: Words) -> bool:
+    return _is_awk(_AWK_COUNTS, found, words)
+
+
+def _is_awk(form: re.Pattern[str], found: Options, words: Words) -> bool:
+    """Whether awk gets one program of the *form* and no word such as ``ORS=text`` that gives it a variable."""
+    others = [words[at] for at in found.others]
+    is_set = any(word is None or re.match(r"[A-Za-z_]\w*=", word) or word[:1] == ANY for word in others[1:])
+    return set(found.letters) <= {"F"} and bool(others) and not is_set and _matches(form, others[0])
 
 
 def _expr(words: Words) -> bool:
-    return (len(words) == 3 and words[1] in tuple("+-*/%")) or (len(words) == 2 and words[0] == "length")
+    return MANY not in words and (
+        (len(words) == 3 and words[1] in tuple("+-*/%")) or (len(words) == 2 and words[0] == "length")
+    )
 
 
-def _without(letters: str) -> Callable[[Words], bool]:
-    def is_numeric(words: Words) -> bool:
-        found = options(words)
-        return found.known and not found.long and not set(letters) & set(found.letters)
-
-    return is_numeric
+def _with_letters(letters: str) -> Callable[[Options, Words], bool]:
+    return lambda found, words: set(found.letters) <= set(letters)
 
 
-_NUMERIC: dict[str, Callable[[Words], bool]] = {
+_NUMERIC: dict[str, Callable[[Options, Words], bool]] = {
     **dict.fromkeys(("grep", "egrep", "fgrep", "zgrep"), _grep), **dict.fromkeys(("awk", "gawk", "mawk", "nawk"), _awk),
-    "tr": _tr, "sed": _sed, "gsed": _sed, "stat": _stat, "date": _date, "curl": _curl, "jq": _jq, "expr": _expr,
-    "nproc": lambda words: True,
-    "git": lambda words: words[:2] == ["rev-list", "--count"],
-    "seq": _without("fs"), "pgrep": _without("alvd"), "pidof": _without("S"),
+    "tr": _tr, "sed": _sed, "gsed": _sed, "stat": _stat, "date": _date, "curl": _curl, "jq": _jq,
+    "wc": lambda found, words: not found.others, "seq": _with_letters("w." + "0123456789"),
+    "pgrep": _with_letters("cfinoxuUGgPts"), "pidof": _with_letters("sxcqo"),
+}  # fmt: skip
+_BY_WORDS: dict[str, Callable[[Words], bool]] = {
+    "expr": _expr, "nproc": lambda words: True, "git": lambda words: list(words[:2]) == ["rev-list", "--count"],
     "id": lambda words: words[:1] in (["-u"], ["-g"]) and not any(one is None or one[:1] == "-" for one in words[1:]),
 }  # fmt: skip
 
 
 def prints_digits(name: str, words: Words) -> bool:
     """Whether the program *name* prints only digits, blanks and signs such as ``.`` whatever it reads."""
-    if name == "wc":
-        found = options(words)
-        return not found.others and not found.long
     if re.fullmatch(r"python[\d.]*", name):
-        return _python(words)
-    return name in _NUMERIC and _NUMERIC[name](list(words))
+        return len(words) > 1 and words[0] == "-c" and _matches(_PYTHON_COUNTS, words[1])
+    if name in _BY_WORDS:
+        return _BY_WORDS[name](list(words))
+    found = options(name, words)
+    return name in _NUMERIC and found.known and _NUMERIC[name](found, words)
 
 
 def reads_codes(name: str, words: Words) -> bool:
@@ -222,31 +163,26 @@ def reads_codes(name: str, words: Words) -> bool:
     if _DECODERS.fullmatch(name):
         return True
     return _DECODES_WITH_OPTION.fullmatch(name) is not None and any(
-        word is None or _DECODING.fullmatch(word) for word in words
+        word is None or ANY in word or word == MANY or _DECODING.fullmatch(word) for word in words
     )
 
 
 def prints_field(name: str, words: Words) -> bool:
     """Whether the program prints one field of each line, as ``cut -f1`` and ``awk '{print $1}'`` do."""
+    found = options(name, words)
     if name == "cut":
-        found = options(words, "dfcb")
-        attached = [re.fullmatch(r"-[a-z]*?f(.+)", word) for word in words if word]
-        numbers = [words[at] or "1-" for at in found.words] + [match[1] for match in attached if match]
-        is_one = "f" in found.letters and not {"c", "b"} & set(found.letters) and not found.long
+        numbers = [text or "1-" for text in found.texts("f")]
+        is_one = found.known and "f" in found.letters and set(found.letters) <= set("dfsz")
         return is_one and not any(re.search(r"\d[,-]|-\d", number) for number in numbers)
     if name in ("awk", "gawk", "mawk", "nawk"):
-        found = options(words, "F")
-        marks = [words[at] for at in found.words] + [word[2:] for word in words if word and re.match(r"-F.", word)]
-        is_field = len(found.others) > 0 and not found.long and _matches(_AWK_FIELD, words[found.others[0]])
-        is_field = is_field and all(_matches(_AWK_SEPARATOR, mark) for mark in marks)
-        return is_field and not any(re.match(r"[A-Za-z_]\w*=", word or "a=") for word in words[1:])
+        is_field = found.known and _is_awk(_AWK_FIELD, found, words)
+        return is_field and all(_matches(_AWK_SEPARATOR, mark) for mark in found.texts("F"))
     return False
 
 
 def keeps_names(words: Words) -> bool:
     """Whether ``cut`` with *words* takes fields apart where no name can go on."""
-    marks = [words[at + 1] for at, word in enumerate(words[:-1]) if word == "-d"]
-    marks += [word[2:] for word in words if word and re.match(r"-d.", word)]
+    marks = options("cut", words).texts("d")
     return prints_field("cut", words) and not any(mark is None or re.search(r"\w", mark) for mark in marks)
 
 
@@ -257,16 +193,16 @@ def _of_new_texts(texts: Sequence[str], codes: re.Pattern[str]) -> Held:
 
 
 def _of_tr(words: Words) -> Held:
-    found = options(words)
+    found = options("tr", words)
     sets = [words[at] for at in found.others]
     if len(sets) < 2:
-        return NOTHING if found.known and "d" in found.letters + "".join(found.long) else of_unknown(words)
+        return NOTHING if found.known and "d" in found.letters else of_unknown(words)
     return of_text(sets[1] or "") if _matches(_SAFE_SET, sets[1]) else Held(signs=ANY_SIGN, open=True, names=ALL_NAMES)
 
 
 def _of_sed(words: Words) -> Held:
-    found = options(words, "efl")
-    programs = [words[at] for at in (found.words or found.others[:1])]
+    found = options("sed", words)
+    programs = _programs(found, words)
     if not found.known or "f" in found.letters or any(program is None for program in programs):
         return of_unknown(words)
     texts = [str(program) for program in programs]

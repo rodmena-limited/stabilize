@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from stabilize.tasks.shell_flow import Flow
-from stabilize.tasks.shell_held import SHORT, is_plain, may_become_a_command
+from stabilize.tasks.shell_held import SHORT, is_plain, may_become_a_command, risky_names
 from stabilize.tasks.shell_parts import UnreadableError
 from stabilize.tasks.shell_syntax import Reader
 
@@ -62,9 +62,10 @@ def refuse_commands(
         _refuse(
             found, "a value with one is passed on only to sh, bash and dash, because other shells evaluate more texts"
         )
-    if all(value.isdecimal() for value in values.values()) and sum(map(len, values.values())) <= SHORT:
-        return
     environment = {name: str(text) for name, text in env.items()}
+    risky = risky_names(environment)
+    if not risky and all(value.isdecimal() for value in values.values()) and sum(map(len, values.values())) <= SHORT:
+        return
     sh = _BASH.fullmatch(shell) is None and not foreign
     try:
         reader = Reader(command, placeholder, dict(values), sh=sh, foreign=foreign)
@@ -73,13 +74,13 @@ def refuse_commands(
             raise UnreadableError("the quotes around a placeholder")
         exposed = Flow(values, environment, sh=sh, foreign=foreign).exposures(script)
     except (UnreadableError, RecursionError) as error:
-        found = [key for key, value in values.items() if not is_plain(value, command)]
+        found = [key for key, value in values.items() if not is_plain(value, command, risky)]
         reason = str(error) if isinstance(error, UnreadableError) else "nested too deeply"
         _refuse(
             found, f"the task could not follow the texts of the command ({reason}) to see that no shell evaluates it"
         )
         return
-    found = may_become_a_command(values, exposed, environment)
+    found = may_become_a_command(values, exposed, risky)
     _refuse(found, "the command evaluates a text that the value can reach, as arithmetic or as the name of a variable")
 
 

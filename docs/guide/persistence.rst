@@ -321,6 +321,9 @@ follow each other after 1, 2 and 4 s, and the next series begins when one ends. 
 that is back within about 5 s, however long it was away. ``PoolOptions(reconnect_timeout=...)`` sets the
 length of a series in seconds. A longer series makes fewer attempts and has longer pauses.
 
+A pool that has its ``min_size`` connections, or whose ``min_size`` is 0, begins another series only while a caller
+waits for a connection. The next caller starts one at once.
+
 Up to 0.41.0 a series lasted 300 s and its pauses doubled up to 128 s, so a worker could stay without a
 connection for that long after the server had come back.
 

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from stabilize.tasks.shell_escapes import decoded_once
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
 SIGNS = "$`\\({[<>%&"
 BREAKS = ";|)'\"\n#"
@@ -23,6 +23,7 @@ EVERY = "*"
 ANY_SIGN = frozenset(SIGNS + BREAKS + DIGIT)
 ALL_NAMES = frozenset({EVERY})
 _NAME = re.compile(r"[A-Za-z_]\w*", re.ASCII)
+_LETTERS = re.compile(r"\w+", re.ASCII)
 _LONGEST, _MOST, SHORT = 50_000, 60, 6
 HIDES = re.compile(
     r"b(?:ase)?(?:16|32|45|58|64|85)(?!\w*encode)|a85|atob|xxd|openssl|un(?:pack|hex)|uudecode|fromhex|hex2bin|rot_?13"
@@ -154,12 +155,31 @@ def _ends_a_code(text: str) -> bool:
     return "4" in text or ("6" in text and any(digit in text for digit in "039"))
 
 
+def risky_names(environment: Mapping[str, str]) -> frozenset[str]:
+    """The variables of the *environment* that hold a command, or the name of another one that does."""
+    risky = {name for name, text in environment.items() if "$" in text or "`" in text}
+    while more := {name for name, text in environment.items() if name not in risky and names_one(text, risky)}:
+        risky |= more
+    return frozenset(risky)
+
+
+def names_one(text: str, risky: Collection[str]) -> bool:
+    return not set(_NAME.findall(text)).isdisjoint(risky)
+
+
+def _is_part(value: str, risky: frozenset[str]) -> bool:
+    return any(part in name for part in _LETTERS.findall(value) for name in risky)
+
+
 def can_run(value: str, held: Held, others: str, risky: frozenset[str] = frozenset()) -> bool:
     """Whether *value* can become a command in an evaluated text that holds *held*, beside the values *others*.
 
-    *risky* are the variables of the environment that hold a command. The value can name one of them.
+    *risky* are the variables of the environment that hold a command. The value can name one of them, or be a part of
+    its name.
     """
     makes = held.hidden or (held.decoded and "\\" in held.signs)
+    if held.names and _is_part(value, risky):
+        return True
     if _NUMBER.fullmatch(value) and (not makes or len(value + others) <= SHORT):
         return False
     if held.hidden:
@@ -167,7 +187,7 @@ def can_run(value: str, held: Held, others: str, risky: frozenset[str] = frozens
     forms = shapes(value) if held.decoded or "\\" in value else [value]
     if any(_BEGINS.search(form) for form in forms):
         return True
-    if risky and (held.edited or held.decoded or any(not risky.isdisjoint(_NAME.findall(form)) for form in forms)):
+    if risky and (held.edited or held.decoded or any(names_one(form, risky) for form in forms)):
         return True
     signs = held.signs | {sign for sign in SIGNS if sign in others}
     if any(char.isdigit() for char in others):
@@ -183,11 +203,8 @@ def can_run(value: str, held: Held, others: str, risky: frozenset[str] = frozens
     return held.decoded and _has_codes(value, signs)
 
 
-def may_become_a_command(
-    values: Mapping[str, str], exposed: Sequence[Held], environment: Mapping[str, str]
-) -> list[str]:
+def may_become_a_command(values: Mapping[str, str], exposed: Sequence[Held], risky: frozenset[str]) -> list[str]:
     """The keys of the values that can become a command in one of the evaluated texts *exposed*."""
-    risky = frozenset(name for name, text in environment.items() if "$" in text or "`" in text)
     found: dict[str, None] = {}
     for held in dict.fromkeys(exposed):
         for key in sorted(held.keys):
@@ -197,8 +214,13 @@ def may_become_a_command(
     return list(found)
 
 
-def is_plain(value: str, command: str) -> bool:
-    """Whether *value* is harmless in a command that the task cannot read."""
+def is_plain(value: str, command: str, risky: frozenset[str] = frozenset()) -> bool:
+    """Whether *value* is harmless in a command that the task cannot read.
+
+    Such a command can also make the name of one of the *risky* variables out of it.
+    """
+    if risky and _LETTERS.search(value):
+        return False
     if len(value) <= SHORT and _NUMBER.fullmatch(value):
         return True
     if HIDES.search(command) or ("\\" in command and _ends_a_code(value)):

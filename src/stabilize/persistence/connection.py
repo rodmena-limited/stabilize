@@ -23,7 +23,7 @@ from stabilize.persistence.connect_errors import ATTRIBUTE, CONNECT_ARGUMENT, Co
 from stabilize.persistence.floors import require_sqlite_floor
 from stabilize.persistence.network_options import network_options
 from stabilize.persistence.pool_options import DEFAULT_POOL_OPTIONS, PoolOptions
-from stabilize.persistence.pool_recovery import begin_attempts
+from stabilize.persistence.pool_recovery import begin_attempts, counting_pool_class
 from stabilize.persistence.pool_timeouts import EXPECTED_ATTRIBUTE, expected_timeouts, merged_options
 from stabilize.persistence.worker_tag import worker_application_name
 
@@ -190,7 +190,7 @@ class ConnectionManager(metaclass=SingletonMeta):
                     pool_kwargs["on_borrow"] = resolved.on_borrow
                 pool = cast(
                     "ConnectionPool[Connection[DictRow]]",
-                    pool_class(connection_string, **pool_kwargs),
+                    counting_pool_class(pool_class)(connection_string, **pool_kwargs),
                 )
                 setattr(pool, EXPECTED_ATTRIBUTE, expected_timeouts(resolved, libpq_options))
                 setattr(pool, ATTRIBUTE, errors)

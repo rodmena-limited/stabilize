@@ -240,7 +240,7 @@ class _Filler:
         elif kind == _PARAMETER and char in "()":
             self._take(1)
         elif two == "((" and (
-            self._at_word_start() or self.text[self.pos - 1] == "!" or self.text[self.pos - 1].isalpha()
+            self._at_word_start() or self.text[self.pos - 1] in "!{" or self.text[self.pos - 1].isalpha()
         ):
             self._enter(_ARITHMETIC, 2)
         elif two == "))" and kind == _ARITHMETIC:

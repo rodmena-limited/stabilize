@@ -12,7 +12,10 @@ from urllib.parse import urlsplit, urlunsplit
 
 
 class StallingProxy:
-    """Passes bytes between its clients and one server, except while ``stalled``."""
+    """Passes bytes between its clients and one server, except while ``stalled``.
+
+    ``connections`` counts each client that connects, also while ``turns_away`` closes new ones at once.
+    """
 
     def __init__(self, host: str, port: int) -> None:
         self._target = (host, port)
@@ -21,6 +24,7 @@ class StallingProxy:
         self._sockets: list[socket.socket] = []
         self.port = 0
         self.connections = 0
+        self.turns_away = False
         self.arrive()
 
     def stall(self) -> None:
@@ -58,6 +62,9 @@ class StallingProxy:
             except OSError:
                 return
             self.connections += 1
+            if self.turns_away:
+                client.close()
+                continue
             server = socket.create_connection(self._target, timeout=5)
             self._sockets += [client, server]
             for source, sink in ((client, server), (server, client)):

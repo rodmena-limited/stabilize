@@ -90,21 +90,22 @@ def _persistent(wf: Workflow, name: str) -> SignalStage:
 
 
 def test_signals_that_arrive_at_once_stay_within_the_limit(file_repository: Any, file_queue: Any) -> None:
-    wf = Workflow.create(application="repro", name="signals", stages=[stage("s", "waits")])
-    file_repository.store(wf)
     handler = SignalStageHandler(file_queue, file_repository, handler_config=HandlerConfig(signal_buffer_max=2))
     together = threading.Barrier(8)
 
-    def send(name: str) -> None:
+    def send(wf: Workflow, name: str) -> None:
         together.wait()
         handler.handle(_persistent(wf, name))
 
-    threads = [threading.Thread(target=send, args=(f"n{i}",)) for i in range(8)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=30)
-    assert file_repository.pending_signal_count(wf.id, "s") == 2
+    for _ in range(12):
+        wf = Workflow.create(application="repro", name="signals", stages=[stage("s", "waits")])
+        file_repository.store(wf)
+        threads = [threading.Thread(target=send, args=(wf, f"n{i}")) for i in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=30)
+        assert file_repository.pending_signal_count(wf.id, "s") == 2
     with file_repository.transaction(file_queue) as txn:
         assert txn.consume_signal(wf.id, "s") is not None
     handler.handle(_persistent(wf, "later"))

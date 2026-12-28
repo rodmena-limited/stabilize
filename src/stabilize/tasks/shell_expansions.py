@@ -406,7 +406,7 @@ class Expansions:
             elif not quoted and (self.at("<(") or self.at(">(")):
                 raise UnreadableError("a process in an expansion")
             else:
-                parts.append(Part(TEXT, char, quoted))
+                parts.append(Part(TEXT, char, quoted and not pattern))
                 self.pos += 1
         raise UnreadableError("no end of an expansion")
 

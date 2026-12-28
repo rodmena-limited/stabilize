@@ -177,3 +177,123 @@ costs $5 (net) `x` a[1] $(y)	PYTHONPATH=. python3 -m app {v}; n=$(date +%s); ech
 costs $5 (net) `x` a[1] $(y)	HOME=/tmp git commit -m {v}; echo $((1+1))
 costs $5 (net) `x` a[1] $(y)	echo {v} | xargs -d '\n' sh -c 'echo "$1"' _
 costs $5 (net) `x` a[1] $(y)	find . -name {v} -exec sh -c 'echo "$1"' _ {} \;
+costs $5 (net) `x` a[1] $(y)	echo {v} > note.txt; n=$(wc --lines < note.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	echo {v} > note.txt; n=$(grep --count --ignore-case net note.txt); (( n > 0 )) && echo found
+costs $5 (net) `x` a[1] $(y)	echo {v} > note.txt; n=$(grep -c -e net note.txt); (( n > 0 )) && echo found
+costs $5 (net) `x` a[1] $(y)	echo {v} | grep -oE '[0-9]+' > n.txt; n=$(tr -cd '0-9' < n.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	echo {v} >> log.txt; tail --lines=20 log.txt | sort --unique --reverse > last.txt; n=$(wc -l < last.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	echo {v} >> log.txt; tail --lines 20 log.txt | sort -k 2,2 -t ' ' -o last.txt; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	code=$(curl --silent --output /dev/null --write-out '%{http_code}' --header "X-Note: "{v} https://example.com/api); (( code == 200 ))
+costs $5 (net) `x` a[1] $(y)	code=$(curl -fsS --retry 3 --connect-timeout 5 -o /dev/null -w '%{http_code}' -X POST --data-binary {v} https://example.com/api); if (( code >= 400 )); then exit 1; fi
+costs $5 (net) `x` a[1] $(y)	code=$(curl -s -o response.json -w '%{http_code}' --data-urlencode note={v} "$URL"); (( code < 400 )) || cat response.json
+costs $5 (net) `x` a[1] $(y)	printf '%s\n' {v} | xargs -0 -n1 echo; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	find . -name '*.log' -mtime +7 -print0 | xargs -0 -r rm -f; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	find . -name '*.txt' -exec grep -l {v} {} + | wc -l > n.txt; read -r n < n.txt; echo "$n"
+costs $5 (net) `x` a[1] $(y)	sed -i.bak 's/a/b/' app.conf; echo {v} >> app.conf; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	sed --in-place --expression='s/a/b/' app.conf; echo {v} >> app.conf; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	jq -n --arg note {v} '{note: $note}' > body.json; n=$(jq -r '.items | length' list.json); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	jq --null-input --arg note {v} --argjson n 1 '{note: $note, n: $n}' > body.json; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	exec > >(tee -a run.log) 2>&1; echo {v}; n=$(date +%s); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	exec > >(while read -r line; do printf '%s %s\n' "$(date +%T)" "$line"; done) 2>&1; echo {v}; i=0; while (( i < 3 )); do i=$((i + 1)); done
+costs $5 (net) `x` a[1] $(y)	echo {v} | tee >(gzip > note.gz) > note.txt; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	exec 3>&1; echo {v} >&3; exec 3>&-; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	timeout --signal=KILL --kill-after=5 60 ./deploy.sh {v}; rc=$?; (( rc == 0 )) || exit "$rc"
+costs $5 (net) `x` a[1] $(y)	timeout -k 5 60 nice -n 10 ./deploy.sh {v}; rc=$?; exit $((rc))
+costs $5 (net) `x` a[1] $(y)	env -u HOME TITLE={v} ./deploy.sh; rc=$?; exit $((rc))
+costs $5 (net) `x` a[1] $(y)	sudo -n -u app ./deploy.sh {v}; rc=$?; exit $((rc))
+costs $5 (net) `x` a[1] $(y)	sudo --non-interactive --user=app ./deploy.sh {v}; rc=$?; exit $((rc))
+costs $5 (net) `x` a[1] $(y)	set -euo pipefail; set -- {v} b; echo "$1"; shift; echo $(($# + 1))
+costs $5 (net) `x` a[1] $(y)	printf -- '- %s\n' {v} >> list.md; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	printf '%s\n' -- {v}; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	id=ABC-123; number="${id//[^0-9]/}"; echo {v}; echo $((number + 1))
+costs $5 (net) `x` a[1] $(y)	size=$(stat --format=%s {v}); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	size=$(stat -c %s -- {v}); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	size=$(stat -c%s {v}); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	age=$(( $(date +%s) - $(date -r {v} +%s) )); echo "$age"
+costs $5 (net) `x` a[1] $(y)	age=$(( $(date +%s) - $(stat -c %Y {v}) )); echo "$age"
+costs $5 (net) `x` a[1] $(y)	days=$(( ( $(date --date=2026-12-31 +%s) - $(date --utc +%s) ) / 86400 )); echo "$days" {v}
+costs $5 (net) `x` a[1] $(y)	f={v}; size=$(stat -c %s "$f"); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	f=dir/{v}; size=$(stat -c %s "$f"); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	n=$(wc -l < {v}); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	f={v}; n=$(grep -c x "$f"); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	f={v}; n=$(grep -c -- x "$f"); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(awk -F, 'END {print NR}' {v}); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(cut -d' ' -f1 count.txt); echo {v}; echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(sort -rn numbers.txt | head -n1); echo {v}; echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(expr 5 + 3); echo {v}; echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	i=0; while read -r line; do i=$((i + 1)); echo "$i $line"; done <<< {v}
+costs $5 (net) `x` a[1] $(y)	i=0; for f in *.txt; do i=$(expr $i + 1); done; echo {v}; echo $((i + 1))
+costs $5 (net) `x` a[1] $(y)	for i in $(seq 1 3); do echo "$i" {v}; echo $((i * 2)); done
+costs $5 (net) `x` a[1] $(y)	for i in $(seq -w 1 3); do echo "$i" {v}; echo $((10#$i * 2)); done
+costs $5 (net) `x` a[1] $(y)	export NOTE={v}; envsubst < in.txt > out.txt; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	diff -u <(echo {v}) note.txt; rc=$?; (( rc < 2 ))
+costs $5 (net) `x` a[1] $(y)	comm -13 <(sort a.txt) <(echo {v}) > new.txt; n=$(wc -l < new.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	paste -sd, names.txt; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	column -t -s, table.csv; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	command -v git > /dev/null && git commit -m {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	trap 'rm -f tmp.txt' EXIT; echo {v} > tmp.txt; n=$(wc -c < tmp.txt); (( n > 0 ))
+costs $5 (net) `x` a[1] $(y)	read -r -p 'go on? ' a < answers.txt; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	mapfile -t lines < note.txt; echo {v}; echo $((${#lines[@]} + 1))
+costs $5 (net) `x` a[1] $(y)	IFS=, read -r -a parts <<< "a,b"; echo {v}; echo $((${#parts[@]} + 1))
+costs $5 (net) `x` a[1] $(y)	PAGER=cat git log --grep={v} | wc -l; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	nohup ./worker.sh {v} > worker.log 2>&1 & pid=$!; echo $((pid + 0))
+costs $5 (net) `x` a[1] $(y)	time ./deploy.sh {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	stdbuf -oL ./deploy.sh {v} | tee run.log; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	parallel -j4 ./work.sh ::: a b; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	fold -s -w 72 <<< {v} > note.txt; n=$(wc -l < note.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	if {(( 1 + 1 )); }; then echo {v}; fi
+costs $5 (net) `x` a[1] $(y)	pushd /tmp > /dev/null; echo {v} > note.txt; popd > /dev/null; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	zcat log.gz | tail -n 5; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	head -c 100 <<< {v} > short.txt; n=$(wc -c < short.txt); (( n <= 100 ))
+costs $5 (net) `x` a[1] $(y)	uniq -c <<< {v} > counted.txt; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	grep --recursive --include='*.py' --line-number {v} src > found.txt; n=$(wc -l < found.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; ssh host 'bash -s' < s.sh
+costs $5 (net) `x` a[1] $(y)	export TITLE={v}; docker run --rm -e TITLE app bash -c 'echo "$TITLE"'
+costs $5 (net) `x` a[1] $(y)	TITLE={v} python3 -c 'import os, subprocess; subprocess.run(["bash", "-c", "echo hi"])'
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; awk '{ while ((getline line < "f") > 0) n++ } END {print n}' f
+costs $5 (net) `x` a[1] $(y)	awk -v t={v} '{ while ((getline line < "f") > 0) n++ } END {print n, t}' f
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; make test SHELL=/bin/bash
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; make test
+costs $5 (net) `x` a[1] $(y)	git commit -m {v}; awk 'BEGIN{system("date")}'
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; python3 -c 'import os; print(os.environ["MSG"])'
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; perl -e 'print $ENV{MSG}'
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; node -e 'console.log(process.env.MSG)'
+costs $5 (net) `x` a[1] $(y)	n=$(cat count.txt); echo {v}; (( n > 3 )) && echo many
+costs $5 (net) `x` a[1] $(y)	n=$(ls *.txt | wc -l); echo {v}; echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	for f in *.log; do echo "$f" {v}; done; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(grep -c ERROR *.log | head -n 1 | cut -d: -f2); echo {v}; echo "$n"
+costs $5 (net) `x` a[1] $(y)	out=$(python3 app.py {v} 2>&1); echo "$out"
+costs $5 (net) `x` a[1] $(y)	out=$(python3 app.py {v} 2>&1) || { echo "failed: $out" >&2; exit 1; }
+costs $5 (net) `x` a[1] $(y)	out=$(git push 2>&1); code=$?; if (( code != 0 )); then echo "$out" {v}; fi
+costs $5 (net) `x` a[1] $(y)	if ! err=$(git commit -m {v} 2>&1 >/dev/null); then echo "$err"; exit 1; fi; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	: "${TITLE:?TITLE is missing}"; echo {v}; echo $((1+1))
+costs $5 (net) `x` a[1] $(y)	: "${1:?usage}"; echo {v}
+costs $5 (net) `x` a[1] $(y)	f() { local m="${1:?a message}"; echo "$m"; }; f {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	time git commit -m {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	set -x; git commit -m {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	set -ex; echo {v} > note.txt; n=$(wc -l < note.txt); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	exec > run.log 2>&1; echo {v}; n=$((1+1)); echo $n
+costs $5 (net) `x` a[1] $(y)	exec 2> err.log; echo {v}; n=$((1+1)); echo $n
+costs $5 (net) `x` a[1] $(y)	work() { echo "$1" {v}; }; export -f work; seq 3 | xargs -P3 -I% bash -c 'work %'
+costs $5 (net) `x` a[1] $(y)	work() { echo "$1"; }; export -f work; echo {v} | xargs -I% bash -c 'work "$1"' _ %
+costs $5 (net) `x` a[1] $(y)	cp *.txt /tmp/out/; echo {v} > /tmp/out/note; n=$(ls /tmp/out | wc -l); echo $((n))
+costs $5 (net) `x` a[1] $(y)	sort *.txt | uniq -c | sort -rn | head -n 5; echo {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	cat {a,b}.txt > all.txt; echo {v} >> all.txt; n=$(wc -l < all.txt); echo $((n * 2))
+costs $5 (net) `x` a[1] $(y)	tail -n 3 *.log; echo {v}; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	rm -f *.tmp; git commit -m {v}; echo $(( $(date +%s) / 60 ))
+costs $5 (net) `x` a[1] $(y)	now=$(date -Iseconds); echo "$now" {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	now=$(date -u +%Y-%m-%dT%H:%M:%SZ); echo "$now" {v}; day=$(date +%d); echo $((10#$day + 1))
+costs $5 (net) `x` a[1] $(y)	host=$(hostname -s); echo "$host" {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	py=$(which python3); "$py" app.py {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	start=$SECONDS; python3 app.py {v}; echo "took $((SECONDS - start)) s"
+costs $5 (net) `x` a[1] $(y)	start=$(date +%s); python3 app.py {v}; end=$(date +%s); echo "took $((end - start)) s"
+costs $5 (net) `x` a[1] $(y)	x=$(timeout 5 curl -s https://example.org/n); echo {v}; echo "$x"
+costs $5 (net) `x` a[1] $(y)	timeout -k 5 60 python3 app.py {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	env TITLE={v} python3 app.py; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	env -u DEBUG TITLE={v} python3 app.py; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	nice -n 5 tar czf out.tgz dir; echo {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	ps aux | grep app | wc -l; echo {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	if [ "$(ps aux | grep -c app)" -gt 1 ]; then echo {v}; fi; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	bash -c 'echo "$0: $1"' tool {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	bash deploy.sh {v} 2> deploy.err; n=$(wc -l < deploy.err); echo $((n))
+costs $5 (net) `x` a[1] $(y)	bash deploy.sh {v} 2>&1 | tee deploy.log; echo "exit $((PIPESTATUS[0]))"

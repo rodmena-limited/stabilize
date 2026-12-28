@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, Held, edited, either, together
 from stabilize.tasks.shell_names import ANY, Argument
 from stabilize.tasks.shell_parts import TEXT, VARIABLE, Part, Word, constant
-from stabilize.tasks.shell_spelled import MOST_LISTS, SHOWN, WILDCARD
+from stabilize.tasks.shell_spelled import MOST_LISTS, SHOWN, WILDCARD, makes_words
 from stabilize.tasks.shell_texts import Texts
 
 if TYPE_CHECKING:
@@ -84,7 +84,7 @@ class Fields(Texts):
         """The words that a shell makes of *word*, one list for each number of words."""
         held = self.held(word, splits=True)
         if all(one.kind == TEXT or one.quoted for one in word):
-            return [(Argument(self.spell(word), held, False, word),)]
+            return [(Argument(self.spell(word), held, makes_words(word), word),)]
         return self.words_of(self.spell(word, masked=True), held, word)
 
     def words_of(self, texts: Iterable[str], held: Held, word: Word) -> list[tuple[Argument, ...]]:

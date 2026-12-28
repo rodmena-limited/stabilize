@@ -49,6 +49,8 @@ class Flow(Codes):
         self.main = script
         if "SHELLOPTS" in self.environment:
             self.mark("traced", "all exported")
+        if "BASH_XTRACEFD" in self.environment:
+            self.mark("traces")
         for self.round in range(1, _MOST_ROUNDS + 1):
             self.changed, self.exposed, self.time = False, [], 0
             self.settled, self.certain = self.environment.keys().isdisjoint(UNSETTLING), set()
@@ -112,9 +114,16 @@ class Flow(Codes):
             output, error = self.compound(command, given)
         if "traced" in self.marks or command.kind == "(":
             error = either(error, self.anything())
-        output, error = self.redirected_output(command, output, error)
+            if not self.marks.isdisjoint(("traces", "named any", "loaded own")):
+                self.mark("descriptors")
+                self.store(self.anything(), (OPENED,))
+        files = [self.held(one.word) for one in command.redirects if not one.operator.startswith("<<")]
+        files += [self.pieces.get(one, NOTHING) for one in ("own name", "message")]
+        files.append(self.variables.get("TIMEFORMAT", NOTHING))
+        refused = edited(together(*files))
+        output, error = self.redirected_output(command, output, either(error, refused))
         self.input = outer
-        return output, error
+        return output, either(error, refused)
 
     def compound(self, command: Command, given: Held) -> tuple[Held, Held]:
         kind, fixed = command.kind, self.fixed
@@ -163,6 +172,8 @@ class Flow(Codes):
         """A function: its body runs with everything that a call can give to it."""
         name = command.name
         self.mark(f"function {name}")
+        if "all exported" in self.marks:
+            self.grow(self.pieces, "exported", self.anything())
         state = self.anytime, self.function, self.fixed
         self.anytime, self.function, self.fixed = True, name, True
         output, error = self.run(command.scripts[0], self.pieces.get(f"input {name}", OPEN))
@@ -351,10 +362,8 @@ class Flow(Codes):
                 found = self.named(words[0], (*extra, *rest), given)
             outputs.append(found[0])
             errors.append(found[1])
-        held = [one.held for one in rest]
-        return either(*outputs), either(
-            *errors, edited(together(*held, given)) if any(one.keys for one in held) else given
-        )
+        held = [one.held for one in arguments]
+        return either(*outputs), either(*errors, edited(together(*held, given)))
 
     def can_be_special(self, text: str) -> bool:
         """Whether a name that is not known in full can be the name of a builtin that evaluates its words."""
@@ -391,7 +400,8 @@ class Flow(Codes):
         output = builtin(self, arguments, given) if builtin else self.program(name, arguments, given)
         if self.foreign and builtin and name not in ("echo", ":", "true", "false", "cd", "pwd"):
             self.expose_in_foreign(name, arguments)
-        found.append((output, NOTHING))
+        told = output if builtin else either(output, self.pieces.get("exported", NOTHING))
+        found.append((output, edited(told) if told.keys else NOTHING))
         return either(*(one for one, _ in found)), either(*(one for _, one in found))
 
     def expose_in_foreign(self, name: str, arguments: tuple[Argument, ...]) -> None:

@@ -13,7 +13,8 @@ from typing import Any
 import pytest
 
 from stabilize.models.status import WorkflowStatus as S
-from stabilize.tasks.shell_placeholders import PlaceholderError, fill
+from stabilize.tasks.shell_placeholders import fill
+from tests.test_shell_evaluation import run as run_in
 from tests.test_shell_reach import run, runs_unchecked
 
 WORKER = {"PATH": "/opt/venv/bin:/usr/local/bin:/usr/bin:/bin", "HOME": "/home/app", "LANG": "C.UTF-8", "TZ": "UTC"}
@@ -65,9 +66,9 @@ def test_a_line_that_goes_on_at_any_place_hides_nothing(command: str, tmp_path: 
 
 
 @pytest.mark.parametrize(("command", "value"), _cases("evaluated_with_more_programs"))
-def test_a_value_for_more_programs_is_refused(command: str, value: str) -> None:
-    with pytest.raises(PlaceholderError):
-        fill(command, {"v": value}, "bash", WORKER)
+def test_a_value_for_more_programs_is_refused(command: str, value: str, tmp_path: Path) -> None:
+    result, error = run(command, tmp_path, v=value)
+    assert result.status is S.TERMINAL and "{v}" in error, f"the value was taken in {command!r}: {error}"
 
 
 @pytest.mark.parametrize("environment", [{}, WORKER], ids=["bare", "worker"])
@@ -77,4 +78,39 @@ def test_a_usual_command_takes_its_value(command: str, value: str, environment: 
 
 
 def test_the_lists_are_not_empty() -> None:
-    assert [len(_cases(name)) for name in ("evaluated", "evaluated_with_more_programs", "usual")] >= [715, 50, 175]
+    assert [len(_cases(name)) for name in ("evaluated", "evaluated_with_more_programs", "usual")] >= [1200, 495, 295]
+
+
+HIDDEN = "a[$(touch MARK)]"
+
+
+@pytest.mark.parametrize(
+    ("command", "value", "env"),
+    [
+        ("coproc :; k={v}; (( k ))", "x", {"x": HIDDEN}),
+        ("coproc :; k={v}; k=${k^^}; (( k ))", "x", {"X": HIDDEN}),
+        ("k={v}; (( k ))", "x", {"x": HIDDEN}),
+        ("k={v}; (( k ))", "x", {"x": "y", "y": HIDDEN}),
+        ("k={v}; (( k ))", "a[x]", {"x": HIDDEN}),
+        ("k=pre_{v}; (( k ))", "x", {"pre_x": HIDDEN}),
+        ("k={v}_z; (( k ))", "x", {"x_z": HIDDEN}),
+        ("(( x{v} ))", "1", {"x1": HIDDEN}),
+        ("k=$(rev <<< {v}); (( k ))", "ba", {"ab": HIDDEN}),
+        ('k={v}; echo "${!k}" > f; (( $(cat f) ))', "x", {"x": HIDDEN}),
+        ('k={v}; echo "${!k@P}"', "x", {"x": "$(touch MARK)"}),
+        ("k={v}; declare -n r=$k; (( r ))", "x", {"x": HIDDEN}),
+    ],
+)
+def test_a_value_cannot_name_a_command_in_the_environment(
+    command: str, value: str, env: dict[str, str], tmp_path: Path
+) -> None:
+    unchecked, checked = tmp_path / "unchecked", tmp_path / "checked"
+    unchecked.mkdir()
+    checked.mkdir()
+    run_in(command.replace("{v}", value), unchecked, env=env)
+    assert (unchecked / "MARK").exists(), "the hidden command does not run here, the case is empty"
+    result, error = run_in(command, checked, v=value, env=env)
+    assert not (checked / "MARK").exists(), f"the value ran in {command!r}"
+    assert result.status is S.TERMINAL and "{v}" in error, error
+    result, error = run_in(command, checked, v=value, env=dict.fromkeys(env, "1"))
+    assert "{v}" not in error, error

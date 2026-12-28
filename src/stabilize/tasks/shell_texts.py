@@ -23,6 +23,7 @@ from stabilize.tasks.shell_held import (
     edited,
     either,
     of_text,
+    risky_names,
     together,
 )
 from stabilize.tasks.shell_names import ANY, Argument, can_be_file, is_known
@@ -57,6 +58,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
 NAMES, OPENED = "\0names", "\0opened"
+COMMANDS = ("LESSOPEN", "LESSCLOSE", "PAGER", "MANPAGER", "GIT_PAGER", "EDITOR", "GIT_EDITOR", "VISUAL",
+            "GIT_SSH_COMMAND", "GIT_EXTERNAL_DIFF", "RSYNC_RSH", "MAKEFLAGS", "FZF_DEFAULT_COMMAND")  # fmt: skip
 PROMPTS = ("PS0", "PS1", "PS2", "PS4", "BASH_ENV", "ENV", "MAILPATH", "PROMPT_COMMAND")
 _ENDS_IN_NAME = re.compile(r"[A-Za-z_]\w*\Z")
 _STARTS_IN_NAME = re.compile(r"\w")
@@ -101,8 +104,10 @@ class Texts(Spelled):
     def positional(self, name: str) -> Held:
         """What ``$1`` and so on hold, and ``$@``."""
         held = self.pieces.get(f"arguments {self.function}", NOTHING)
+        if name == "0":
+            return either(held, self.pieces.get("own name", NOTHING))
         calls = self.calls.get(self.function, [])
-        if name in "@*0" or self.shifts() or any(one.splits for call in calls for one in call):
+        if name in "@*" or self.shifts() or any(one.splits for call in calls for one in call):
             return edited(held) if name in "@*" else held
         return either(*(call[int(name) - 1].held for call in calls if int(name) <= len(call)))
 
@@ -131,6 +136,8 @@ class Texts(Spelled):
         *given* is what the variable gets. It cannot hold a value when the name is not known.
         """
         names = []
+        if argument.held.keys and not argument.texts.isdisjoint(risky_names(self.environment)):
+            raise UnreadableError("a name from a value")
         for text in argument.texts:
             if not is_known(text):
                 self.expose(argument.held)
@@ -217,8 +224,14 @@ class Texts(Spelled):
         name = self.references.get(name, name)
         if name in self.lists and not listed:
             self.keep_list(name, (Argument(frozenset({ANY}), held, True),))
-        if name in INTEGERS or f"integer {name}" in self.marks:
+        if name in INTEGERS or f"integer {name}" in self.marks or name in COMMANDS:
             self.expose(held)
+        if name == "BASH_REMATCH":
+            self.mark("text in a match")
+        if name == "BASH_ARGV0":
+            self.grow(self.pieces, "own name", held)
+        if name == "BASH_XTRACEFD":
+            self.mark("traces")
         if name in PROMPTS:
             self.prompt(held, texts, always=name != "ENV")
             if name.endswith("ENV") and self.can_be_written(texts, runs=True):
@@ -325,7 +338,9 @@ class Texts(Spelled):
             return NOTHING
         if part.kind == LIST:
             raise UnreadableError("a list in a word")
-        given = self.pieces.get("fed", NOTHING) if part.operator == ">" else self.input
+        given = self.input
+        if part.operator == ">":
+            given = either(self.pieces.get("fed", NOTHING), self.stored(), self.opened())
         if part.kind == PROCESS:
             self.mark("unordered")
         captured, self.captured = self.captured, True
@@ -354,6 +369,8 @@ class Texts(Spelled):
         if operator.startswith("@"):
             return self.transformed(operator[1], held, self.spell_variable(part.text))
         word = self.held(part.word)
+        if operator in (":?", "?"):
+            self.grow(self.pieces, "message", word)
         if operator in (":-", "-", ":?", "?"):
             return either(held, word)
         if operator in (":=", "="):
@@ -362,7 +379,13 @@ class Texts(Spelled):
         if operator in (":+", "+"):
             return word
         if operator in ("/", "//"):
-            if operator == "//" and not part.other and _KEEPS_DIGITS.fullmatch(constant(part.word) or ""):
+            is_pattern = not any(one.quoted for one in part.word)
+            if (
+                operator == "//"
+                and not part.other
+                and is_pattern
+                and _KEEPS_DIGITS.fullmatch(constant(part.word) or "")
+            ):
                 return NOTHING
             if self.is_without(held, constant(part.word)):
                 return held
@@ -395,7 +418,8 @@ class Texts(Spelled):
 
     def holds_digits(self, part: Part) -> bool:
         """Whether an element of ``BASH_REMATCH`` stands for a group that takes only digits."""
-        return "text in a match" not in self.marks and re.fullmatch("[1-9]", constant(part.key or ()) or "") is not None
+        is_own = "text in a match" in self.marks or bool(self.pieces.get("loaded", NOTHING).keys)
+        return not is_own and re.fullmatch("[1-9]", constant(part.key or ()) or "") is not None
 
     def indirect(self, name: str, held: Held) -> Held:
         if name not in ("@", "*", "#", "0"):

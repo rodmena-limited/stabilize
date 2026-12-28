@@ -67,6 +67,12 @@ LATEST = 1 << 60
 MOST_STEPS, STEP = 40_000, 64
 
 
+def makes_words(word: Word) -> bool:
+    """Whether a shell can put several words, such as the names of files, in the place of *word*."""
+    plain = "".join(part.text if part.kind == TEXT and not part.quoted else "x" for part in word)
+    return (WILDCARD.search(plain) is not None and plain != "[") or BRACES.search(plain) is not None
+
+
 class Spelled:
     """What is known about a command, and the texts that its words can be."""
 
@@ -91,6 +97,8 @@ class Spelled:
         self.steps = 0
         self.round = 0
         self.seen: dict[str, None] = {}
+        self.searched = 0
+        self.names_elsewhere: frozenset[str] = frozenset()
         self.running = False
         self.level = 0
         self.changed = False
@@ -196,8 +204,7 @@ class Spelled:
 
     def spell(self, word: Word, *, masked: bool = False) -> frozenset[str]:
         """The texts that *word* can be. With *masked* the characters that a shell does not split are other ones."""
-        plain = "".join(part.text if part.kind == TEXT and not part.quoted else "x" for part in word)
-        if (WILDCARD.search(plain) and plain != "[") or BRACES.search(plain) or plain.startswith("~"):
+        if makes_words(word) or (word and word[0].text.startswith("~") and not word[0].quoted):
             return frozenset({ANY})
         found = {""}
         for part in word:
@@ -233,7 +240,7 @@ class Spelled:
 
     def counts(self, command: Command) -> bool:
         """Whether a command prints only digits."""
-        words = [constant(word) for word in command.words]
+        words = [None if makes_words(word) else constant(word) for word in command.words]
         name = words[0] if words and command.kind == "simple" else None
         if name is None or f"function {name}" in self.marks or self.is_own(name):
             return False

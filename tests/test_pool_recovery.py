@@ -79,6 +79,35 @@ def test_waiting_borrow_is_served_after_the_attempts_were_given_up(postgres_url:
         assert proxy.connections == before, "a closed pool still connects"
 
 
+@pytest.mark.parametrize("min_size", [0, 1])
+def test_pool_with_its_minimum_stops_its_attempts_until_somebody_waits(postgres_url: str, min_size: int) -> None:
+    manager = get_connection_manager()
+    options = PoolOptions(min_size=min_size, max_size=2, reconnect_timeout=0.5)
+    with stalling(postgres_url) as (proxy, url):
+        pool = manager.get_postgres_pool(url, options=options)
+        try:
+            pool.wait(10)
+            proxy.turns_away = True
+            known = proxy.connections
+            held = [pool.getconn(timeout=10) for _ in range(min_size)]
+            assert not _borrow(pool, 0.2)
+            assert proxy.connections > known
+            time.sleep(1.5)
+            before = proxy.connections
+            time.sleep(2.5)
+            assert proxy.connections == before, "a pool with its minimum and without a caller still connects"
+            back = threading.Timer(1.5, setattr, (proxy, "turns_away", False))
+            back.start()
+            try:
+                assert _borrow(pool, 8), "a waiting borrow was not served after the server had come back"
+            finally:
+                back.join()
+            for connection in held:
+                pool.putconn(connection)
+        finally:
+            manager.release_postgres_pool(pool)
+
+
 @pytest.mark.parametrize("value", [0, -1, True, "10", None, float("inf"), float("nan")])
 def test_reconnect_timeout_must_be_a_positive_number_of_seconds(value: Any) -> None:
     with pytest.raises(ValueError, match="reconnect_timeout"):
