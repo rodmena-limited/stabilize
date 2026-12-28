@@ -195,7 +195,9 @@ class SqliteQueue(SqliteClaimMixin, SqliteDLQMixin, SqliteQueueLookupsMixin, Que
         )
         conn.commit()
         if cursor.rowcount == 0:
-            logger.warning("ack(%s): the lease was taken by another worker; not deleted", message.message_id)
+            logger.warning(
+                "ack(%s): a jump or restart removed the message, or another delivery took it", message.message_id
+            )
 
         self._pending.pop(msg_id, None)
         logger.debug("Acked message (id=%s)", msg_id)

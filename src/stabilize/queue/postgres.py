@@ -267,7 +267,10 @@ class PostgresQueue(PostgresClaimMixin, PostgresWakeMixin, PostgresQueueLookupsM
                     {"id": msg_id, "attempts": getattr(message, "attempts", None), "tenant": self.tenant},
                 )
                 if cur.rowcount == 0:
-                    logger.warning("ack(%s): the lease was taken by another worker; not deleted", message.message_id)
+                    logger.warning(
+                        "ack(%s): a jump or restart removed the message, or another delivery took it",
+                        message.message_id,
+                    )
             conn.commit()
 
         self._pending.pop(msg_id, None)

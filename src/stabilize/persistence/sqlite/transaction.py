@@ -96,7 +96,9 @@ class AtomicTransaction(
         if self._acked is not None:
             record_acked(self._acked[0])
             if not self._acked[1]:
-                logger.warning("ack(%s): the lease was taken by another worker; not deleted", self._acked[0])
+                logger.warning(
+                    "ack(%s): a jump or restart removed the message, or another delivery took it", self._acked[0]
+                )
         commit_captured(self._written_tasks)
         self._written_tasks = []
         if self._due_in is not None:

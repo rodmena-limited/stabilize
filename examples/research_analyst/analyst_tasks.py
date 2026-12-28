@@ -254,23 +254,7 @@ class RouterTask(Task):
     def execute(self, stage: StageExecution) -> TaskResult:
         confidence = float(stage.context.get("confidence", 1.0))
         verdict = stage.context.get("verdict", "")
-        # Read the pass count from a FRESH store read of the plan stage. The
-        # merged context absorbs the ancestor output on the first pass and
-        # (because reset keeps context keys) shadows the fresh value after a
-        # jump-reset; the in-memory execution snapshot is likewise stale in a
-        # cycle. The orchestrator gives an authoritative current read.
-        attempt = 0
-        try:
-            from stabilize.orchestrator import Orchestrator
-
-            orch = Orchestrator.get_instance()
-            fresh = orch.get_execution(stage.execution.id) if orch and stage.execution else None
-            if fresh is not None:
-                plan_stage = next((s for s in fresh.stages if s.ref_id == "plan"), None)
-                if plan_stage is not None and plan_stage.outputs:
-                    attempt = int(plan_stage.outputs.get("plan_pass", 0))
-        except Exception:
-            pass
+        attempt = int(stage.context.get("_jump_count", 0))
         threshold = float(stage.context.get("confidence_threshold", 0.85))
         min_passes = int(stage.context.get("min_passes", 1))
         max_passes = int(stage.context.get("max_passes", 3))

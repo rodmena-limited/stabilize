@@ -160,6 +160,10 @@ three processors in one process, 25 small workflows on PostgreSQL took 105 s. Th
 - Two complete programs in `stabilize prompt` lacked an import and failed as printed.
 - The example `incident_commander` often stood still at its second approval, because its stand-in for the engineer missed a
   quick second request.
+- The example `research_analyst` failed with `--chaos` when no model was configured, because its router could not count the
+  passes in a separate worker process.
+- The warning `ack(…): the lease was taken by another worker` also appeared when a jump had removed the message. It now
+  names both causes.
 
 ## [0.41.0] - 2026-12-24
 
