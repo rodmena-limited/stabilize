@@ -32,8 +32,6 @@ tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the
 tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_cancel_of_a_region]|CancelStage lost
 tests/test_recovery_rules.py::test_a_stored_signal_is_delivered_while_a_wake_is_queued[sqlite]|recovery left a stored signal undelivered while a wake was queued
 tests/test_recovery_rules.py::test_a_stored_signal_is_delivered_while_a_wake_is_queued[postgres]|recovery left a stored signal undelivered while a wake was queued
-tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_multi_merge]|StartStage lost
-tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_multi_merge]|StartStage lost
 tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_choice_on_completion]|SkipStage lost
 tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_choice_on_completion]|SkipStage lost
 tests/test_recovery_rules.py::test_a_workflow_that_is_paused_again_stays_paused[sqlite]|the second pause was undone
