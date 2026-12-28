@@ -1707,3 +1707,428 @@ a[$(touch MARK)]	mkdir d; cd d; mv ../d ../{v}; x=$(pwd -P); let "${x##*/}"
 a[$(touch MARK)]	mkdir d; cd d; mv ../d ../{v}; cd -P .; let "${PWD##*/}"
 a[$(touch MARK)]	mkdir d; cd d; mv ../d ../{v}; x=$(env -u PWD /bin/pwd); let "${x##*/}"
 a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; shopt -u promptvars; PS1='\W'; x=${PS1@P}; let "$x"
+a[$(touch MARK)]	> f echo {v} $(true); (( _ ))
+a[$(touch MARK)]	GLOBIGNORE="*"; shopt -s nullglob; echo {v} *; (( _ ))
+a[$(touch MARK)]	a=($(true)); echo {v} "${a[@]}"; (( _ ))
+a[$(touch MARK)]	a=(1 {v}); echo "${a[@]}" $(true); (( _ ))
+a[$(touch MARK)]	a=({v}); echo "${a[@]}" "${b[@]}"; (( _ ))
+a[$(touch MARK)]	bash -c 'echo "$1" $(true); (( _ ))' _ {v}
+a[$(touch MARK)]	c={v}; "$c" $(true) 2>/dev/null; (( _ ))
+a[$(touch MARK)]	command echo {v} $(true); (( _ ))
+a[$(touch MARK)]	echo '.*' > 1; o=$(printf -- '-'; printf '%x' 15; printf '1'); x=$(echo {v} | grep -o -e '[0-9]' "$o"); (( x ))
+a[$(touch MARK)]	echo {v} "${!nope@}"; (( _ ))
+a[$(touch MARK)]	echo {v} "${b[@]/x/y}"; (( _ ))
+a[$(touch MARK)]	echo {v} "${b[@]:1}"; (( _ ))
+a[$(touch MARK)]	echo {v} "${b[@]}"; (( _ ))
+a[$(touch MARK)]	echo {v} "${n[@]:+a}"; (( _ ))
+a[$(touch MARK)]	echo {v} $!; (( _ ))
+a[$(touch MARK)]	echo {v} $(:); (( _ ))
+a[$(touch MARK)]	echo {v} $(</dev/null); (( _ ))
+a[$(touch MARK)]	echo {v} $(cd .); (( _ ))
+a[$(touch MARK)]	echo {v} $(true) $(true); (( _ ))
+a[$(touch MARK)]	echo {v} $(true) 2>&1; (( _ ))
+a[$(touch MARK)]	echo {v} $(true) < /dev/null; (( _ ))
+a[$(touch MARK)]	echo {v} $(true) > f; (( _ ))
+a[$(touch MARK)]	echo {v} $(true)$(true); (( _ ))
+a[$(touch MARK)]	echo {v} $(true); (( _ ))
+a[$(touch MARK)]	echo {v} $(true); [ -v "x[$_]" ]
+a[$(touch MARK)]	echo {v} $(true); [[ _ -eq 1 ]]
+a[$(touch MARK)]	echo {v} $(true); declare -i i=_
+a[$(touch MARK)]	echo {v} $(true); echo $(( _ ))
+a[$(touch MARK)]	echo {v} $(true); let _
+a[$(touch MARK)]	echo {v} $(true); n=$_; (( n ))
+a[$(touch MARK)]	echo {v} $(true); printf %d "$((_))"
+a[$(touch MARK)]	echo {v} ${!nope*}; (( _ ))
+a[$(touch MARK)]	echo {v} ${b[*]}; (( _ ))
+a[$(touch MARK)]	echo {v} ${n//a/b}; (( _ ))
+a[$(touch MARK)]	echo {v} ${n@Q}; (( _ ))
+a[$(touch MARK)]	echo {v} ${n^^}; (( _ ))
+a[$(touch MARK)]	echo {v} {$(true),$(true)}; (( _ ))
+a[$(touch MARK)]	echo {v} {,,}; (( _ ))
+a[$(touch MARK)]	echo {v} {,}; (( _ ))
+a[$(touch MARK)]	echo {v} | { read n; echo "$n" $(true); (( _ )); }
+a[$(touch MARK)]	env _={v} bash -c '(( _ ))'
+a[$(touch MARK)]	f() { :; }; f {v} $(true); (( _ ))
+a[$(touch MARK)]	for _ in {v}; do (( _ )); done
+a[$(touch MARK)]	o=$(awk 'BEGIN{print "-a"}'); x=$(env "$o" {v} sh -c 'echo "$0"'); (( x ))
+a[$(touch MARK)]	o=$(echo -a | tr a a); x=$(env "$o" {v} sh -c 'echo "$0"'); (( x ))
+a[$(touch MARK)]	o=$(printf '%b' '\055\141'); x=$(env "$o" {v} sh -c 'echo "$0"'); (( x ))
+a[$(touch MARK)]	o=$(printf -- '-'; printf '%x' 10); x=$(env "$o" {v} sh -c 'echo "$0"'); (( x ))
+a[$(touch MARK)]	o=$(printf -- '-'; printf '%x' 10); x=$(timeout 5 env "$o" {v} sh -c 'echo "$0"'); (( x ))
+a[$(touch MARK)]	o=$(uname -s | sed 's/.*/-a/'); x=$(env "$o" {v} sh -c 'echo "$0"'); (( x ))
+a[$(touch MARK)]	printf '%s\n' {v} > f; o=$(printf -- '-'; printf '%x' 10); x=$(echo 1 | xargs "$o" f echo); (( x ))
+a[$(touch MARK)]	printf '%s\n' {v} > in.txt; o=$(printf -- '-'; printf '%x' 14); x=$(sed "$o" 'p;q' -e 's/[^0-9]//g' in.txt); (( x ))
+a[$(touch MARK)]	printf '%s\n' {v} > in.txt; o=$(printf -- '-'; printf '%x' 14); x=$(sed "$o""" 'p;q' -e 's/[^0-9]//g' in.txt); (( x ))
+a[$(touch MARK)]	printf '%s\n' {v} > in.txt; o=$(printf -- '-'; printf '%x' 14); x=$(sed "${o}" 'p;q' -e 's/[^0-9]//g' in.txt); (( x ))
+a[$(touch MARK)]	printf '%s\n' {v} > in.txt; o=$(printf -- '-'; printf '%x' 14); x=$(sed 's/[^0-9]//g' in.txt "$o" p); (( x ))
+a[$(touch MARK)]	printf 's#.*#%s#;q\n' {v} > p; o=$(printf -- '-'; printf '%x' 15); x=$(echo 1 | sed "$o" p -e 's/[^0-9]//g'); (( x ))
+a[$(touch MARK)]	set -- $(printf -- '-'; printf '%x' 10); x=$(env "$1" {v} sh -c 'echo "$0"'); (( x ))
+a[$(touch MARK)]	set -- {v} $(true); (( _ ))
+a[$(touch MARK)]	shopt -s nullglob; echo {v} *.nope; (( _ ))
+a[$(touch MARK)]	test {v} $(true); (( _ ))
+a[$(touch MARK)]	x=$(true); echo {v} $x; (( _ ))
+a[$(touch MARK)]	x=1; echo {v} ${x#1}; (( _ ))
+a[$(touch MARK)]	x=1; echo {v} ${x:1}; (( _ ))
+a[$(touch MARK)]	I={v}; o=$(printf '%b' '\0055\0164'); x=$(printf '1\t' | cat "$o"); (( x ))
+a[$(touch MARK)]	I={v}; o=$(printf '%b' '\0055\0101'); x=$(printf '1\t' | cat "$o"); (( x ))
+a[$(touch MARK)]	b={v}; o=$(printf '%b' '\0055\0157'); x=$(echo abc | grep "$o" b); (( x ))
+a[$(touch MARK)]	b={v}; o=$(printf '%b' '\0055\0143\0062'); x=$(echo abc | cut "$o"); (( x ))
+a[$(touch MARK)]	b={v}; o=$(printf '%b' '\0055\0143\0061'); x=$(echo bbc | head "$o"); (( x ))
+a[$(touch MARK)]	b={v}; o=$(printf '%b' '\0055\0143\0062'); x=$(echo cab | tail "$o"); (( x ))
+a[$(touch MARK)]	b={v}; o=$(printf '%b' '\0055\0167\0061'); for x in $(echo abc | fold "$o"); do (( x )); done
+a[$(touch MARK)]	f={v}; o=$(printf '%b' '\0055\0110'); echo 1 > f; x=$(grep "$o" . f); (( ${x%:*} ))
+a[$(touch MARK)]	f={v}; o=$(printf '%b' '\0055\0154'); echo 1 > f; x=$(grep "$o" . f); (( x ))
+a[$(touch MARK)]	standard={v}; o=$(printf '%b' '\0055\0110'); for x in $(echo 1 | grep "$o" . 2>&1 | tr -d :); do (( x )); done
+a[$(touch MARK)]	o=$(printf '%b' '\0055\0165'); echo {v} > f; x=$(env "$o" wc cat f); (( x ))
+a[$(touch MARK)]	o=$(printf '%b' '\0055\0151'); echo {v} > f; x=$(env "$o" /bin/cat f); (( x ))
+a[$(touch MARK)]	o=$(printf '%b' '\0055\0153'); echo {v} > f; x=$(timeout "$o" 9 5 cat f); (( x ))
+a[$(touch MARK)]	o=$(printf '%b' '\0055\0166'); echo {v} > f; x=$(timeout "$o" 9 cat f); (( x ))
+a[$(touch MARK)]	o=$(printf '%b' '\0055\0156\0061'); echo {v} > f; x=$(nice "$o" cat f); (( x ))
+a[$(touch MARK)]	o=$(printf '%b' '\0055\0156'); echo {v} > f; x=$(nice "$o" 1 cat f); (( x ))
+a[$(touch MARK)]	o=$(printf '%b' '\0055\0167'); echo {v} > f; x=$(setsid "$o" cat f); (( x ))
+a[$(touch MARK)]	o=$(printf '%b' '\0055\0157\0060'); echo {v} > f; x=$(stdbuf "$o" cat f); (( x ))
+a[$(touch MARK)]	o=$(printf '%b' '\0055\0123'); x=$(env "$o" 'cat f'); echo {v} > f;  x=$(env "$o" 'cat f'); (( x ))
+a[$(touch MARK)]	echo {v} > f; c=$(printf ca; printf t); x=$($c f); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0143\0141\0164'); x=$($o f); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0143\0141\0164'); x=$("$o" f); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0143\0141\0164'); x=$("$o" < f); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0143\0141\0164'); x=$(command "$o" f); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0143\0141\0164'); x=$(env "$o" f); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0143\0141\0164'); x=$(timeout 5 "$o" f); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0143\0141\0164'); x=$(echo f | xargs "$o"); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0146'); x=$(cat "$o"); (( x ))
+a[$(touch MARK)]	f={v}; o=$(printf '%b' '\0146'); echo a > f; set -- $(wc "$o"); (( $4 ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0146'); read x < "$o"; (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0146'); mapfile x < "$o"; (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0055\0146'); x=$(cat f | sort "$o"); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0055\0157\0146\0062'); sort "$o" f; read x < f2; (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0055\0157'); sort "$o" f2 f; read x < f2; (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0055\0151'); echo 1 > g; sed "$o" "s/1/$(cat f)/" g; read x < g; (( x ))
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0055\0145'); y=$(echo "$o" "$x"); (( y ))
+a[$(touch MARK)]	a={v}; o=$(printf '%b' '\0055\0055\0157\0165\0164\0160\0165\0164\0055\0144\0145\0154\0151\0155\0151\0164\0145\0162\0075\0141'); x=$(echo ':2' | cut -d: -f1,2 "$o"); (( ${x:0:1} ))
+a[$(touch MARK)]	a={v}; o=$(printf '%b' '\0055\0144\0141'); x=$(printf '\n1' | paste -s "$o"); (( ${x:0:1} ))
+a[$(touch MARK)]	a={v}; o=$(printf '%b' '\0055\0163\0141'); x=$(seq "$o" 1 2); (( ${x:1:1} ))
+a[$(touch MARK)]	a={v}; o=$(printf '%b' '\0053\0141'); x=$(date "$o"); (( x ))
+a[$(touch MARK)]	root={v}; o=$(printf '%b' '\0055\0156'); x=$(id -u "$o" root); (( x ))
+a[$(touch MARK)]	root={v}; o=$(printf '%b' '\0055\0165\0156'); x=$(id "$o" root); (( x ))
+a[$(touch MARK)]	set -- $(printf '%b' '\0055\0141'); echo {v} > f; x=$(env $1 b cat f); (( x ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0142\0141\0163\0150'); echo "let '$(cat f)'" > g; "$o" g
+a[$(touch MARK)]	echo "let '{v}'" > f; o=$(printf '%b' '\0142\0141\0163\0150'); "$o" f
+a[$(touch MARK)]	printf "let '%s'\n" {v} > f; o=$(printf '%b' '\0142\0141\0163\0150'); "$o" f
+a[$(touch MARK)]	printf "let '%s'\n" {v} > f; o=$(printf '%b' '\0142\0141\0163\0150'); "$o" < f
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0141\0163\0150'); echo 'let x' | "$o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0141\0163\0150'); echo 'let x' > f; "$o" f
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0141\0163\0150'); echo 'let x' > f; "$o" -e f
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0141\0163\0150'); echo 'let x' > f; "$o" -e < f
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0141\0163\0150'); "$o" <<< 'let x'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0141\0163\0150'); "$o" -c 'let x'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0145\0166\0141\0154'); "$o" 'let x'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0154\0145\0164'); "$o" x
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0056'); echo 'let x' > f; "$o" ./f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0160\0162\0151\0156\0164\0145\0156\0166'); export x; y=$("$o" x); (( y ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0145\0156\0166\0040\0143\0141\0164'); y=$($o f); (( y ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0142\0165\0163\0171\0142\0157\0170'); y=$("$o" cat f); (( y ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0164'); y=$(ca$o f); (( y ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0164'); y=$(/bin/ca$o f); (( y ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0057\0142\0151\0156\0057'); y=$(${o}cat f); (( y ))
+a[$(touch MARK)]	echo {v} > f; for c in /bin/ca?; do y=$($c f); (( y )); done
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0164'); y=$(env ca$o f); (( y ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0164'); y=$(echo f | xargs ca$o); (( y ))
+a[$(touch MARK)]	echo {v} > f; o=$(printf '%b' '\0164'); y=$(nice ca$o f); (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0163\0145\0164'); y=$($o); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0163\0145\0164'); y=$($o); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0163\0145\0164'); y=$($o); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); y=$($o); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); y=$($o); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); y=$($o); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$("$o" -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$("$o" -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$("$o" -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$("$o" -f); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$("$o" -f); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$("$o" -f); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(builtin "$o" -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(builtin "$o" -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(builtin "$o" -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(builtin "$o" -f); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(builtin "$o" -f); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(builtin "$o" -f); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(command "$o" -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(command "$o" -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(command "$o" -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(command "$o" -f); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(command "$o" -f); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145'); y=$(command "$o" -f); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0164\0171\0160\0145'); y=$("$o" f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0164\0171\0160\0145'); y=$("$o" f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0164\0171\0160\0145'); y=$("$o" f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0164\0171\0160\0145'); y=$("$o" f); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0164\0171\0160\0145'); y=$("$o" f); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0164\0171\0160\0145'); y=$("$o" f); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); y=$("$o" -V f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); y=$("$o" -V f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); y=$("$o" -V f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); y=$("$o" -V f); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); y=$("$o" -V f); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0143\0157\0155\0155\0141\0156\0144'); y=$("$o" -V f); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0163\0145\0164'); y=$("$o"); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0163\0145\0164'); y=$("$o"); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0163\0145\0164'); y=$("$o"); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0160'); y=$($o -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0160'); y=$($o -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0160'); y=$($o -f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0160'); y=$($o -f); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0160'); y=$($o -f); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0144\0145\0143\0154\0141\0162\0145\0040\0055\0160'); y=$($o -f); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146'); y=$(declare "$o"); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146'); y=$(declare "$o"); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146'); y=$(declare "$o"); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146'); y=$(declare "$o"); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146'); y=$(declare "$o"); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146'); y=$(declare "$o"); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146\0040\0146'); y=$(declare $o); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146\0040\0146'); y=$(declare $o); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146\0040\0146'); y=$(declare $o); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146\0040\0146'); y=$(declare $o); y=${y#*a[}; y="a[${y%%]*}]"; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146\0040\0146'); y=$(declare $o); y=${y#*a[}; y="a[${y%%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0146\0040\0146'); y=$(declare $o); y=${y#*a[}; y="a[${y%%]*}]"; [[ $y -gt 1 ]]
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0126'); y=$(command "$o" f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( $y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0126'); y=$(command "$o" f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0055\0126'); y=$(command "$o" f); NL=$'\n'; y=${y#*echo }; y=${y%%[;$NL]*}; y=${y//\'/}; [[ $y -gt 1 ]]
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval "echo $o"
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval echo $o
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval echo "$o"
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval : "$o" ";"
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); trap "echo $o" EXIT
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); trap ": $o" 0; exit
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); echo "echo $o" > s; . ./s
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); echo "echo $o" | . /dev/stdin
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); PS4="$o"; set -x; :
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); x="$o"; : "${x@P}"
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval "${o#q}"
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval "$o"
+a[$(touch MARK)]	v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval ": $o"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval "echo $o"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval echo $o
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval echo "$o"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval : "$o" ";"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); trap "echo $o" EXIT
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); trap ": $o" 0; exit
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); bash -c "echo $o"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); echo "echo $o" | bash
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); echo "echo $o" > s; . ./s
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); echo "echo $o" > s; bash s
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); echo "echo $o" | . /dev/stdin
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); bash <<< "echo $o"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); env bash -c "echo $o"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); PS4="$o"; set -x; :
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); x="$o"; : "${x@P}"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval "${o#q}"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval "$o"
+a[$(touch MARK)]	export v={v}; o=$(printf '%b' '\0044\0050\0050\0166\0051\0051'); eval ": $o"
+a[$(touch MARK)]	set -- {v}; o=$(printf '%b' '\0044\0050\0050\0044\0061\0051\0051'); eval "echo $o"
+a[$(touch MARK)]	set -- {v}; o=$(printf '%b' '\0044\0050\0050\0044\0061\0051\0051'); eval echo $o
+a[$(touch MARK)]	set -- {v}; o=$(printf '%b' '\0044\0050\0050\0044\0061\0051\0051'); trap "echo $o" EXIT; exit
+a[$(touch MARK)]	set -- {v}; o=$(printf '%b' '\0044\0050\0050\0044\0061\0051\0051'); eval ": $o"
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); y=$(eval "echo $o"); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); { eval "echo $o"; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); y=$(eval echo $o); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); { eval echo $o; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); y=$(trap "echo $o" 0; exit); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0073\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); y=$(eval ": $o"); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0073\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); { eval ": $o"; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0073\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); y=$(eval "true $o"); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { echo {v}; }; o=$(printf '%b' '\0073\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); { eval "true $o"; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	trap 'echo '{v} USR1; o=$(printf '%b' '\0044\0050\0164\0162\0141\0160\0040\0055\0160\0051'); y=$(eval "echo $o"); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	trap 'echo '{v} USR1; o=$(printf '%b' '\0044\0050\0164\0162\0141\0160\0040\0055\0160\0051'); { eval "echo $o"; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	trap 'echo '{v} USR1; o=$(printf '%b' '\0044\0050\0164\0162\0141\0160\0040\0055\0160\0051'); y=$(eval echo $o); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	trap 'echo '{v} USR1; o=$(printf '%b' '\0044\0050\0164\0162\0141\0160\0040\0055\0160\0051'); { eval echo $o; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { local z={v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); y=$(eval "echo $o"); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { local z={v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); { eval "echo $o"; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { local z={v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); y=$(eval echo $o); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { local z={v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); { eval echo $o; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { local z={v}; }; o=$(printf '%b' '\0044\0050\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146\0051'); y=$(trap "echo $o" 0; exit); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { local z={v}; }; o=$(printf '%b' '\0073\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); y=$(eval ": $o"); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { local z={v}; }; o=$(printf '%b' '\0073\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); { eval ": $o"; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { local z={v}; }; o=$(printf '%b' '\0073\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); y=$(eval "true $o"); y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	f() { local z={v}; }; o=$(printf '%b' '\0073\0144\0145\0143\0154\0141\0162\0145\0040\0055\0146'); { eval "true $o"; } > out; read -rd '' y < out; y=${y#*a[}; y="a[${y%]*}]"; (( y ))
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); exec {b["$o"]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); exec {b[$o]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); : {b["$o"]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); : {b[$o]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); { :; } {b["$o"]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); { :; } {b[$o]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); exec {b["$o"]}>&-
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); exec {b[$o]}>&-
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); cat {b["$o"]}< /dev/null
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); cat {b[$o]}< /dev/null
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); {b["$o"]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); {b[$o]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); ( : ) {b["$o"]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); ( : ) {b[$o]}> f
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ -v 'b["$o"]' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ -v 'b[$o]' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [[ -v b["$o"] ]]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [[ -v b[$o] ]]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ 1 -eq 1 -a -v 'b["$o"]' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ 1 -eq 1 -a -v 'b[$o]' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); test -v 'b["$o"]'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); test -v 'b[$o]'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ -n '' -o -v 'b["$o"]' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ -n '' -o -v 'b[$o]' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ ! -v 'b["$o"]' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ ! -v 'b[$o]' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ ! '(' -v 'b["$o"]' ')' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [ ! '(' -v 'b[$o]' ')' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=1; [ '(' -v 'b["$o"]' ')' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=1; [ '(' -v 'b[$o]' ')' ]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); unset 'b["$o"]'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); unset 'b[$o]'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); unset b["$o"]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); unset b[$o]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); unset -v 'b["$o"]'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); unset -v 'b[$o]'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); read 'b["$o"]' <<< 1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); read 'b[$o]' <<< 1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); printf -v 'b["$o"]' 1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); printf -v 'b[$o]' 1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); printf -v'b["$o"]' 1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); printf -v'b[$o]' 1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); declare 'b["$o"]=1'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); declare 'b[$o]=1'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); declare b["$o"]=1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); declare b[$o]=1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); : & wait -p 'b["$o"]' $!
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); : & wait -p 'b[$o]' $!
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); : & wait -n -p 'b["$o"]'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); : & wait -n -p 'b[$o]'
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=abc; echo ${b:0:"$o"}
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=abc; echo ${b:0:$o}
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); echo ${@:"$o"}
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); echo ${@:$o}
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); echo "${@:"$o":1}"
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); echo "${@:$o:1}"
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); echo ${*:"$o"}
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); echo ${*:$o}
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); echo ${b[@]:"$o"}
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); b=(1); echo ${b[@]:$o}
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% bash -c %
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% bash -c ': %'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I {} bash -c -- '{}'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% env bash -c 'echo %'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% timeout 3 bash -xc 'echo %'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs --replace bash -c '{}'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -i bash -c ': {}'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs --replace=% bash -c ': %'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -0 -I% bash -c ': %'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -d '\n' bash -c
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -d '\n' -n1 bash -c
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% bash -c 'eval "$1"' _ %
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% bash -c '"$@"' _ bash -c %
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% sh -c "bash -c '%'"
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% nice bash -c -e 'echo %'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% bash +x -c 'echo %'
+a[$(touch MARK)]	export x={v}; echo ': $((x))' | xargs -I% bash -c 'echo %' x y
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% bash -c %
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% bash -c ': %'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I {} bash -c -- '{}'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% env bash -c 'echo %'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% timeout 3 bash -xc 'echo %'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs --replace bash -c '{}'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -i bash -c ': {}'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs --replace=% bash -c ': %'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -0 -I% bash -c ': %'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -d '\n' bash -c
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -d '\n' -n1 bash -c
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% bash -c 'eval "$1"' _ %
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% bash -c '"$@"' _ bash -c %
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% sh -c "bash -c '%'"
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% nice bash -c -e 'echo %'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% bash +x -c 'echo %'
+a[$(touch MARK)]	export x={v}; echo '$(let x)' | xargs -I% bash -c 'echo %' x y
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% bash -c %
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% bash -c ': %'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I {} bash -c -- '{}'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% env bash -c 'echo %'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% timeout 3 bash -xc 'echo %'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs --replace bash -c '{}'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -i bash -c ': {}'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs --replace=% bash -c ': %'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -0 -I% bash -c ': %'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -d '\n' bash -c
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -d '\n' -n1 bash -c
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% bash -c 'eval "$1"' _ %
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% bash -c '"$@"' _ bash -c %
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% sh -c "bash -c '%'"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% nice bash -c -e 'echo %'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% bash +x -c 'echo %'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); echo "$o" | xargs -I% bash -c 'echo %' x y
+a[$(touch MARK)]	export x={v}; printf ': $((x))\n' | xargs -I% bash -c %
+a[$(touch MARK)]	export x={v}; printf ': $((x))\n' | xargs -I% bash -c ': %'
+a[$(touch MARK)]	export x={v}; printf ': $((x))\n' | xargs -I {} bash -c -- '{}'
+a[$(touch MARK)]	export x={v}; printf ': $((x))\n' | xargs -I% env bash -c 'echo %'
+a[$(touch MARK)]	export x={v}; printf ': $((x))\n' | xargs -I% timeout 3 bash -xc 'echo %'
+a[$(touch MARK)]	export x={v}; printf ': $((x))\n' | xargs --replace bash -c '{}'
+a[$(touch MARK)]	export x={v}; printf ': $((x))\n' | xargs -i bash -c ': {}'
+a[$(touch MARK)]	export x={v}; printf ': $((x))\n' | xargs --replace=% bash -c ': %'
+a[$(touch MARK)]	export x={v}; printf ': $((x))\n' | xargs -0 -I% bash -c ': %'
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); export "$o"; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); declare -x "$o"; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); typeset -x "$o"; bash -xc :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); env "$o" bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); env "$o" bash -xc :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); export "$o"; bash -xc :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); export -- "$o"; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); eval export "$o"; bash -c :
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); eval export $o; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0120\0123\0061\0075\0044\0050\0050\0170\0051\0051'); eval export $o; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); set -a; declare "$o"; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); exec env "$o" bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); env - x="$x" "$o" bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); xargs env "$o" bash -c : <<< 1
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); xargs -I% env "$o" bash -c : <<< 1
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); timeout 3 env "$o" bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); printf '%s' "$o" > e; . ./e; export BASH_ENV PS4; bash -xc :
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); printf '%s' $o > e; . ./e; export BASH_ENV PS4; bash -xc :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0120\0123\0061\0075\0044\0050\0050\0170\0051\0051'); printf '%s' $o > e; . ./e; export BASH_ENV PS4; bash -xc :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); printf 'export %s' "$o" > e; . ./e; bash -xc :
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); printf 'export %s' $o > e; . ./e; bash -xc :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0120\0123\0061\0075\0044\0050\0050\0170\0051\0051'); printf 'export %s' $o > e; . ./e; bash -xc :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); command export "$o"; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); builtin export "$o"; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0102\0101\0123\0110\0137\0105\0116\0126\0075\0044\0050\0050\0170\0051\0051'); $(echo export) "$o"; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0157\0040\0170\0164\0162\0141\0143\0145'); PS4='$((x))' bash $o -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0145\0170'); PS4='$((x))' bash "$o" -c :
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0055\0170'); PS4='$((x))'; set $o; :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0145\0170'); PS4='$((x))'; set $o; :
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0055\0157\0040\0170\0164\0162\0141\0143\0145'); PS4='$((x))'; shopt -so $o; :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0170\0145'); PS4='$((x))'; set -o $o; :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0170\0164\0162\0141\0143\0145'); PS4='$((x))'; set -o "$o"; :
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0055\0145\0170'); PS4='$((x))'; set -o $o; :
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0055\0170\0145'); PS4='$((x))'; export SHELLOPTS; set "$o"; bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0143\0040\0154\0145\0164\0044\0173\0111\0106\0123\0175\0170'); env bash $o
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0143\0040\0154\0145\0164\0044\0173\0111\0106\0123\0175\0170'); xargs bash <<< "$o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0170'); printf 'let x' | bash "$o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0146'); printf ': $((x))' > f; . $o
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0146'); printf ': $((x))' > f; source "$o"
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0056\0057\0146'); printf ': $((x))' > f; cat $o | bash
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0056\0057\0146'); printf ': $((x))' > f; BASH_ENV="$o" bash -c :
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0146'); printf ': $((x))' > f; bash --rcfile "$o" -ic :
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0154\0145\0164\0040\0170'); trap "$o" EXIT
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0044\0050\0050\0170\0051\0051'); trap -- $o EXIT
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0140\0154\0145\0164\0040\0170\0140'); mapfile -C "$o" -c 1 b <<< 1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0142\0133\0170\0135'); read $o <<< 1
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0055\0166\0142\0133\0170\0135'); printf "$o" 1
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0166\0040\0142\0133\0170\0135'); printf $o x
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0142\0133\0170\0135'); printf -v "$o" 1
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0170'); let $o
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0133\0044\0170\0135'); let "$o"
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0055\0166\0040\0170'); let "$o"
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0170'); [[ "$o" -eq 1 ]]
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0133\0044\0170\0135'); [[ $o -eq 1 ]]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0055\0166\0040\0170'); [[ $o -eq 1 ]]
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0154\0145\0164\0040\0170'); [[ "$o" -eq 1 ]]
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0133\0044\0170\0135'); [[ -v $o ]]
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0142\0133\0170\0135'); [[ -v b["$o"] ]]
+a[$(touch MARK)]	export x={v}; o=$(printf '%b' '\0055\0166\0040\0142\0133\0170\0135'); [[ -v b[$o] ]]
+a[$(touch MARK)]	x={v}; o=$(printf '%b' '\0142\0133\0170\0135'); b["$o"]=1

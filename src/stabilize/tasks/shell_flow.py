@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from stabilize.tasks.shell_builtins import BUILTINS, FOREIGN, SPECIAL, UNKNOWN
 from stabilize.tasks.shell_certain import UNSETTLING, is_harmless, sets
 from stabilize.tasks.shell_code import Codes
-from stabilize.tasks.shell_held import NOTHING, OPEN, Held, decoded, edited, either, is_value, together
+from stabilize.tasks.shell_held import NOTHING, OPEN, Held, edited, either, is_value, together
 from stabilize.tasks.shell_names import ANY, Argument, argument, can_be, is_known
 from stabilize.tasks.shell_parts import (
     CODE,
@@ -304,9 +304,9 @@ class Flow(Codes):
             output, error = self.call(arguments, given)
             outputs.append(output)
             errors.append(error)
-            latest += [one.held for one in arguments[-1:]]
+            latest += [one.held for one in arguments]
             self.keep_last(*(one.held for one in arguments))
-        self.recent = tuple(latest)
+        self.recent = tuple(dict.fromkeys(latest))
         return either(*outputs), either(*errors)
 
     def keep_last(self, *words: Held) -> None:
@@ -410,11 +410,17 @@ class Flow(Codes):
         return sorted(mark.partition(" ")[2] for mark in self.marks if mark.startswith("function "))
 
     def guess(self, arguments: tuple[Argument, ...], given: Held) -> Held:
-        """A command whose name is not known."""
+        """A command whose name is not known. It can print the command itself, or run a file or its input."""
         held = together(*(one.held for one in arguments), given if given.keys else NOTHING)
         self.expose(held)
         self.store(held)
-        return decoded(edited(held), web=True) if held.keys else OPEN
+        self.unknown("", arguments, [one.text for one in arguments], given)
+        if given != OPEN:
+            self.run_texts(given)
+        for at, one in enumerate(arguments):
+            if self.can_be_written(one.texts, runs=True):
+                self.run_file(arguments[at:])
+        return self.anything()
 
     def named(self, name: str, arguments: tuple[Argument, ...], given: Held) -> tuple[Held, Held]:
         """The command *name*: a function, a builtin or a program."""

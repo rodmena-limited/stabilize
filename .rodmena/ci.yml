@@ -528,6 +528,32 @@ jobs:
           cat claims-4-*.txt
           exit $failed
 
+  claims-5:
+    name: "Commands of ShellTask against the check: text that the check cannot see"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=2700
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          .venv/bin/python audit/evaluations/shell_claims/hidden_code.py || failed=1
+          compare silent 0 1 || failed=1
+          compare values 0 1 > claims-5-1.txt 2>&1 & first1=$!
+          compare hidden 0 1 > claims-5-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-5-*.txt
+          exit $failed
+
   manualproofs-1:
     name: "Manual red-proofs shard 1 of 8: each diff makes its test fail and the clean tree pass"
     when: {refs: [refs/tags/rc-*]}

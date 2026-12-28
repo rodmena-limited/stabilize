@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import re
 from typing import TYPE_CHECKING
 
@@ -20,6 +21,13 @@ SHELLS = ("sh", "bash", "dash", "ash", "rbash", "zsh", "ksh", "mksh", "busybox")
 _ASSIGNS = re.compile(r"(\w+)=")
 _BEFORE_PLACE = re.compile(r"\A(?:--chdir=|-\w*?[CD](?=.))")
 _ONE_WORD = re.compile(r"[\w./:@,+%=-]+")
+
+
+def code_words(words: Sequence[str | None]) -> list[str | None]:
+    """The words that can be the code behind an option ``-c``."""
+    places = [at for at, word in enumerate(words) if word and re.fullmatch(r"-\w*c\w*", word)]
+    behind = ([word for word in words[at + 1 :] if not (word or "").startswith(("-", "+"))] for at in places)
+    return [found[0] for found in behind if found]
 
 
 class Starters(Shells):
@@ -46,9 +54,11 @@ class Starters(Shells):
         if len(one.texts) == 1 and not next(iter(one.texts)).startswith(ANY):
             return next(iter(one.texts))
         own = [text for text in one.texts if not text.startswith(ANY)]
-        from_elsewhere = not one.held.keys and one.held.names <= {"_"}
         can_be_option = any(text.startswith("-") for text in (*own, *texts))
-        return None if can_be_option or not (texts or from_elsewhere or len(own) == len(one.texts)) else ANY
+        return None if can_be_option or not (texts or len(own) == len(one.texts)) else ANY
+
+    def run_unknown(self, held: Held, *, apart: bool) -> Held:
+        raise NotImplementedError
 
     def set_for_program(self, one: Argument, *, always: bool) -> None:
         """A word such as ``NAME=text`` that gives a variable to a program."""
@@ -66,7 +76,7 @@ class Starters(Shells):
     def wrapped(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
         """A program such as ``env`` or ``timeout`` that starts the program in its other words."""
         found = options(name, self.shown(arguments))
-        if not found.listed:
+        if not found.known:
             raise UnreadableError("an option that is not known")
         if name in ("sudo", "doas") and not {"s", "i"}.isdisjoint(found.letters):
             raise UnreadableError("a shell of another user")
@@ -110,7 +120,7 @@ class Starters(Shells):
         if name == "xargs":
             found = options(name, self.shown(arguments))
             marks = [text or "{}" for letter, _, text in found.given if letter in "Ii"]
-            if not found.listed or any(ANY in mark for mark in marks) or found.texts("I").count(None):
+            if not found.known or any(ANY in mark for mark in marks) or found.texts("I").count(None):
                 raise UnreadableError("an option that is not known")
             appends = not marks or not set("nLl").isdisjoint(found.letters)
             extra = edited(self.descriptor() if "a" in found.letters else given)
@@ -124,8 +134,11 @@ class Starters(Shells):
             return either(edited(given), NOTHING) if name == "xargs" else output
         rest = list(arguments[at:])
         if any(SHELL.fullmatch(word.rpartition("/")[2]) for word in words[at:] if word):
-            if any(mark in word and evaluates(word) for word in words[at:] if word for mark in marks or ["{}"]):
+            filled = [word for word in words[at:] if word and any(mark in word for mark in marks or ["{}"])]
+            if any(map(evaluates, filled)):
                 self.expose(extra)
+            if any(word in filled for word in code_words(words[at:])):
+                self.in_shell("", (), NOTHING, functools.partial(self.run_filled, extra))
             self.mark("shifts all")
         else:
             rest = [self.filled(one, marks, extra) for one in rest]
@@ -133,6 +146,10 @@ class Starters(Shells):
             rest.append(Argument(frozenset({ANY}), extra, True))
         result = either(*(self.program(text, rest[1:], NOTHING) for text in sorted(rest[0].texts)))
         return repeated(result) if name == "xargs" else either(repeated(result), output)
+
+    def run_filled(self, extra: Held) -> Held:
+        """A shell runs code with a text that holds *extra* in it."""
+        return either(self.run_texts(extra), self.run_unknown(extra, apart=True) if extra.open else NOTHING)
 
     @staticmethod
     def filled(one: Argument, marks: Sequence[str], extra: Held) -> Argument:

@@ -78,7 +78,8 @@ def test_a_usual_command_takes_its_value(command: str, value: str, environment: 
 
 
 def test_the_lists_are_not_empty() -> None:
-    assert [len(_cases(name)) for name in ("evaluated", "evaluated_with_more_programs", "usual")] >= [1705, 870, 340]
+    fewest = {"evaluated": 2130, "evaluated_with_more_programs": 910, "usual": 380}
+    assert not [name for name, least in fewest.items() if len(_cases(name)) < least]
 
 
 HIDDEN = "a[$(touch MARK)]"

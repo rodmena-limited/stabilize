@@ -325,6 +325,15 @@ class Builtins(Printing):
         """A builtin that prints texts of the shell itself, such as ``unlimited`` or the name of a signal."""
         return OPEN
 
+    def show_history(self, arguments: Sequence[Argument], given: Held) -> Held:
+        words = [one.text or "" for one in arguments]
+        if not all(re.fullmatch(r"-[lnr]+|-?\d+", word) for word in words) or not re.search("-[nr]*l", " ".join(words)):
+            raise UnreadableError("a command that runs again")
+        return self.history(arguments, given)
+
+    def history(self, arguments: Sequence[Argument], given: Held) -> Held:
+        return self.anything()._replace(made=True)
+
     def show(self, arguments: Sequence[Argument], given: Held) -> Held:
         return self.printed_variables()
 
@@ -347,7 +356,7 @@ class Builtins(Printing):
         self.mark("loaded")
         while arguments and arguments[0].text in ("--", "-p"):
             arguments = arguments[1 + (arguments[0].text == "-p") :]
-        return self.run_file(arguments) if arguments else NOTHING
+        return either(self.run_file(arguments), self.anything()) if arguments else NOTHING
 
     def execute(self, arguments: Sequence[Argument], given: Held) -> Held:
         options, at = builtin_options(arguments, "cl", "a") if arguments and arguments[0].text is not None else ({}, 0)
@@ -393,7 +402,7 @@ BUILTINS: dict[str, _Builtin] = {
     "pushd": Builtins.push_directory, "popd": Builtins.push_directory, "dirs": Builtins.show_directory,
     "pwd": Builtins.show_directory, "eval": Builtins.evaluate, "trap": Builtins.trap, "source": Builtins.source,
     ".": Builtins.source, "exec": Builtins.execute, "command": Builtins.command_word, "builtin": Builtins.command_word,
-    "jobs": Builtins.jobs, "type": Builtins.show_type, "history": Builtins.show, "fc": Builtins.show,
+    "jobs": Builtins.jobs, "type": Builtins.show_type, "history": Builtins.history, "fc": Builtins.show_history,
     "caller": Builtins.show, "hash": Builtins.remember_program, "times": Builtins.own_texts,
     "bg": Builtins.show, "fg": Builtins.show,
     **dict.fromkeys((":", "true", "false", "exit", "return", "break", "continue", "disown", "suspend", "logout"),

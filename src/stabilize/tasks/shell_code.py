@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from stabilize.tasks.shell_builtins import Builtins
 from stabilize.tasks.shell_held import NOTHING, OPEN, Held, edited, either, is_value, together
-from stabilize.tasks.shell_names import ANY, Argument
+from stabilize.tasks.shell_names import ANY, MARK, Argument
 from stabilize.tasks.shell_parts import CODE, TEXT, EndlessError, Part, UnreadableError, Word
 from stabilize.tasks.shell_spelled import MOST_LISTS, PREFIX_ROUNDS
 from stabilize.tasks.shell_syntax import Reader
@@ -24,6 +24,7 @@ _NO_PLACEHOLDER = re.compile(r"(?!)")
 _LONGEST_CODE = 1_000_000
 _MOST_CODES, _MOST_SEEN = 32, 3_000
 _SYNTAX = re.compile(r"[\s$`()\[;=&|<>{\"'\\]")
+_FROM_MKTEMP = f"./tmp.{ANY}"
 
 
 class Codes(Builtins):
@@ -48,8 +49,8 @@ class Codes(Builtins):
         """Whether a word can become several file names or, with braces, several words."""
         return one.text is None and any(part.kind == TEXT and not part.quoted for part in one.word)
 
-    def code(self, arguments: Sequence[Argument]) -> Held:
-        """Commands that a word holds. Parts of the word that come from elsewhere stay as they are."""
+    def code(self, arguments: Sequence[Argument], *, apart: bool = False) -> Held:
+        """Commands that a word holds, for this shell or with *apart* for a shell that runs apart from it."""
         texts = [one.text for one in arguments]
         if all(text is not None for text in texts) and not any(one.held.keys for one in arguments):
             return self.read(" ".join(text or "" for text in texts))
@@ -62,14 +63,28 @@ class Codes(Builtins):
         parts = [part for one in arguments for part in (*one.word, Part(TEXT, " "))]
         if not any(part.kind == TEXT and part.text.strip() for part in parts):
             held = together(*(one.held for one in arguments))
+            output = OPEN
             if not is_value(held):
                 self.expose(held)
+                output = self.run_unknown(held, apart=apart)
             self.mark("loaded own" if self.seen else "loaded")
-            return either(OPEN, self.run_texts(held), edited(held))
+            return either(output, self.run_texts(held), edited(held))
         codes, mixed = self.templates(parts)
         if mixed:
             raise UnreadableError("code in parts")
-        return either(*(self.read(code) for code in codes))
+        return either(*(self.read(code, apart=apart) for code in codes))
+
+    def run_unknown(self, held: Held, *, apart: bool) -> Held:
+        """Commands that *held* can be. They can use the variables, the arguments and the input of their shell."""
+        given = either(self.variable("@"), self.pieces.get("own name", NOTHING), self.input)
+        if apart:
+            given = either(given, self.pieces.get("exported", NOTHING))
+        else:
+            self.expose(held)
+        if given.keys:
+            self.expose(given)
+        self.mark("loaded")
+        return either(edited(given), OPEN) if apart else self.anything()
 
     def templates(self, parts: Sequence[Part]) -> tuple[list[str], bool]:
         """The texts of *parts*, with a mark for each part that is not a text.
@@ -90,7 +105,9 @@ class Codes(Builtins):
                 if len(texts) == 1 and not held.keys and known:
                     options = known
                 else:
-                    options = [self.marked(part, held), *(text for text in known if _SYNTAX.search(text))]
+                    open_texts = {text for text in texts if ANY in text}
+                    is_known = open_texts <= {_FROM_MKTEMP} and (not open_texts or "TMPDIR" not in self.variables)
+                    options = [self.marked(part, held, is_known), *(text for text in known if _SYNTAX.search(text))]
                     mixed = mixed or any(ANY in text and _SYNTAX.search(text) for text in texts)
                     mixed = mixed or (len(known) < len(texts) and bool(held.keys) and not is_value(held))
             if len(found) * len(options) > _MOST_CODES:
@@ -101,16 +118,19 @@ class Codes(Builtins):
         self.step(sum(map(len, found)))
         return found, mixed
 
-    def marked(self, part: Part, held: Held) -> str:
+    def marked(self, part: Part, held: Held, is_known: bool) -> str:
         at = self.names.setdefault(repr(part), len(self.codes))
         name = f"code {at}"
         self.grow(self.pieces, name, held)
+        if not is_known and f"open {name}" not in self.marks:
+            self.mark(f"open {name}")
+            self.searched = 0
         if at == len(self.codes):
             self.codes.append(Part(CODE, name, True))
         return f"\ue000{at}\ue001"
 
-    def read(self, text: str) -> Held:
-        """Run *text* as commands."""
+    def read(self, text: str, *, apart: bool = False) -> Held:
+        """Run *text* as commands. A part of it that the command does not show can hold more commands."""
         if self.level > 12:
             raise UnreadableError("code in code")
         self.step(len(text))
@@ -125,7 +145,8 @@ class Codes(Builtins):
             output, _ = self.run(script, self.input)
         finally:
             self.level, self.certain = level, certain
-        return output
+        names = [f"code {at}" for at in MARK.findall(text) if f"open code {at}" in self.marks]
+        return either(output, *(self.run_unknown(self.pieces.get(name, OPEN), apart=apart) for name in names))
 
     def remember(self, word: Word) -> None:
         """Keep the text of *word*, which can be code when the command writes it into a file or a pipe."""

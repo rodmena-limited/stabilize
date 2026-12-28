@@ -1,0 +1,203 @@
+exec {b[x]}> f
+: {b[x]}> f
+{ :; } {b[x]}> f
+exec {b[x]}<&-
+b=(1); exec {b[x]}>&-
+cat {b[x]}< /dev/null
+: {b[$x]}> f
+declare -A m; : {m[$x]}> f
+{b[x]}> f
+( : ) {b[x]}> f
+mapfile -O x b < /dev/null
+mapfile -n x b <<< 1
+mapfile -s x b <<< 1
+mapfile -c x -C : b <<< 1
+read -t x b <<< 1
+read -n x b <<< 1
+read -u x b <<< 1
+ulimit x
+umask x
+exit x
+shift x
+set -- a b; shift "$x"
+for i in 1; do break x; done
+for i in 1; do break "$x"; done
+printf %d x
+printf %d "$x"
+printf '%*d' x 1
+printf '%*d' "$x" 1
+printf %f x
+printf '%(%s)T' x
+test x -eq 1
+test "$x" -eq 1
+[ x -eq 1 ]
+[ -t x ]
+[[ -t x ]]
+[ -v 'b[x]' ]
+[[ -v b[x] ]]
+[ 1 -eq 1 -a -v 'b[x]' ]
+test -v 'b[x]'
+test -R x
+[[ -R $x ]]
+[ -n '' -o -v 'b[x]' ]
+[ ! -v 'b[x]' ]
+[ ! '(' -v 'b[x]' ')' ]
+b=1; [ '(' -v 'b[x]' ')' ]
+unset 'b[x]'
+b=(1); unset 'b[x]'
+b=(1); unset b[x]
+b=(1); unset -v 'b[x]'
+read 'b[x]' <<< 1
+read -a 'b[x]' <<< 1
+printf -v 'b[x]' 1
+printf -v'b[x]' 1
+getopts a 'b[x]' -a
+declare 'b[x]=1'
+declare b[x]=1
+export 'b[x]=1'
+export 'b[x]'
+readonly 'b[x]=1'
+local 'b[x]=1'
+typeset -i 'b[x]'
+: & wait -p 'b[x]' $!
+: & wait -n -p 'b[x]'
+wait -p b x
+mapfile 'b[x]' <<< 1
+echo ${b:x}
+b=abc; echo ${b:0:x}
+echo ${@:x}
+echo "${@:x:1}"
+echo ${*:x}
+b=(1); echo ${b[@]:x}
+echo ${b[x]}
+echo ${#b[x]}
+b=(1); echo ${b[x]:-1}
+b=(1); echo ${b[x]#1}
+b=(1); echo ${b[x]@Q}
+n='b[x]'; b=(1); echo ${!n}
+n='b[x]'; echo ${!n-1}
+echo ${!x}
+echo ${!x*}
+b=(1); echo ${!b[x]}
+declare -n r='b[x]'; echo $r
+declare -n r='b[x]'; r=1
+echo $[x]
+echo $((x))
+((x))
+(( 1 || x ))
+(( 0 || x ))
+for ((i=x;i<1;i++)); do :; done
+for ((;x;)); do break; done
+for ((i=0;i<1;i+=x+1)); do :; done
+let x
+let 'b=x'
+let b[x]=1
+b[x]=1
+b[x]+=1
+b=([x]=1)
+b+=([x]=1)
+declare -a b=([x]=1)
+b=(1 [x]=1)
+declare -i i; i=x
+declare -i i=1; i+=x
+declare -i i=x
+declare -i i="$x"
+declare -ai i=(x)
+declare -i i; read i <<< x
+declare -i i; printf -v i x
+declare -i i; for i in x; do :; done
+declare -i i; mapfile i <<< x
+declare -i i; i=${x}
+declare -i i; : ${i:=x}
+declare -i i; unset i; i=x; echo $((i))
+typeset -i i=x
+export -i i=x
+readonly -i i=x
+declare -i i; i=x :
+declare -i i; export i=x
+declare -i i; readonly i=x
+declare -i i; declare i=x
+declare -i i; declare -n r=i; r=x
+declare -i i; IFS= read -r i <<< "$x"
+declare -i i; { i=x; } 
+declare -i i; select i in x; do break; done <<< 1
+declare -i i; getopts x i -x
+declare -i OPTARG; getopts a: i -a x
+RANDOM=x
+SECONDS=x
+LINENO=x
+OPTIND=x
+EPOCHSECONDS=x
+SRANDOM=x
+HISTCMD=x
+HISTSIZE=x
+HISTFILESIZE=x
+BASH_SUBSHELL=x
+PPID=x
+UID=x
+EUID=x
+SHLVL=x bash -c :
+TMOUT=x
+COLUMNS=x
+FUNCNEST=x; f() { :; }; f
+MAILCHECK=x
+BASH_COMPAT=x
+IGNOREEOF=x
+OPTERR=x
+BASH_XTRACEFD=x; set -x; :
+COPROC=x
+DIRSTACK[0]=x
+DIRSTACK[x]=1
+GROUPS[x]=1
+PIPESTATUS[x]=1
+echo ${PIPESTATUS[x]}
+BASH_ARGC[x]=1
+RANDOM[x]=1
+echo ${RANDOM[x]}
+echo ${RANDOM:x}
+echo ${1:x}
+echo ${b/#/${c:x}}
+echo "${b:-${c:x}}"
+echo ${b[${c:x}]}
+cat <<E⏎$((x))⏎E
+cat <<E⏎${b:x}⏎E
+cat <<'E'⏎$((x))⏎E
+cat <<< $((x))
+echo a > f$((x))
+echo a > "${b[x]}"
+case $((x)) in 1) ;; esac
+case 1 in $((x))) ;; esac
+[[ 1 == $((x)) ]]
+[[ a =~ ${b:x} ]]
+${b:x} :
+b=$((x)) :
+echo {1..$((x))}
+echo ~$((x))
+echo "`echo $((x))`"
+trap 'echo $((x))' EXIT
+time (( x ))
+! (( x ))
+coproc (( x ))
+f() (( x )); f
+f() [[ x -eq 1 ]]; f
+if (( x )); then :; fi
+until (( ! x )); do break; done
+declare b[x]
+set -k; : b[x]=1
+shopt -s assoc_expand_once; b[x]=1
+shopt -s array_expand_once; let b[x]=1
+b=1; echo $(( b[x] ))
+echo $(( ${b:-x} ))
+echo $(( 1 ? 2 : x ))
+echo $(( 1 ? x : 2 ))
+PS4='$((x))'; set -x; :
+PS1='$((x))'; echo ${PS1@P}
+b='$((x))'; echo ${b@P}
+b='$((x))'; eval echo $b
+HISTTIMEFORMAT=x; history
+b=x; echo $((b))
+b=(x); echo $((b))
+b=(x); echo $((b[0]))
+declare -A m=([k]=x); echo $((m[k]))
+set -- x; echo $(($1))
+echo x | { read b; echo $((b)); }

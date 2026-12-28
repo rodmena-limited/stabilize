@@ -86,8 +86,8 @@ _OF_WORDS = frozenset((
 _TELLS_NAMES = ("grep", "egrep", "fgrep", "head", "tail", "strings", "zcat")
 _SILENT_OPTIONS = {
     "mkdir": r"-[pm]+[0-7]*", "rmdir": "-p", "rm": "-[rRfdiI]+", "chmod": r"-[Rf]+|-[rwxst]+", "chown": "-[Rhf]+",
-    "sleep": "(?!)", "sync": "-[df]", "kill": r"-\d+|-(?:SIG)?[A-Z][A-Z\d]+|-s", "true": "(?!)", "false": "(?!)",
-    "test": r"-\w+", "[": r"-\w+",
+    "sleep": "(?!)", "sync": "-[df]", "true": "(?!)", "false": "(?!)", "test": r"-\w+", "[": r"-\w+",
+    "kill": r"-\d+|-(?:SIG)?(?:HUP|INT|QUIT|KILL|USR[12]|TERM|STOP|CONT)|-s",
 }  # fmt: skip
 _COPIES = frozenset(("cp", "mv", "ln", "install", "dd", "rsync", "split", "patch"))
 _SHOWS_PROCESSES = frozenset((
@@ -136,6 +136,8 @@ class Programs(Starters):
         if base in CODE_OPTION | CODE_WORDS | CODE_INPUT:
             self.run_words(base, arguments, given)
         started, shown = self.started(arguments, given), self.shown(arguments)
+        if base in SYNTAX and not options(base, shown).certain:
+            started = either(started, self.unknown(name, arguments, words, given))
         if own_names(base, shown):
             started = either(started, Held(names=own_names(base, shown)))
         if tells_of_binary_files(base, shown):

@@ -86,7 +86,9 @@ variables and the usual programs that change text. A program that it does not kn
 any part of its input. What the shell and the programs print as errors counts as well, because ``2>&1`` can put it into
 a variable. Code that the command hands to ``eval``, ``trap``, ``bash -c`` or another shell is read in
 the same way. If another program makes that code, as in ``echo 'x tel' | rev | bash``, the task counts each variable
-that the code can reach as evaluated. The task ends before the command runs if the value can get into an evaluated
+that the code can reach as evaluated. The same holds for code with a part that the command does not show, as in
+``msg={value}; dir=$(cat place.txt); trap "rm -rf $dir" EXIT``. With ``trap 'rm -rf "$dir"' EXIT`` the shell reads the
+variable only when it runs the code, and the value passes. The task ends before the command runs if the value can get into an evaluated
 text and can become a command there. That is the case for a value with one of these:
 
 * a ``$`` or a backquote
@@ -101,8 +103,8 @@ shell evaluates such a text, the task counts each variable of the command as eva
 ``msg={value}; n=$(cat count.txt); echo $((n + 1)) "$msg"`` therefore refuses a value with a command substitution, and
 ``env`` is the way to pass it. Without a variable, as in ``n=$(cat count.txt); echo $((n + 1)) {value}``, any value
 passes. The output of a program that the task does not know, and a text that the command cuts, can also be the name
-``_``, which holds the last word of the command before. After ``echo {value}`` such a text is refused too. The output of
-a program that prints only digits, such as ``wc -l < file`` or ``date +%s``, names nothing.
+``_``, which holds a word of the command before. After ``echo {value}`` such a text is refused too. The output of a
+program that prints only digits, such as ``wc -l < file`` or ``date +%s``, names nothing.
 
 Words, sentences and dates pass. A value that stays out of evaluated text may hold
 anything: ``n=$((n + 1)); echo "$n: {value}"`` takes any text, and so do ``bash -c 'echo "$1"' _ {value}`` and a
@@ -126,7 +128,7 @@ program counts as an unknown one.
 
 A program such as ``awk`` or ``python3`` can start a shell itself. If a text for such a program names a shell and holds
 code that evaluates, as in ``awk 'BEGIN{system("bash -c \"let x\"")}'``, each exported variable that the text names
-counts as evaluated.
+counts as evaluated. If a part of such a text is not known, all exported variables count.
 
 If a variable in ``env`` holds a ``$`` or a backquote, the task also refuses a value that can name this variable in an
 evaluated text. In a command that it does not read, it then takes only values without letters and digits.

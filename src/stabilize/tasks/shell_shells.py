@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from stabilize.tasks.shell_escapes import decoded_once
 from stabilize.tasks.shell_fields import Fields
 from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, OPEN, Held, edited, either, is_value, of_text
-from stabilize.tasks.shell_names import ANY, Argument, is_known
+from stabilize.tasks.shell_names import ANY, MARK, Argument
 from stabilize.tasks.shell_options import options
 from stabilize.tasks.shell_parts import PROCESS, VALUE, EndlessError, UnreadableError
 from stabilize.tasks.shell_spelled import INTEGERS
@@ -45,6 +45,8 @@ def evaluates(text: str) -> bool:
 
 def starts_evaluation(text: str) -> bool:
     """Whether *text*, which another program gets, can start a shell that evaluates a text."""
+    if ANY in text:
+        return _NAMES_SHELL.search(text) is not None or _STARTS_SHELL.search(text) is not None
     if _NAMES_SHELL.search(text):
         return evaluates(text if _ELEMENT.search(_QUOTED.sub("", text)) else _LIST.sub("", text))
     return _STARTS_SHELL.search(text) is not None and _COUNTS.search(text) is not None
@@ -54,10 +56,10 @@ class Shells(Fields):
     def call(self, arguments: tuple[Argument, ...], given: Held) -> tuple[Held, Held]:
         raise NotImplementedError
 
-    def code(self, arguments: Sequence[Argument]) -> Held:
+    def code(self, arguments: Sequence[Argument], *, apart: bool = False) -> Held:
         raise NotImplementedError
 
-    def read(self, text: str) -> Held:
+    def read(self, text: str, *, apart: bool = False) -> Held:
         raise NotImplementedError
 
     def pass_arguments(self, function: str, arguments: tuple[Argument, ...]) -> None:
@@ -82,7 +84,7 @@ class Shells(Fields):
             for number, word in enumerate(words[:-1]):
                 if word is not None and re.fullmatch(r"-\w*c|--command", word):
                     code = arguments[number + 1 : number + 2]
-                    self.in_shell("", (), given, functools.partial(self.code, code))
+                    self.in_shell("", (), given, functools.partial(self.code, code, apart=True))
         elif name in CODE_WORDS:
             found = options(name, words)
             if not found.listed:
@@ -92,7 +94,7 @@ class Shells(Fields):
                 if any(one.text is None or evaluates(one.text) for one in code):
                     self.expose(given)
                 self.mark("shifts all")
-            self.in_shell("", (Argument(frozenset({ANY}), given, True),), given, lambda: self.code(code))
+            self.in_shell("", (Argument(frozenset({ANY}), given, True),), given, lambda: self.code(code, apart=True))
 
     def shell(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
         """A shell that a command starts, with code in a word, in a file or in its input."""
@@ -130,7 +132,7 @@ class Shells(Fields):
             for one in rest[1:2]:
                 self.grow(self.pieces, "own name", one.held)
             return (
-                self.in_shell(str(sorted(rest[0].texts)), rest[2:], given, lambda: self.code(rest[:1]))
+                self.in_shell(str(sorted(rest[0].texts)), rest[2:], given, lambda: self.code(rest[:1], apart=True))
                 if rest
                 else NOTHING
             )
@@ -145,12 +147,15 @@ class Shells(Fields):
         """
         for one in arguments:
             for text in one.texts if not one.held.keys else ():
-                if is_known(text) and starts_evaluation(text):
-                    self.expose(either(own, of_text(text)))
-        for seen in itertools.islice(self.seen, self.searched, None):
-            for text in (seen, *decoded_once(seen)):
                 if starts_evaluation(text):
-                    self.names_elsewhere |= of_text(text).names
+                    self.expose(either(own, of_text(text)))
+                    if ANY in text:
+                        self.names_elsewhere = ALL_NAMES
+        for seen in itertools.islice(self.seen, self.searched, None):
+            for form in (seen, *decoded_once(seen)):
+                text = MARK.sub(self.shown_mark, form)
+                if starts_evaluation(text):
+                    self.names_elsewhere |= ALL_NAMES if ANY in text else of_text(text).names
         self.searched = len(self.seen)
         names = self.names_elsewhere
         if "all exported" not in self.marks:
@@ -158,6 +163,9 @@ class Shells(Fields):
             names = exported if not names.isdisjoint(ALL_NAMES) else names & exported
         if names:
             self.expose(Held(names=names))
+
+    def shown_mark(self, match: re.Match[str]) -> str:
+        return ANY if f"open code {match[1]}" in self.marks else match[0]
 
     def in_shell(self, name: str, arguments: tuple[Argument, ...], given: Held, run: Callable[[], Held]) -> Held:
         """Run code with *arguments* as its ``$1`` and so on, and with *given* as its input."""

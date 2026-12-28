@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 ANY = "\ue010"
 NUMBER = "\ue011"
 LOADED = "\ue012"
+MARK = re.compile("\ue000([0-9]+)\ue001")
 _MARKED = re.compile(f"[{ANY}{NUMBER}]")
 
 

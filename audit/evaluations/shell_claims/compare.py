@@ -2,8 +2,9 @@
 
     AUDIT_ALLOW_DESTRUCTIVE=1 python compare.py KIND PART PARTS
 
-KIND is ``builtins``, ``programs``, ``characters``, ``state`` or ``latest``. The commands run without a check, and some
-of them send signals or change files. The script starts only in a container or in a process namespace of its own.
+KIND is ``builtins``, ``programs``, ``characters``, ``state``, ``values``, ``hidden``, ``silent`` or ``latest``. The
+commands run without a check, and some of them send signals or change files. The script starts only in a container or in
+a process namespace of its own.
 The variable ``SECONDS_MAX`` ends the run early, ``EVERY`` takes only each n-th command, and ``ONLY`` is a pattern for
 the commands to take.
 """
@@ -37,6 +38,7 @@ ENVIRONMENT = {
     **{f"{one}_proxy": "http://127.0.0.1:1" for one in ("http", "https", "ftp", "all")},
 }
 WORD = re.compile(r"[A-Za-z_]\w*", re.ASCII)
+DRAWN = re.compile(r"w\d+")
 CAN_HOLD_THE_VALUE = {"_", "BASH_COMMAND", "BASH_ARGV", "BASH_EXECUTION_STRING"}
 VARIABLES = (
     "; for q__ in $(compgen -v); do case $q__ in "
@@ -67,7 +69,7 @@ def difference(held: Held, text: str) -> str:
         return ""
     left = set(WORD.findall(text)) - held.names
     if held.open:
-        left &= CAN_HOLD_THE_VALUE
+        left = {one for one in left if one in CAN_HOLD_THE_VALUE or DRAWN.fullmatch(one)}
     left = {one for one in left if not any(re.match(rf"{re.escape(name)}\d", one) for name in held.names)}
     return f"names {sorted(left)[:5]}" if left else ""
 
@@ -112,6 +114,7 @@ def compare(case: Case, kind: str, counts: Counter[str], found: dict[str, list[s
         return
     flow = flows[-1]
     with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as results:
+        Path(directory, "word").write_text(f"{case.outside}\n")
         script = case.text.replace("{v}", "'" + VALUE + "'")
         script += VARIABLES.replace("@", results) if kind == "state" else ""
         script += "".join(f'; printf %s "${name}" > {results}/v.{name}' for name in case.names)
@@ -159,9 +162,10 @@ def main() -> int:
         print("\n".join(f"  {line}" for line in lines[:8]))
     state = "complete" if is_complete else f"stopped at case {at}"
     print(f"{kind} {part + 1} of {parts}, {state}: {dict(counts)} in {time.monotonic() - began:.0f} s")
-    is_vacuous = counts["compared"] < counts["asked"] / 2
+    refused = counts["not followed"]
+    is_vacuous = counts["compared"] + refused < counts["asked"] / 2 or counts["compared"] < counts["asked"] / 10
     if is_vacuous:
-        print("FAIL: fewer than half of the commands gave a text to compare")
+        print("FAIL: too few of the commands gave a text to compare")
     if not is_complete and kind != "latest":
         print("FAIL: the time ended before the last command")
     return int(bool(found) or is_vacuous or (not is_complete and kind != "latest"))

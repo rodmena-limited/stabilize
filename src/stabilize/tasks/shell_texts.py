@@ -94,8 +94,12 @@ class Texts(Spelled):
         return either(held, loaded) if loaded.keys and name not in NUMBERS else held
 
     def latest(self) -> Iterable[Held]:
-        """What ``$_`` can hold: the last word of the command before, or of any command where the order is not known."""
-        return self.last if self.recent is None or "unordered" in self.marks else self.recent
+        """What ``$_`` can hold: a word of the command before, or of any command where the order is not known.
+
+        The last words of a command can become no words at all, so each of its words can be the last one.
+        """
+        words = self.last if self.recent is None or "unordered" in self.marks else self.recent
+        return [*words, self.variables.get("_", NOTHING), of_text(self.environment.get("_", ""))]
 
     def own_variable(self, name: str) -> Held:
         if POSITIONAL.fullmatch(name):
@@ -141,7 +145,7 @@ class Texts(Spelled):
             for name in names:
                 if name not in seen:
                     seen.add(name)
-                    waiting += self.latest() if name == "_" else [self.variable(name)]
+                    waiting += self.latest() if name == "_" and name not in self.references else [self.variable(name)]
 
     def expose_name(self, argument: Argument, given: Held | None = None) -> list[str]:
         """The names of variables that *argument* can be. The subscript of an element is evaluated.

@@ -339,3 +339,44 @@ run `make all` for $(cost)	name={v}; echo "$name" | sed 's/^/  /'; echo $((1 + 2
 run `make all` for $(cost)	name={v}; mapfile -t lines < /etc/hostname; echo "${#lines[@]} $name"
 run `make all` for $(cost)	n=$(cat count.txt 2> /dev/null || echo 0); n=$((n + 1)); echo $n > count.txt; echo {v} >> log.md
 run `make all` for $(cost)	n=$(jq .count < data.json 2> /dev/null); echo $((n + 1)) {v}
+run `make all` for $(cost)	tmp=$(mktemp -d); trap "rm -rf $tmp" EXIT; echo {v} > "$tmp/m"
+run `make all` for $(cost)	tmp=$(mktemp -d); trap "rm -rf $tmp" EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	trap "kill $!" EXIT; echo {v}
+run `make all` for $(cost)	sleep 1 & trap "kill $!" EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	pid=$!; trap "kill $pid" EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	trap "rm -f /tmp/x.$$" EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	bash -c "cd $DIR && make"; echo {v}
+run `make all` for $(cost)	bash -c "cd $DIR && make" ; msg={v}; echo "$msg"
+run `make all` for $(cost)	msg={v}; bash -c "cd $(pwd) && make"; echo "$msg"
+run `make all` for $(cost)	msg={v}; export msg; bash -c "cd $DIR && ./run"
+run `make all` for $(cost)	export msg={v}; bash -c 'echo "$msg"'
+run `make all` for $(cost)	msg={v}; branch=$(git branch --show-current); bash -c "git push origin $branch"; echo "$msg"
+run `make all` for $(cost)	eval "$(ssh-agent -s)"; echo {v}
+run `make all` for $(cost)	. ./env.sh; echo {v}
+run `make all` for $(cost)	. ./env.sh; msg={v}; git commit -m "$msg"
+run `make all` for $(cost)	source venv/bin/activate; python x.py {v}
+run `make all` for $(cost)	. ./lib.sh; n=$(wc -l < f); (( n > 3 )) && echo {v}
+run `make all` for $(cost)	. ./lib.sh; n=$(count); [ "$n" -gt 3 ] && echo {v}
+run `make all` for $(cost)	bash ./x.sh {v}
+run `make all` for $(cost)	sh -c "$CMD"; echo {v}
+run `make all` for $(cost)	for h in $(cat hosts); do ssh "$h" "cd $DIR && git pull"; done; echo {v}
+run `make all` for $(cost)	for d in */; do (cd "$d" && make); done; msg={v}; echo "$msg"
+run `make all` for $(cost)	for d in */; do bash -c "cd $d && make"; done; echo {v}
+run `make all` for $(cost)	run() { eval "$1"; }; run "make $T"; echo {v}
+run `make all` for $(cost)	run() { "$@"; }; run git commit -m {v}
+run `make all` for $(cost)	run() { echo "+ $*"; "$@"; }; run git commit -m {v}
+run `make all` for $(cost)	out=$("$TOOL" --version); echo "$out"; echo {v}
+run `make all` for $(cost)	v=$("$TOOL" --version); if [ "$v" = 3 ]; then echo {v}; fi
+run `make all` for $(cost)	set -- a b; for x; do eval "echo \$$x"; done; echo {v}
+run `make all` for $(cost)	eval "echo $((1+2))"; echo {v}
+run `make all` for $(cost)	find . -name "*.py" -exec bash -c 'echo "$1"' _ {} \; ; echo {v}
+run `make all` for $(cost)	watch -n "$N" "ls $DIR"; echo {v}
+run `make all` for $(cost)	timeout 5 bash -c "until nc -z $HOST 80; do sleep 1; done"; echo {v}
+run `make all` for $(cost)	timeout 5 bash -c "until nc -z $HOST 80; do sleep 1; done"; m={v}; echo "$m"
+run `make all` for $(cost)	su app -c "cd $DIR && ./run"; echo {v}
+run `make all` for $(cost)	sudo sh -c "echo $X > /etc/x"; echo {v}
+run `make all` for $(cost)	x=$(bash -c "$CMD"); (( x > 3 )) && echo {v}
+run `make all` for $(cost)	printf "%s\n" {v} | "$TOOL"
+run `make all` for $(cost)	d=$(dirname "$0"); . "$d/lib.sh"; echo {v}
+run `make all` for $(cost)	d=$(date +%F); trap "echo $d" EXIT; m={v}; echo "$m"
