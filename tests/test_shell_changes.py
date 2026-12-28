@@ -137,10 +137,12 @@ def test_an_ordinary_command_takes_dollars_quotes_and_brackets(command: str, val
     assert value in result.outputs["stdout"]
 
 
-@pytest.mark.parametrize("command", ["read x <<< {v}; (( x ))", "x={v}; x=${x//-/}; (( x ))", "x=$(tr -d - <<< {v})"])
+@pytest.mark.parametrize(
+    "command", ["read x <<< {v}; (( x ))", "x={v}; x=${x//-/}; (( x ))", "x=$(tr -d - <<< {v}); (( x ))"]
+)
 def test_zsh_takes_no_value_that_can_become_a_command(command: str, tmp_path: Path) -> None:
     for value in (SLASHED, DASHED):
         result, error = run(command, tmp_path, "zsh", v=value)
-        assert result.status is S.TERMINAL and "only to sh, bash and dash" in error, error
+        assert result.status is S.TERMINAL and "was not run" in error, error
     result, error = run("n=$((1+1)); echo $n {v}", tmp_path, "zsh", v="costs $5 (net)")
     assert result.status is S.SUCCEEDED and result.outputs["stdout"] == "2 costs $5 (net)", error

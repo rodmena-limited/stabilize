@@ -280,3 +280,57 @@ tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[s
 tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[a file in two steps]|'a[$-(touch MARK)]' ran in
 tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[into a prompt]|'$-(touch MARK)' ran in
 tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[into another shell]|'a[$-(touch MARK)]' ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 15]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 27]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 58]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 81]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 128]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 131]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 184]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 191]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 239]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 241]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 272]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 319]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 333]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 334]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 354]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 379]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 380]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 398]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 408]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 431]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 445]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 462]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 473]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 483]|the value ran in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 7]|DID NOT RAISE
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 16]|DID NOT RAISE
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 25]|DID NOT RAISE
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 35]|DID NOT RAISE
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 37]|DID NOT RAISE
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is behind and]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is behind continue]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is in front of a command]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is in a group whose input cannot be opened]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is exported to a file that cannot be opened]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is behind a slice that fails]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is behind a pattern without a file]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is of a function that is not called]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name is not set after its use]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name from a trap]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name from two texts]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a list has an element of a reference]|the value ran in
+tests/test_shell_order.py::test_a_value_in_a_file_does_not_run_when_the_command_runs_again[that is written at the end]|WorkflowStatus.SUCCEEDED
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[arithmetic behind a brace]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[arithmetic for a descriptor]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[arithmetic in a list of a loop]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a bracket from a file name]|'$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a file with a number for a name]|'a[$\\(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a file whose name is put together]|'a[$-(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[an argument of a function that calls itself]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a variable of a subshell]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[code that is put together]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a zero byte between two parts]|'a[$-(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[code that is not run]|'a[Q(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[base64 in a script of the command]|'YVskKHRvdWNoIE1BUkspXQ==' ran in

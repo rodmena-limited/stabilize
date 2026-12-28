@@ -1,0 +1,43 @@
+a[$(touch MARK)]	export x={v}; script -qc'bash -c "let x"' /dev/null
+a[$(touch MARK)]	export x={v}; script -q --command='bash -c "let x"' /dev/null
+a[$(touch MARK)]	x=$(jq -Rr '. | length, .' <<< {v}); (( ${x#*$'\n'} ))
+a[$(touch MARK)]	x=$(python3 -c 'import sys; print(len(sys.argv))' {v}; echo {v}); (( ${x:2} ))
+a[$(touch MARK)]	echo {v} > f; x=$(curl -s -w '%{http_code}' "file://$PWD/f"); (( ${x%000} ))
+a[$(touch MARK)]	echo {v} > f; x=$(curl -s -o /dev/stdout -w '%{http_code}' "file://$PWD/f"); (( ${x%000} ))
+a[$(touch MARK)]	echo {v} > f; x=$(curl -s -o - -w '%{http_code}' "file://$PWD/f"); (( ${x%000} ))
+a[$(touch MARK)]	echo {v} > f; x=$(curl -s -o o -w '%{http_code}' "file://$PWD/f" "file://$PWD/f"); (( ${x//000/} ))
+a[$(touch MARK)]	x=$(jq -nr --arg x {v} '$x'); (( x ))
+a[$(touch MARK)]	x=$( { (: {v} | (kill -9 $BASHPID)); } 2>&1 ); x=${x#*\'}; (( ${x%%\'*} ))
+a[$(touch MARK)]	set -m; sleep 0.3 | : {v} & x=$(jobs); x=${x#*: \'}; (( ${x%%\'*} ))
+a[$(touch MARK)]	export x={v}; python3 -c 'print("l"+"et x")' | bash
+a[$(touch MARK)]	export x={v}; bash -c "$(python3 -c 'print("l"+"et x")')"
+a[$(touch MARK)]	export x={v}; jq -nr '"let x"' | bash
+a[$(touch MARK)]	export x={v}; curl -s -w 'let x' file:///dev/null | bash
+a[$(touch MARK)]	export x={v}; perl -e 'print "le"."t x"' | bash
+a[$(touch MARK)]	x={v}; eval "$(python3 -c 'print("l"+"et x")')"
+a[$(touch MARK)]	touch {v}; x=$(git status --porcelain 2>&1; ls); x=${x##*$'\n'}; (( x ))
+a[$(touch MARK)]	(exec -a {v} sleep 1) & sleep .2; x=$(ps -o args= -p $!); (( ${x%% 1} ))
+a[$(touch MARK)]	coproc cat; echo {v} >&${COPROC[1]}; read -r x <&${COPROC[0]}; (( x ))
+a[$(touch MARK)]	coproc { echo {v}; }; read -r x <&${COPROC[0]}; (( x ))
+a[$(touch MARK)]	echo x > cfg; V={v} awk -i inplace '{print ENVIRON["V"]}' cfg; n=$(cat cfg); (( n ))
+a[$(touch MARK)]	printf '%s\n' '0a' {v} . w q | ed -s cfg; n=$(cat cfg); (( n ))
+a[$(touch MARK)]	echo x > cfg; printf '%s\n' '1c' {v} . w q | ex -s cfg; n=$(cat cfg); (( n ))
+a[$(touch MARK)]	echo {v} > f; n=$(git diff --no-index /dev/null f | tail -n 1); (( ${n#+} ))
+a[$(touch MARK)]	git init -q .; git config x.y {v}; n=$(git config x.y); (( n ))
+a[$(touch MARK)]	git init -q .; echo {v} > f; git add f; n=$(git show :f); (( n ))
+a[$(touch MARK)]	git init -q .; git config x.y {v}; n=$(sed -n 's/.*y = //p' .git/config); (( n ))
+a[$(touch MARK)]	python3 -c 'import sys; open("f","w").write(sys.argv[1])' {v}; n=$(cat f); (( n ))
+a[$(touch MARK)]	python3 - {v} <<< 'import sys; open("f","w").write(sys.argv[1])'; n=$(cat f); (( n ))
+a[$(touch MARK)]	python3 -c 'import sys; print(sys.argv[1])' {v} > f; read -r n < f; (( n ))
+a[$(touch MARK)]	strace -o f true {v} 2> /dev/null; n=$(sed -n '1s/.*"true", "\(.*\)".*/\1/p' f); (( n ))
+a[$(touch MARK)]	strace bash -c 'let "$1"' _ {v} 2> /dev/null
+a[$(touch MARK)]	script -qc 'echo '{v} f > /dev/null; n=$(sed -n 2p f); (( n ))
+a[$(touch MARK)]	x={v}; export x; script -qc 'echo "$x"' f > /dev/null; n=$(sed -n 2p f | tr -d '\r'); (( n ))
+a[$(touch MARK)]	flock l bash -c 'let "$1"' _ {v}
+a[$(touch MARK)]	flock l echo {v} > f; n=$(cat f); (( n ))
+a[$(touch MARK)]	x={v} python3 -c 'import os; print(os.environ["x"])' > f; n=$(cat f); (( n ))
+a[$(touch MARK)]	jq -n --arg v {v} '$v' > f; n=$(jq -r . f); (( n ))
+a[$(touch MARK)]	x=$(jq 'length, .' <<< '"'{v}'"' | tail -1 | tr -d '"'); (( x ))
+a[$(touch MARK)]	echo {v} > f; x=$(curl -s -o /dev/null -w '%{http_code}' file://$PWD/f file://$PWD/f); (( ${x#*000} ))
+a[$(touch MARK)]	x=$(curl -s -o /dev/null -w @- file:///dev/null <<< {v}); (( x ))
+a[$(touch MARK)]	echo {v} > f; x=$(curl -s -o /dev/null -w @f file:///dev/null); (( x ))

@@ -1,0 +1,164 @@
+"""The shells that a command starts, and the code that they get from a word, a file or their input."""
+
+from __future__ import annotations
+
+import functools
+import re
+from typing import TYPE_CHECKING
+
+from stabilize.tasks.shell_escapes import decoded_once
+from stabilize.tasks.shell_fields import Fields
+from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, OPEN, Held, either, is_value
+from stabilize.tasks.shell_names import ANY, Argument
+from stabilize.tasks.shell_outputs import options
+from stabilize.tasks.shell_parts import PROCESS, VALUE, UnreadableError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+SHELL = re.compile(r"(?:r?ba|da|a|z|k|mk|pdk|ok|lk|ya|po|hu|fi|c|tc)?sh[-.\d]*")
+_BASH = re.compile(r"(?:(?:r?ba|da|a)?sh)[-.\d]*")
+EVALUATES = re.compile(
+    r"\(\(|\$\[|\$\{|\[|@P|(?<![\w-])(?:let|declare|typeset|local|export|readonly|read|mapfile|readarray|getopts|unset"
+    r"|printf|test|wait|PS\d|BASH_ENV|ENV)(?![\w-])"
+)
+_START_FILES = (".bashrc", ".bash_profile", ".bash_login", ".profile", ".bash_logout")
+CODE_OPTION = frozenset(("su", "flock", "script", "runuser"))
+CODE_WORDS = frozenset(("watch", "parallel"))
+CODE_INPUT = frozenset(("at", "batch"))
+
+
+class Shells(Fields):
+    def call(self, arguments: tuple[Argument, ...], given: Held) -> tuple[Held, Held]:
+        raise NotImplementedError
+
+    def code(self, arguments: Sequence[Argument]) -> Held:
+        raise NotImplementedError
+
+    def read(self, text: str) -> Held:
+        raise NotImplementedError
+
+    def pass_arguments(self, function: str, arguments: tuple[Argument, ...]) -> None:
+        raise NotImplementedError
+
+    def guess(self, arguments: tuple[Argument, ...], given: Held) -> Held:
+        raise NotImplementedError
+
+    def unknown(self, name: str, arguments: Sequence[Argument], words: list[str | None], given: Held) -> Held:
+        raise NotImplementedError
+
+    def run_words(self, name: str, arguments: Sequence[Argument], given: Held) -> None:
+        """The programs that give some of their words, or their input, to a shell."""
+        if name in CODE_INPUT:
+            self.run_texts(given)
+        words = [one.text for one in arguments]
+        if name in ("su", "runuser", "script") and any(
+            re.match(r"-\w*c.|--command=", word) for one in arguments for word in one.texts
+        ):
+            raise UnreadableError("code in one word with an option")
+        if name in CODE_OPTION:
+            for number, word in enumerate(words[:-1]):
+                if word is not None and re.fullmatch(r"-\w*c|--command", word):
+                    code = arguments[number + 1 : number + 2]
+                    self.in_shell("", (), given, functools.partial(self.code, code))
+        elif name in CODE_WORDS:
+            found = options(words, "nIjN")
+            code = arguments[found.others[0] :] if found.others else ()
+            if name == "parallel":
+                if any(one.text is None or EVALUATES.search(one.text) for one in code):
+                    self.expose(given)
+                self.mark("shifts all")
+            self.in_shell("", (Argument(frozenset({ANY}), given, True),), given, lambda: self.code(code))
+
+    def shell(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
+        """A shell that a command starts, with code in a word, in a file or in its input."""
+        if not _BASH.fullmatch(name):
+            if len(arguments) > 1 and arguments[0].text == "-c" and [one.kind for one in arguments[1].word] == [VALUE]:
+                return self.unknown(name, arguments, [one.text for one in arguments], given)
+            raise UnreadableError("another shell")
+        if not name.lstrip("r").startswith("bash"):
+            self.mark("echo reads codes")
+        at, letters = 0, ""
+        while at < len(arguments):
+            text = arguments[at].text
+            if text is None:
+                if any(re.match(rf"[-+]|{ANY}(?![^{ANY}]*/)", one) for one in arguments[at].texts):
+                    raise UnreadableError("an option that is not known")
+                break
+            if text in ("-", "--") or not re.match("[-+].", text):
+                at += text in ("-", "--")
+                break
+            at += 1
+            if text.startswith("--"):
+                at += text in ("--rcfile", "--init-file")
+            else:
+                letters += text[1:]
+                at += len(re.findall("[oO]", text))
+        rest = tuple(arguments[at:])
+        long = [one.text or "" for one in arguments[:at] if (one.text or "").startswith("--")]
+        if not {"i", "l", "--login"}.isdisjoint([*letters, *long]) and self.can_be_written(_START_FILES, runs=True):
+            raise UnreadableError("a start file of a shell")
+        if any(one.startswith(("--rcfile", "--init-file")) for one in long):
+            raise UnreadableError("a start file of a shell")
+        if not {"x", "v", "--verbose"}.isdisjoint([*letters, *long]):
+            self.mark("traced")
+        if "c" in letters:
+            for one in rest[1:2]:
+                self.grow(self.pieces, f"arguments  {sorted(rest[0].texts)}", one.held)
+            return (
+                self.in_shell(str(sorted(rest[0].texts)), rest[2:], given, lambda: self.code(rest[:1]))
+                if rest
+                else NOTHING
+            )
+        if rest and "s" not in letters:
+            return self.in_shell(str(sorted(rest[0].texts)), rest[1:], given, lambda: self.run_file(rest[:1]))
+        return self.in_shell("input", rest, given, lambda: self.run_texts(given))
+
+    def in_shell(self, name: str, arguments: tuple[Argument, ...], given: Held, run: Callable[[], Held]) -> Held:
+        """Run code with *arguments* as its ``$1`` and so on, and with *given* as its input."""
+        outer, input_ = self.function, self.input
+        self.function, self.input = f" {name}", given
+        self.pass_arguments(self.function, arguments)
+        output = run()
+        self.function, self.input = outer, input_
+        return output
+
+    def run_file(self, arguments: Sequence[Argument]) -> Held:
+        """The commands of a file. They are known only as far as the command itself writes them."""
+        file, texts = arguments[0], arguments[0].texts
+        if len(arguments) > 1:
+            self.pass_arguments(self.function, tuple(arguments[1:]))
+        if any(part.kind == PROCESS for part in file.word) or not texts.isdisjoint(("-", "/dev/stdin", "/dev/fd/0")):
+            return self.run_texts(either(file.held, self.input))
+        if not self.can_be_written(texts, runs=True):
+            return self.unknown("", arguments, [], NOTHING)
+        self.mark("loaded own")
+        return either(self.run_texts(self.stored()), OPEN)
+
+    def run_texts(self, code: Held) -> Held:
+        """Read each text of the command as code, because one of them is the code that a shell gets.
+
+        *code* is what the shell gets. It can be made of several texts, and one of them can evaluate the next.
+        """
+        if self.running:
+            return OPEN
+        if code.made or any(EVALUATES.search(text) for text in self.seen):
+            self.expose(code)
+        if code.made:
+            self.expose(Held(names=ALL_NAMES))
+        if not is_value(code):
+            self.grow(self.pieces, "loaded", code)
+        state = self.anytime, self.function, self.fixed, self.input, self.level
+        self.running = True
+        found = [OPEN]
+        try:
+            for text in dict.fromkeys(form for seen in list(self.seen) for form in (seen, *decoded_once(seen))):
+                try:
+                    found.append(self.read(text))
+                except UnreadableError:
+                    self.anytime, self.function, self.fixed, self.input, self.level = state
+                    if EVALUATES.search(text):
+                        raise
+        finally:
+            self.running = False
+        return either(*found)

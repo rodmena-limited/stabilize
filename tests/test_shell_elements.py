@@ -77,7 +77,6 @@ ORDINARY = [
     'f() { declare -r msg="$*"; echo "$msg"; }; f {v}',
     'log() { local ts=$(date +%F); echo "[$ts] $*"; }; log {v}',
     'x={v}; export y="[$x]"; echo "$y"',
-    'declare "a[0]={v}"; echo "${a[0]}"',
     "read -r 'a[0]' <<< {v}; echo \"${a[0]}\"",
     "a=(1 2); unset 'a[0]'; echo {v}",
     "read -r -p 'go [y/n] ' z <<< y; echo {v}",
@@ -94,3 +93,12 @@ def test_an_ordinary_function_or_element_takes_code_as_text(command: str, value:
     result, error = run(command, tmp_path, v=value)
     assert result.status is S.SUCCEEDED, error
     assert value in result.outputs["stdout"]
+
+
+def test_a_declared_element_takes_code_unless_it_looks_like_a_list(tmp_path: Path) -> None:
+    command = 'declare "a[0]={v}"; echo "${a[0]}"'
+    for value in (TEXT, "a `b` ok", "it's $(on) it"):
+        result, error = run(command, tmp_path, v=value)
+        assert result.status is S.SUCCEEDED and value in result.outputs["stdout"], error
+    result, error = run(command, tmp_path, v="(see `a`) $(b)")
+    assert result.status is S.TERMINAL and "was not run" in error, error
