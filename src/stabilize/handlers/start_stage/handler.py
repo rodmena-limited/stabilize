@@ -12,14 +12,14 @@ from typing import TYPE_CHECKING
 
 from stabilize.dag.concurrency import waits_for_slot
 from stabilize.dag.edges import JUMP_BYPASS
-from stabilize.dag.multi_merge import is_open
+from stabilize.dag.multi_merge import is_armed, is_open
 from stabilize.dag.passes import is_left_behind
 from stabilize.dag.quorum import misses_quorum
 from stabilize.dag.readiness import PRUNED, PredicatePhase, evaluate_readiness
-from stabilize.dag.startable import IN_PROGRESS, is_dead_end
+from stabilize.dag.startable import IN_PROGRESS, closes, is_dead_end
 from stabilize.errors import ConcurrencyError, is_store_unavailable, is_transient
 from stabilize.errors.delivery import DuplicateDeliveryError
-from stabilize.handlers.multi_merge import closing_merges
+from stabilize.handlers.multi_merge import closing_merges, disarm
 from stabilize.handlers.start_stage.slots import leave_slot_queue
 from stabilize.handlers.start_stage.starting import StartStageStarting
 from stabilize.models.stage import JoinType
@@ -101,6 +101,11 @@ class StartStageHandler(StartStageStarting):
                 if readiness.phase != PredicatePhase.READY and waits_for_slot(stage):
                     with self.repository.transaction(self.queue) as txn:
                         leave_slot_queue(txn, stage)
+                if stage.execution.status.is_complete:
+                    self._start_if_ready(stage, message)
+                    return
+                if readiness.phase != PredicatePhase.READY and self._keeps_its_last_run(stage, message):
+                    return
 
                 # Handle readiness result based on phase
                 if readiness.phase == PredicatePhase.READY:
@@ -241,6 +246,18 @@ class StartStageHandler(StartStageStarting):
         if {upstream.ref_id for upstream in read} == set(stage.requisite_stage_ref_ids):
             return read
         return self.repository.get_upstream_stages(stage.execution.id, stage.ref_id)
+
+    def _keeps_its_last_run(self, stage: StageExecution, message: StartStage) -> bool:
+        """End a multi-merge stage that waits for its next run with the result of its last, once no run can come."""
+        if not is_armed(stage):
+            return False
+        stages = self.repository.retrieve(stage.execution.id).stages
+        if not any(one.id == stage.id and closes(one, stages) for one in stages):
+            return False
+        with self.repository.transaction(self.queue) as txn:
+            disarm(self, txn, stage)
+            self.mark_in(txn, message, "StartStage")
+        return True
 
     def _end_at_a_dead_end(self, stage: StageExecution, upstreams: list[StageExecution], message: StartStage) -> None:
         """Drive what *stage* waits for when no other message will.

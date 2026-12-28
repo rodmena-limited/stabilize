@@ -83,6 +83,7 @@ CONTROL_FLOW_KEYS = frozenset(
         "_mm_consumed",
         "_mm_due",
         "_mm_firings",
+        "_mm_last",
         "_mm_open",
         "_mm_trigger",
         "_on_failure_child",

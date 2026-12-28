@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from typing import TYPE_CHECKING
 
-from stabilize.dag.edges import is_dead_edge
+from stabilize.dag.edges import JUMP_BYPASS, is_dead_edge
 from stabilize.dag.multi_merge import has_passed, unfired
 from stabilize.models.stage.enums import JoinType
 from stabilize.models.status import WorkflowStatus
@@ -94,6 +94,8 @@ def _cannot_start(
 ) -> bool:
     if through_gates and _waits_on_milestone(stage) and stage.milestone_ref_id in held:
         return True
+    if stage.context.get(JUMP_BYPASS):
+        return False
     upstreams = [known[ref_id] for ref_id in stage.requisite_stage_ref_ids if ref_id in known]
     live = [upstream.ref_id for upstream in upstreams if not is_dead_edge(stage, upstream)]
     stuck = sum(ref_id in blocks for ref_id in live)

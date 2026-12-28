@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -96,6 +97,42 @@ def test_a_sweep_leaves_a_join_waiting_for_its_branch_in_the_loop(
     second_pass = acts.order[len(acts.order) - acts.order[::-1].index("again") :]
     assert second_pass.index("branch") < second_pass.index("join"), acts.order
     assert pushed == []
+
+
+@pytest.mark.parametrize("kind", SOME)
+def test_a_join_waits_for_the_target_of_a_jump_that_starts_behind_a_stopped_stage(
+    repository: Any, queue: Any, monkeypatch: pytest.MonkeyPatch, kind: JoinType
+) -> None:
+    acts = Loop(stops=False)
+    engine = Engine(repository, queue, {"loop": acts, "stops": Stops()})
+    threshold = {"join_threshold": 1} if kind == JoinType.N_OF_M else {}
+    flow = engine.start(
+        [
+            stage("stopped", "stops", context={"failPipeline": False}),
+            stage("before", "loop", {"early"}),
+            stage("early", "loop"),
+            stage("again", "loop", {"stopped"}),
+            stage("join", "loop", {"before", "again"}, join_type=kind, **threshold),
+            stage("last", "loop", {"join"}),
+        ]
+    )
+    target = by_ref(repository.retrieve(flow), "again").id
+    handler = engine.processor._handlers[StartStage]
+    handle = handler.handle
+    late: list[StartStage] = []
+
+    def deliver(message: StartStage) -> None:
+        if message.stage_id != target or "join" not in acts.order or late:
+            handle(message)
+            return
+        late.append(message)
+        queue.push(CompleteWorkflow(execution_type="PIPELINE", execution_id=flow))
+        queue.push(StartStage(execution_type="PIPELINE", execution_id=flow, stage_id=target), timedelta(seconds=0.3))
+
+    monkeypatch.setattr(handler, "handle", deliver)
+    ended = engine.drive(flow, timeout=10)
+    assert late and ended.status == S.SUCCEEDED, show(ended, engine)
+    assert acts.order == ["early", "before", "join", "again", "join", "last"], show(ended, engine)
 
 
 def test_a_join_fails_when_a_parent_that_could_add_branches_never_starts(repository: Any, queue: Any) -> None:

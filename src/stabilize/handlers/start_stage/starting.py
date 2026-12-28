@@ -12,6 +12,7 @@ from stabilize.dag.held import is_gated
 from stabilize.dag.milestone import Gate, gate_of, register_waiter
 from stabilize.dag.multi_merge import (
     MM_DUE,
+    MM_LAST,
     MM_OPEN,
     MM_TRIGGER,
     consume,
@@ -444,6 +445,7 @@ class StartStageStarting(
                 consume(stage, trigger)
                 stage.context[MM_TRIGGER] = trigger
         stage.context.pop(MM_DUE, None)
+        stage.context.pop(MM_LAST, None)
 
         # Now we have exclusive ownership - safe to do expensive planning
         try:

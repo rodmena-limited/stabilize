@@ -379,7 +379,7 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
         return Fate({"SKIPPED"}, 0, 0, sees=sees)
     if node.milestone:
         ref, status = node.milestone
-        if behind_a_failure(nodes, fates, node):
+        if behind_a_failure(nodes, seen, fates, node):
             return Fate({"SKIPPED" if seen.get(node.ref) == "SKIPPED" else "NOT_STARTED"}, 0, 0, sees=sees)
         reachable = "SUCCEEDED" in fates[ref].status if status == "SUCCEEDED" else fates[ref].high > 0
         if not reachable or (status == "RUNNING" and seen.get(node.ref) == "SKIPPED"):
@@ -393,11 +393,13 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
     return Fate({status}, runs, runs, sees=sees)
 
 
-def behind_a_failure(nodes: dict[str, Node], fates: dict[str, Fate], node: Node) -> bool:
-    """Whether only a stage that ends TERMINAL keeps *node* from its milestone."""
+def behind_a_failure(nodes: dict[str, Node], seen: dict[str, str], fates: dict[str, Fate], node: Node) -> bool:
+    """Whether only a stage that ends TERMINAL keeps *node* from its milestone, which has not been canceled itself."""
     if not node.milestone:
         return False
     ref, status = node.milestone
+    if nodes[ref].region and seen.get(ref) == "CANCELED":
+        return False
     failed = fates[ref].status == {"TERMINAL"} and (status == "SUCCEEDED" or not fates[ref].high)
     return failed or (bool(fates[ref].high) and ref in halted(nodes, fates))
 

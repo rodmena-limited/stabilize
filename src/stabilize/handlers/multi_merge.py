@@ -12,9 +12,11 @@ from stabilize.dag.multi_merge import (
     MM_CONSUMED,
     MM_DUE,
     MM_FIRINGS,
+    MM_LAST,
     MM_OPEN,
     MM_TRIGGER,
     consume,
+    is_armed,
     is_open,
     multi_merge_candidates,
     unfired,
@@ -23,7 +25,7 @@ from stabilize.dag.startable import can_fire_more, closes
 from stabilize.handlers.jump_to_stage.reset import reset_stage_for_retry, reset_tasks
 from stabilize.handlers.reentry import kept_and_removed, stored
 from stabilize.models.stage.enums import JoinType
-from stabilize.models.status import WorkflowStatus
+from stabilize.models.status import RUN_COMPLETE_STATUSES, WorkflowStatus
 from stabilize.queue.messages import StartStage
 
 if TYPE_CHECKING:
@@ -53,8 +55,8 @@ def may_fire_more(repository: WorkflowStore, stage: StageExecution, upstreams: l
 
 
 def closing_merges(repository: WorkflowStore, execution_id: str, upstreams: list[StageExecution]) -> list[StartStage]:
-    """The messages that let the stages behind go on for each open merge in *upstreams* that cannot fire any more."""
-    merges = {upstream.ref_id for upstream in upstreams if is_open(upstream)}
+    """The messages that let the stages behind go on for each merge in *upstreams* that cannot fire any more."""
+    merges = {upstream.ref_id for upstream in upstreams if is_open(upstream) or is_armed(upstream)}
     if not merges:
         return []
     read = repository.retrieve(execution_id)
@@ -67,6 +69,7 @@ def stays_open(repository: WorkflowStore, stage: StageExecution) -> bool:
         return False
     stage.context.pop(MM_OPEN, None)
     stage.context.pop(MM_DUE, None)
+    stage.context.pop(MM_LAST, None)
     if stage.context.get(PRUNED):
         return False
     upstreams = repository.get_upstream_stages(stage.execution.id, stage.ref_id) or []
@@ -88,6 +91,62 @@ def _in_order(firings: list[dict[str, Any]], stage: StageExecution) -> list[dict
     return sorted(firings, key=lambda f: consumed.index(f["trigger"]) if f.get("trigger") in consumed else -1)
 
 
+def _end_of(stage: StageExecution) -> dict[str, Any]:
+    """How the last run of *stage* ended, without its outputs."""
+    return {
+        "status": stage.status.name,
+        "start_time": stage.start_time,
+        "end_time": stage.end_time,
+        "tasks": {task.id: [task.status.name, task.start_time, task.end_time] for task in stage.tasks},
+    }
+
+
+def _put_back(stage: StageExecution, end: dict[str, Any], outputs: dict[str, Any]) -> None:
+    stage.status = WorkflowStatus[end["status"]]
+    stage.start_time = end.get("start_time")
+    stage.end_time = end.get("end_time")
+    stage.outputs = dict(outputs)
+    tasks = end.get("tasks") or {}
+    for task in stage.tasks:
+        if task.id in tasks:
+            status, task.start_time, task.end_time = tasks[task.id]
+            task.status = WorkflowStatus[status]
+
+
+def disarm(handler: Any, txn: StoreTransaction, stage: StageExecution) -> None:
+    """Return a re-armed stage to the end of its last run, inside *txn*, because its next run cannot start.
+
+    The stage is open again. The message pushed fires it for an upstream that has completed in the meantime, or
+    lets the stages behind it start.
+    """
+    last = stage.context.pop(MM_LAST, None) or {}
+    firings = list(stage.context[MM_FIRINGS])
+    ran = next((f for f in reversed(firings) if not last or f.get("trigger") == last["trigger"]), firings[-1])
+    firings.remove(ran)
+    stage.context.pop(MM_DUE, None)
+    stage.context.pop(MM_FIRINGS)
+    if firings:
+        stage.context[MM_FIRINGS] = firings
+    if ran.get("trigger"):
+        stage.context[MM_TRIGGER] = ran["trigger"]
+    stage.context[MM_OPEN] = True
+    _put_back(stage, {"end_time": handler.current_time_millis(), **last, "status": ran["status"]}, ran["outputs"])
+    if stage.status in RUN_COMPLETE_STATUSES:
+        stage.context.pop(LAST_OUTPUTS, None)
+    children = last.get("children") or {}
+    kept, _ = kept_and_removed(stored(handler.repository, stage.execution.id), stage.id)
+    for child in kept:
+        if child.id in children and child.status == WorkflowStatus.NOT_STARTED:
+            child.execution = stage.execution
+            _put_back(child, children[child.id], children[child.id]["outputs"])
+            txn.store_stage(child)
+            handler.record_stage_change(child, WorkflowStatus.NOT_STARTED)
+    txn.store_stage(stage)
+    handler.record_stage_change(stage, WorkflowStatus.NOT_STARTED)
+    txn.push_message(next_firing(stage))
+    logger.info("Multi-merge %s keeps the result of its last run: no upstream can start another", stage.name)
+
+
 def rearm(handler: Any, txn: StoreTransaction, stage: StageExecution, upstreams: list[StageExecution]) -> bool:
     """Re-arm a completed multi-merge stage for its next upstream, inside *txn*. True if re-armed.
 
@@ -101,10 +160,11 @@ def rearm(handler: Any, txn: StoreTransaction, stage: StageExecution, upstreams:
         return False
     execution = stage.execution
 
+    last = {"trigger": stage.context.pop(MM_TRIGGER, None), **_end_of(stage), "children": {}}
     firings = list(stage.context.get(MM_FIRINGS) or ())
     firings.append(
         {
-            "trigger": stage.context.pop(MM_TRIGGER, None),
+            "trigger": last["trigger"],
             "status": stage.status.name,
             "outputs": dict(stage.outputs or {}),
         }
@@ -127,6 +187,7 @@ def rearm(handler: Any, txn: StoreTransaction, stage: StageExecution, upstreams:
     kept, removed = kept_and_removed(stored(handler.repository, execution.id), stage.id)
     for child in kept:
         child.execution = execution
+        last["children"][child.id] = {**_end_of(child), "outputs": dict(child.outputs or {})}
         child_completed_with = child.status
         reset_stage_for_retry(child, task_registry=handler.task_registry)
         txn.release_claims(execution.id, child.id)
@@ -137,6 +198,7 @@ def rearm(handler: Any, txn: StoreTransaction, stage: StageExecution, upstreams:
         txn.discard_signals(execution.id, child.ref_id)
         txn.remove_stage(child.id)
     stage.context.pop("_on_failure_planned", None)
+    stage.context[MM_LAST] = last
 
     txn.store_stage(stage)
     handler.record_stage_change(stage, completed_with)

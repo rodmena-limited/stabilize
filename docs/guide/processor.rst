@@ -115,7 +115,7 @@ same machine. Two processes on one tenant gave 8.2 to 13.5 workflows a second an
 24.6, with the pure-Python implementation, and each task ran once. The low end of each range is a run
 on a busy machine.
 
-For more throughput, install ``stabilize[c]`` and run more processes on the tenant. Below that limit
+For more throughput, run more processes on the tenant. Below that limit
 one process keeps latency low. At 5 workflows a second the p95 from start to task was 0.09 to 0.18 s.
 
 Stopping

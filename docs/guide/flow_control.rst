@@ -225,6 +225,12 @@ last. Each firing also runs the before-stages and after-stages of
 the merge stage. Up to 0.40.0 an upstream that was slower than a whole firing started none. A workflow
 that is canceled before the last firing has run ends ``CANCELED``.
 
+An upstream can be restarted after it completed and before the merge stage has run for it. The firing
+then waits for the new run of the upstream. If that run stops, is canceled or leaves the merge stage out,
+the firing does not take place. The merge stage keeps the status and the outputs of the firing before it,
+and the stages behind it start. Up to 0.41.0 the merge stage stayed ``NOT_STARTED``. The workflow then
+ended without the stages behind it, or its start was retried until the merge stage ended ``TERMINAL``.
+
 When a backward jump resets the merge stage, the merge stage runs for each upstream that completes
 again after the jump. An upstream outside the path of the jump does not complete again. It starts a
 firing only if the jump interrupted the one it had started before. When no upstream completes again,

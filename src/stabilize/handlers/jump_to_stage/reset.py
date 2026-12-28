@@ -31,6 +31,7 @@ STAGE_RESET_KEYS: tuple[str, ...] = (
     "_mm_firings",
     "_mm_open",
     "_mm_due",
+    "_mm_last",
     "_task_completion",
     "_gate_checked",
     "_on_failure_planned",

@@ -22,6 +22,7 @@ MM_TRIGGER = "_mm_trigger"
 MM_FIRINGS = "_mm_firings"
 MM_OPEN = "_mm_open"
 MM_DUE = "_mm_due"
+MM_LAST = "_mm_last"
 
 
 def is_open(stage: StageExecution) -> bool:
@@ -30,6 +31,15 @@ def is_open(stage: StageExecution) -> bool:
         stage.join_type == JoinType.MULTI_MERGE
         and stage.status in CONTINUABLE_STATUSES
         and bool(stage.context.get(MM_OPEN))
+    )
+
+
+def is_armed(stage: StageExecution) -> bool:
+    """True for a multi-merge stage that has run before and is reset for the run of its next upstream."""
+    return (
+        stage.join_type == JoinType.MULTI_MERGE
+        and stage.status == WorkflowStatus.NOT_STARTED
+        and bool(stage.context.get(MM_FIRINGS))
     )
 
 

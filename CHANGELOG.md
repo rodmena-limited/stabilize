@@ -30,6 +30,9 @@ relied on an old one ends `TERMINAL` with an error that names the setting. No sc
 | A stage behind a multi-merge starts after the last firing | `DISCRIMINATOR`, when the first branch is enough |
 | `locked_by` holds `worker/incarnation` | compare the part before the `/` |
 
+The extra `stabilize[c]` is deprecated. It still installs psycopg's C implementation in 0.42.0, and a later release
+removes it. Use `stabilize[postgres]`, which runs psycopg on the system's `libpq`.
+
 In a schema without tenants the tenant rows change nothing. 0.41.0 and 0.42.0 processors can share a queue during the
 upgrade.
 
@@ -91,6 +94,11 @@ upgrade.
 
 - **Multi-merge.** A firing that was skipped ended the merge. A stage behind the merge started after the first firing and
   did not see the later ones.
+- **Restart in front of a multi-merge.** An upstream was restarted after it had completed and before the merge stage had
+  run for it. When the new run stopped its branch, the workflow ended `SUCCEEDED` without the stages behind the merge.
+  When the new run left the merge out, its start was retried for about an hour, and then the workflow failed. The merge
+  stage now keeps the result of its last firing, and the stages behind it start. When the new run failed, a start message
+  went round for as long after the end of the workflow. It is dropped now.
 - **N-of-M.** A join behind a halted branch stayed `NOT_STARTED`, and its workflow ended `SUCCEEDED`. The join ends
   `TERMINAL` when too few branches can still complete, also when one of them is a multi-instance parent that cannot start.
 - **Joins in a loop.** A jump back runs a join again that also has an upstream before the loop. When the branch inside the

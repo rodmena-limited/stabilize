@@ -11,11 +11,12 @@ import logging
 import time
 from typing import TYPE_CHECKING, Any
 
+from stabilize.dag.held import is_gated
 from stabilize.dag.milestone import is_failing
-from stabilize.dag.multi_merge import is_open
+from stabilize.dag.multi_merge import is_armed, is_open
 from stabilize.dag.passes import is_left_behind
 from stabilize.dag.quorum import misses_quorum
-from stabilize.dag.startable import by_ref_id, closes, fires_again, start_would_act
+from stabilize.dag.startable import by_ref_id, closes, fails_at_its_gates, fires_again, start_would_act
 from stabilize.handlers.suspend_wake import WAKE_ID, due_wake
 from stabilize.models.stage.completion_records import recorded_completion, recorded_jump
 from stabilize.models.stage.enums import JoinType
@@ -93,6 +94,7 @@ def _plan_stage(workflow: Workflow, stage: StageExecution, pending: PendingView,
         stage.status == WorkflowStatus.NOT_STARTED
         and (has_started(stage) or can_start(stage, workflow))
         and not is_left_behind(stage, workflow.top_level_stages())
+        and not _ends_at_its_gate(workflow, stage, pending)
     )
     if not starts or pending.has_pending_message_for_stage(stage.id):
         return []
@@ -114,7 +116,7 @@ def _fires_again(workflow: Workflow, stage: StageExecution, pending: PendingView
 
     A queued CompleteWorkflow sees to those without a parent.
     """
-    if stage.join_type != JoinType.MULTI_MERGE or not stage.status.is_complete:
+    if stage.join_type != JoinType.MULTI_MERGE or not (stage.status.is_complete or is_armed(stage)):
         return False
     if is_failing(workflow.stages) or (stage.parent_stage_id is None and pending.has_completion(workflow.id)):
         return False
@@ -122,6 +124,13 @@ def _fires_again(workflow: Workflow, stage: StageExecution, pending: PendingView
     if parent is not None and parent.status != WorkflowStatus.RUNNING:
         return False
     return fires_again(stage, by_ref_id(workflow.stages)) or closes(stage, workflow.stages)
+
+
+def _ends_at_its_gate(workflow: Workflow, stage: StageExecution, pending: PendingView) -> bool:
+    """Whether a CompleteWorkflow is queued that ends a failed workflow while *stage* waits for its milestone."""
+    if stage.parent_stage_id is not None or not is_gated(stage) or not pending.has_completion(workflow.id):
+        return False
+    return fails_at_its_gates(workflow.top_level_stages())
 
 
 def _has_left_a_join_behind(workflow: Workflow) -> bool:

@@ -184,7 +184,7 @@ def judge(
         wrong.append(f"left open: {open_stages}")
     stuck = halted(nodes, fates, won_before) if failed else set()
     if not any("TERMINAL" in fates[ref].status for ref in restarted or ()):
-        gated = [n.ref for n in nodes.values() if seen[n.ref] == "SKIPPED" and behind_a_failure(nodes, fates, n)]
+        gated = [n.ref for n in nodes.values() if seen[n.ref] == "SKIPPED" and behind_a_failure(nodes, seen, fates, n)]
         early = [ref for ref in gated if not nodes[ref].disabled and not fates[ref].pruned]
         wrong += [f"{ref} was skipped, and its milestone waits for a stage that failed" for ref in early]
     ran_in_an_earlier_pass = any(n.jump for n in nodes.values()) and any(n.region for n in nodes.values())

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from stabilize.dag.edges import JUMP_BYPASS
 from stabilize.dag.held import cut_off, held_by, is_gated
 from stabilize.dag.milestone import Gate, gate_of, is_failing
-from stabilize.dag.multi_merge import fires_again_from, is_open, unfired
+from stabilize.dag.multi_merge import fires_again_from, is_armed, is_open, unfired
 from stabilize.dag.passes import is_left_behind
 from stabilize.dag.quorum import misses_quorum
 from stabilize.dag.readiness import PredicatePhase, evaluate_readiness
@@ -43,8 +43,8 @@ def can_fire_more(stage: StageExecution, stages: Sequence[StageExecution]) -> bo
 
 
 def closes(stage: StageExecution, stages: Sequence[StageExecution]) -> bool:
-    """True for an open multi-merge stage that no upstream can start again, so what is behind it is due."""
-    return is_open(stage) and not can_fire_more(stage, stages)
+    """True for a multi-merge stage between two runs that no upstream can start again, so what is behind it is due."""
+    return (is_open(stage) or is_armed(stage)) and not can_fire_more(stage, stages)
 
 
 def start_would_act(stage: StageExecution, known: Mapping[str, StageExecution]) -> bool:
