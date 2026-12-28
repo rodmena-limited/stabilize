@@ -189,7 +189,7 @@ class WorkflowCircuitFactory:
         """
         self.config = config
         self._storage = _create_storage(config.database_url)
-        self._circuits: OrderedDict[tuple[str, str], CircuitProtectorPolicy] = OrderedDict()
+        self._circuits: OrderedDict[tuple[str, str, str], CircuitProtectorPolicy] = OrderedDict()
         # get_circuit/clear_workflow_circuits run on concurrent QueueProcessor
         # worker threads; OrderedDict mutation (move_to_end/popitem/del) is not
         # thread-safe on its own.
@@ -199,17 +199,19 @@ class WorkflowCircuitFactory:
         self,
         workflow_execution_id: str,
         task_type: str,
+        tenant: str = "",
     ) -> CircuitProtectorPolicy:
         """Get or create a circuit breaker for a workflow + task type.
 
         Args:
             workflow_execution_id: The workflow execution ID
             task_type: The task type
+            tenant: The tenant of the workflow
 
         Returns:
             CircuitProtectorPolicy for this workflow + task type combination
         """
-        key = (workflow_execution_id, task_type)
+        key = (workflow_execution_id, task_type, tenant)
 
         with self._lock:
             if key in self._circuits:
@@ -225,7 +227,7 @@ class WorkflowCircuitFactory:
             limit = WindowedLimit(self.config.circuit_failure_threshold, self.config.circuit_window)
             circuit = CircuitProtectorPolicy(
                 resource_key=task_type,
-                storage=WorkflowCircuitStorage(self._storage, workflow_execution_id),
+                storage=WorkflowCircuitStorage(self._storage, workflow_execution_id, tenant),
                 failure_limit=cast("Fraction", limit),
                 success_limit=Fraction(1, 1),
                 cooldown=timedelta(seconds=self.config.circuit_cooldown_seconds),
@@ -241,7 +243,9 @@ class WorkflowCircuitFactory:
 
         return circuit
 
-    def clear_workflow_circuits(self, workflow_execution_id: str, failed_task_types: Iterable[str] = ()) -> None:
+    def clear_workflow_circuits(
+        self, workflow_execution_id: str, failed_task_types: Iterable[str] = (), tenant: str = ""
+    ) -> None:
         """Remove the circuits of a completed workflow and the state stored for them.
 
         CompleteWorkflowHandler calls this.
@@ -250,10 +254,11 @@ class WorkflowCircuitFactory:
             workflow_execution_id: The workflow execution ID
             failed_task_types: Task types with a failure in this workflow. Another process may have
                 stored state for them.
+            tenant: The tenant of the workflow. A state that 0.41.0 stored without the tenant goes too.
         """
         stored = set(failed_task_types)
         with self._lock:
-            cleared = [key for key in self._circuits if key[0] == workflow_execution_id]
+            cleared = [key for key in self._circuits if key[0] == workflow_execution_id and key[2] == tenant]
             for key in cleared:
                 storage = self._circuits.pop(key).storage
                 if isinstance(storage, WorkflowCircuitStorage):
@@ -262,7 +267,8 @@ class WorkflowCircuitFactory:
                         stored.add(key[1])
 
         for task_type in sorted(stored):
-            self._storage.delete_state(stored_key(workflow_execution_id, task_type))
+            for key_tenant in {tenant, ""}:
+                self._storage.delete_state(stored_key(workflow_execution_id, task_type, key_tenant))
 
         if cleared:
             logger.debug("Cleared %d circuit(s) for workflow=%s", len(cleared), workflow_execution_id)

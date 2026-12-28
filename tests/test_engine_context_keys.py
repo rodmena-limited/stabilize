@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from stabilize.models.stage import engine_keys
 from stabilize.models.stage.engine_keys import (
     ENGINE_CONTEXT_KEYS,
     HIDDEN_FROM_TASK_INPUT,
@@ -32,6 +33,10 @@ _GET_READ = re.compile(r"""context\.(?:get|pop|setdefault)\(\s*["'](_[a-z0-9_]+)
 # stayed invisible to the first version of this scanner. Catch the definition too.
 _CONSTANT_DEF = re.compile(r"""^[A-Z][A-Z0-9_]*\s*=\s*["'](_[a-z0-9_]+)["']""", re.MULTILINE)
 
+_REGISTRY_CONSTANTS = {
+    name: value for name, value in vars(engine_keys).items() if name.isupper() and isinstance(value, str)
+}
+
 
 def _keys_referenced_in_source() -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
@@ -43,9 +48,10 @@ def _keys_referenced_in_source() -> dict[str, set[str]]:
             # are not StageExecution.context and are not this inventory's subject.
             continue
         text = path.read_text(encoding="utf-8")
-        for pattern in (_SUBSCRIPT_WRITE, _GET_READ, _CONSTANT_DEF):
-            for match in pattern.finditer(text):
-                found.setdefault(match.group(1), set()).add(str(path.relative_to(SRC_ROOT.parent.parent)))
+        keys = {match.group(1) for p in (_SUBSCRIPT_WRITE, _GET_READ, _CONSTANT_DEF) for match in p.finditer(text)}
+        keys |= {key for name, key in _REGISTRY_CONSTANTS.items() if re.search(rf"\[{name}\]|\({name}\)", text)}
+        for key in keys:
+            found.setdefault(key, set()).add(str(path.relative_to(SRC_ROOT.parent.parent)))
     return found
 
 

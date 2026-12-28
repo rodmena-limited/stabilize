@@ -88,6 +88,7 @@ def execute_with_timeout(
     circuit = circuit_factory.get_circuit(
         workflow_execution_id=execution_id or "unknown",
         task_type=message.task_type,
+        tenant=stage.execution.tenant,
     )
 
     # Define the execution function (process-isolated or direct)
@@ -96,7 +97,8 @@ def execute_with_timeout(
             # Pass timeout directly to avoid race conditions with concurrent tasks.
             # Process isolation provides hard interruption; cooperative cancellation
             # (which relies on a shared in-process token) does not cross processes.
-            return process_executor.execute(task, s, timeout_seconds=timeout.total_seconds())
+            with bind_tenant(s.execution.tenant):
+                return process_executor.execute(task, s, timeout_seconds=timeout.total_seconds())
         # Bind the cooperative cancellation token for this task to the worker
         # thread so the task can check is_cancellation_requested(). No-op for
         # tasks that never check it.

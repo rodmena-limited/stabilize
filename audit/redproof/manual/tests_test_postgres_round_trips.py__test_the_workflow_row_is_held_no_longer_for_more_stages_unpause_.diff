@@ -1,22 +1,27 @@
 test-id: tests/test_postgres_round_trips.py::test_the_workflow_row_is_held_no_longer_for_more_stages[unpause]
 --- a/src/stabilize/orchestrator.py
 +++ b/src/stabilize/orchestrator.py
-@@ -261,14 +261,14 @@
+@@ -261,6 +261,11 @@
              if status == WorkflowStatus.PAUSED.name:
                  self._resume_workflow(txn, execution)
              return
--        for stage_id in paused:
--            txn.push_message(
--                ResumeStage(execution_type=execution.type.value, execution_id=execution.id, stage_id=stage_id)
--            )
-         if status == WorkflowStatus.PAUSED.name:
-             execution.resume()
-             txn.update_workflow_status(execution, expected_status=WorkflowStatus.PAUSED.name)
-             self._record_resumed(execution)
-+        for stage_id in paused:
-+            txn.push_message(
-+                ResumeStage(execution_type=execution.type.value, execution_id=execution.id, stage_id=stage_id)
-+            )
++        if status == WorkflowStatus.PAUSED.name:
++            txn.push_message(CompleteWorkflow(execution_type=execution.type.value, execution_id=execution.id))
++            execution.resume()
++            txn.update_workflow_status(execution, expected_status=WorkflowStatus.PAUSED.name)
++            self._record_resumed(execution)
+         for stage_id in paused:
+             txn.push_message(
+                 ResumeStage(
+@@ -270,11 +275,6 @@
+                     lift_pause=False,
+                 )
+             )
+-        if status == WorkflowStatus.PAUSED.name:
+-            txn.push_message(CompleteWorkflow(execution_type=execution.type.value, execution_id=execution.id))
+-            execution.resume()
+-            txn.update_workflow_status(execution, expected_status=WorkflowStatus.PAUSED.name)
+-            self._record_resumed(execution)
  
      def unpause(self, execution: Workflow) -> None:
          """Resume a paused execution atomically.

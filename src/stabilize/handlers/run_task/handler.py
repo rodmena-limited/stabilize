@@ -57,8 +57,9 @@ from stabilize.resilience.circuits import WorkflowCircuitFactory
 from stabilize.resilience.config import HandlerConfig, ResilienceConfig
 from stabilize.resilience.process_executor import ProcessIsolatedTaskExecutor
 from stabilize.resilience.timeouts import TimeoutManager
-from stabilize.tasks.handles import bind_engine
+from stabilize.tasks.handles import bind_engine, is_in_memory
 from stabilize.tasks.interface import RetryableTask
+from stabilize.tasks.loop_steps import LoopSteps, bind_loop_steps
 from stabilize.tasks.registry import TaskNotFoundError, TaskRegistry
 
 if TYPE_CHECKING:
@@ -351,16 +352,25 @@ class RunTaskHandler(StabilizeHandler[RunTask], RunTaskSavingMixin):
                 error,
             )
 
+    def _loop_steps(self, stage: StageExecution, task_model: TaskExecution) -> LoopSteps | None:
+        """Where the task's agent loops store their steps; None where another run could not read them."""
+        if self.process_executor is not None or is_in_memory(self.repository):
+            return None
+        return LoopSteps(self.repository, self.queue, stage, task_model, self.retry_error_save)
+
     def _run(self, stage: StageExecution, task_model: TaskExecution, task: Task, message: RunTask) -> None:
         """Execute the task and save how it ended."""
         try:
             result = ungated_skip(task, stage, task_model)
             if result is None:
                 timeout = self.timeout_manager.get_task_timeout(stage, task)
-                with Timer(
-                    "task_duration_seconds",
-                    task_type=message.task_type,
-                    task_name=task_model.name,
+                with (
+                    Timer(
+                        "task_duration_seconds",
+                        task_type=message.task_type,
+                        task_name=task_model.name,
+                    ),
+                    bind_loop_steps(self._loop_steps(stage, task_model)),
                 ):
                     result = execute_with_timeout(
                         task,
@@ -393,6 +403,7 @@ class RunTaskHandler(StabilizeHandler[RunTask], RunTaskSavingMixin):
                 self.txn_helper,
                 self._get_backoff_period,
                 self.retry_error_save,
+                self.event_recorder,
             )
         except VerificationError as e:
             logger.error("Verification failed for task %s: %s", task_model.name, e)
@@ -405,7 +416,7 @@ class RunTaskHandler(StabilizeHandler[RunTask], RunTaskSavingMixin):
                 self.txn_helper,
                 self.retry_error_save,
             )
-        except (TenancyModeChanged, TenantMismatchError, TenantContextError):
+        except (TenancyModeChanged, TenantMismatchError, TenantContextError, DeliveryPostponedError):
             raise
         except Exception as e:
             if is_transient(e):
@@ -426,6 +437,7 @@ class RunTaskHandler(StabilizeHandler[RunTask], RunTaskSavingMixin):
                 self.txn_helper,
                 self._get_backoff_period,
                 self.retry_error_save,
+                self.event_recorder,
             )
         except CONVERTED_BASE_EXCEPTIONS as e:
             logger.error("Task %s raised %s", task_model.name, type(e).__name__)
@@ -439,6 +451,7 @@ class RunTaskHandler(StabilizeHandler[RunTask], RunTaskSavingMixin):
                 self.txn_helper,
                 self._get_backoff_period,
                 self.retry_error_save,
+                self.event_recorder,
             )
         else:
             self._save_result(task_model, result, message)

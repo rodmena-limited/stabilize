@@ -109,9 +109,7 @@ class TaskBulkheadManager:
         """
         found = self._seen.get(task_type)
         if found is None:
-            found = self._bulkheads.get(task_type) or self._by_env_name.get(
-                env_name(task_type), self._default_bulkhead
-            )
+            found = self._bulkheads.get(task_type) or self._by_env_name.get(env_name(task_type), self._default_bulkhead)
             with self._seen_lock:
                 self._seen[task_type] = found
         return found

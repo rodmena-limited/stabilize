@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 KEY = "_concurrency_key"
 LIMIT = "_concurrency_limit"
 WAITING = "_concurrency_waiting_since"
+CANCEL_CLAIM_PREFIX = "cancel:"
 
 OCCUPYING = frozenset(
     {WorkflowStatus.RUNNING, WorkflowStatus.PAUSED, WorkflowStatus.SUSPENDED, WorkflowStatus.REDIRECT}
@@ -45,6 +46,11 @@ def lock_key(execution_id: str, key: str) -> str:
 
 def mutex_claim(mutex_key: str) -> str:
     return f"mutex:{mutex_key}"
+
+
+def cancel_claim(stage_id: str) -> str:
+    """The claim that records a cancel requested for a stage and not yet handled."""
+    return f"{CANCEL_CLAIM_PREFIX}{stage_id}"
 
 
 def instance_group(parent_ref_id: str) -> str:

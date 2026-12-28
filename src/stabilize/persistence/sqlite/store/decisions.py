@@ -58,7 +58,7 @@ _START_READ = (
 _WORKFLOW_WAITS = (
     "SELECT 1 FROM pipeline_executions p WHERE p.id = :id AND p.stabilize_tenant = :tenant "
     f"AND (p.status IN ({_in(COMPLETE)}) OR (COALESCE(p.is_canceled, 0) = 0 AND (p.status = 'PAUSED' OR ("
-    f"SELECT MAX(t.status IN ({_in(STILL_ACTIVE)})) = 1 AND MAX(t.status = 'TERMINAL') = 0 "
+    f"SELECT MAX(t.status IN ({_in(STILL_ACTIVE)})) = 1 AND MAX(t.status IN ({_in(HALTED)})) = 0 "
     "FROM stage_executions t WHERE t.execution_id = p.id AND t.parent_stage_id IS NULL "
     "AND t.stabilize_tenant = p.stabilize_tenant))))"
 )

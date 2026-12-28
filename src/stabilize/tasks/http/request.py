@@ -11,33 +11,8 @@ from typing import Any
 from urllib.parse import urlencode
 from urllib.request import Request
 
-from stabilize.models.stage.planned_digests import changed_since_planning
+from stabilize.models.stage.planned_digests import own_value
 from stabilize.tasks.http.utils import guess_content_type, substitute_placeholders
-
-HYDRATED_KEYS = "_hydrated_keys"
-DECLARED_VALUES = "_declared_values"
-
-
-def own_value(context: dict[str, Any], key: str) -> Any:
-    """The stage's own value for a request key.
-
-    The planner records the value a stage declared for a key an ancestor also outputs. That value
-    is returned even after a later plan put the ancestor's output in the context. A value that
-    reached the context only from an ancestor is not the stage's request input, and None is
-    returned for it. A value written after planning, in the stored context or in a copy a task
-    passes on, differs from the digest the planner recorded and is returned. A context planned
-    by 0.35.0 carries no digest and is read by the first two rules. A context planned before
-    0.35.0 carries no record, and its value is returned as it stands.
-    """
-    declared = context.get(DECLARED_VALUES)
-    if isinstance(declared, dict):
-        if changed_since_planning(context, key):
-            return context.get(key)
-        if key in declared:
-            return declared[key]
-        if key in (context.get(HYDRATED_KEYS) or ()):
-            return None
-    return context.get(key)
 
 
 def build_request(
@@ -145,8 +120,6 @@ def build_multipart(context: dict[str, Any]) -> tuple[bytes, str]:
     field_name = context.get("upload_field", "file")
     filename = context.get("upload_filename") or Path(upload_file).name
 
-    if ".." in upload_file:
-        raise ValueError(f"Path traversal blocked in upload_file: {upload_file}")
     resolved = os.path.realpath(upload_file)
     if not Path(resolved).is_file():
         raise FileNotFoundError(f"Upload file not found: {upload_file}")

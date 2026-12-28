@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from stabilize.dag.milestone import Gate, gate_of, held_by, is_failing, is_gated
-from stabilize.dag.readiness import PredicatePhase, evaluate_readiness, multi_merge_candidates
+from stabilize.dag.dynamic_parent import can_add_upstreams, is_open_dynamic_parent
+from stabilize.dag.edges import is_dead_edge
+from stabilize.dag.milestone import Gate, cut_off, gate_of, held_by, is_failing, is_gated
+from stabilize.dag.multi_merge import fires_again_from, has_passed, is_open, unfired
+from stabilize.dag.readiness import PredicatePhase, evaluate_readiness
 from stabilize.models.stage.enums import JoinType
 from stabilize.models.status import WorkflowStatus
 
@@ -18,19 +21,48 @@ JUMP_BYPASS = "_jump_bypass"
 IN_PROGRESS = frozenset(
     {WorkflowStatus.RUNNING, WorkflowStatus.PAUSED, WorkflowStatus.SUSPENDED, WorkflowStatus.BUFFERED}
 )
-_FIRED = frozenset({WorkflowStatus.SUCCEEDED, WorkflowStatus.FAILED_CONTINUE})
 
 
 def by_ref_id(stages: Iterable[StageExecution]) -> dict[str, StageExecution]:
     return {stage.ref_id: stage for stage in stages}
 
 
+def _upstreams(stage: StageExecution, known: Mapping[str, StageExecution]) -> list[StageExecution]:
+    return [known[ref_id] for ref_id in stage.requisite_stage_ref_ids if ref_id in known]
+
+
 def fires_again(stage: StageExecution, known: Mapping[str, StageExecution]) -> bool:
     """True for a multi-merge stage that has completed and has a completed upstream it has not fired for."""
-    if stage.join_type != JoinType.MULTI_MERGE or stage.status not in _FIRED:
+    return fires_again_from(stage, _upstreams(stage, known))
+
+
+def can_fire_more(stage: StageExecution, stages: Sequence[StageExecution]) -> bool:
+    """True while a multi-merge stage has a live upstream that it has not fired for and that can complete."""
+    left = unfired(stage, _upstreams(stage, by_ref_id(stages)))
+    return bool(left) and not {upstream.ref_id for upstream in left} <= cut_off(stages)
+
+
+def closes(stage: StageExecution, stages: Sequence[StageExecution]) -> bool:
+    """True for an open multi-merge stage that no upstream can start again, so what is behind it is due."""
+    return is_open(stage) and not can_fire_more(stage, stages)
+
+
+def misses_quorum(stage: StageExecution, stages: Sequence[StageExecution]) -> bool:
+    """True for an N-of-M join that a branch has reached and that too few others can still reach."""
+    if stage.join_type != JoinType.N_OF_M or stage.join_threshold <= 0 or stage.parent_stage_id is not None:
         return False
-    upstreams = [known[ref_id] for ref_id in stage.requisite_stage_ref_ids if ref_id in known]
-    return bool(multi_merge_candidates(stage, upstreams))
+    if stage.status != WorkflowStatus.NOT_STARTED or stage.context.get(JUMP_BYPASS) or stage.context.get("_join_fired"):
+        return False
+    live = [
+        upstream
+        for upstream in _upstreams(stage, by_ref_id(stages))
+        if not is_dead_edge(stage, upstream) and not is_open_dynamic_parent(stage, upstream)
+    ]
+    arrived = sum(has_passed(upstream) for upstream in live)
+    if not arrived or any(can_add_upstreams(upstream) for upstream in live):
+        return False
+    lost = cut_off(stages)
+    return arrived + sum(not has_passed(u) and u.ref_id not in lost for u in live) < stage.join_threshold
 
 
 def start_would_act(stage: StageExecution, known: Mapping[str, StageExecution]) -> bool:
@@ -73,7 +105,9 @@ def fails_at_its_gates(stages: Sequence[StageExecution]) -> bool:
     known = by_ref_id(stages)
     return not any(
         stage.status in IN_PROGRESS
-        or fires_again(stage, known)
-        or (start_would_act(stage, known) and not (is_gated(stage) and gate_of(stage, stages)[0] == Gate.WAIT))
+        or (
+            (fires_again(stage, known) or start_would_act(stage, known))
+            and not (is_gated(stage) and gate_of(stage, stages)[0] == Gate.WAIT)
+        )
         for stage in stages
     )

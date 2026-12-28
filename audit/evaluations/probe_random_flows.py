@@ -17,8 +17,13 @@ them on the engine and compares.
   crash    the process dies at random transaction boundaries and is started again with recovery: statuses
            match, and each stage runs at least as often as it must
   stale    message locks run out while messages are held, and messages are delivered twice: as crash
+  lost     messages vanish from the queue, and recovery sweeps at random moments and when the queue is empty. The
+           workflows of loop, stop, pause, cancel, grow, restart and order take turns. Statuses, runs and
+           outputs match as they do without a loss, and no sweep pushes a message when none was lost
   threads  PostgreSQL (STABILIZE_PROBE_DSN), 3 threaded processors, 25 workflows at a time: as order
   CONTROL  a model that expects one more run of the first stage is refuted by one of the first 20
+
+In pause and cancel every third workflow has a backward jump.
 
 Two in five of the workflows, and all of the threads mode, record events in the database of the workflow. A
 replay of these events must show the status that the store holds of the workflow and of each stage. In each mode
@@ -95,20 +100,30 @@ MUST_HAPPEN = {
     "stop": ["canceled regions", "late signals"],
     "grow": ["added instances"],
     "restart": ["restarts on the way", "restarts after the end"],
+    "lost": ["lost messages", "sweeps that pushed", "pauses", "cancellations", "canceled regions", "added instances"],
 }
+KINDS = ("loop", "stop", "pause", "cancel", "grow", "restart", "order")
+PUSHED = {"recovered", "partial", "dead_letter_stale"}
 FEATURES = ("split", "disabled", "mutex", "slot", "group", "milestone", "before", "after", "jump", "region", "grows")
 ERRORS: list[str] = []
 Result = tuple[str, int, list[str], "collections.Counter[str]", list[str]]
 
 
+def kind_of(mode: str, seed: int) -> str:
+    """The mode that gives the workflow of a seed its shape and its operator."""
+    return KINDS[seed % len(KINDS)] if mode == "lost" else mode
+
+
 def drawn(mode: str, seed: int) -> dict[str, Node]:
     """The workflow of a seed in a mode."""
+    if mode == "lost":
+        return drawn(kind_of(mode, seed), seed // len(KINDS))
     if mode == "threads":
         return spec(seed, loops=seed % 4 == 0, stops=seed % 4 == 1, grows=seed % 4 == 2)
     recovers = mode in ("crash", "stale")
     nodes = spec(
         seed,
-        loops=mode == "loop" or (recovers and seed % 3 == 0),
+        loops=mode == "loop" or (mode in ("pause", "cancel") and seed % 3 == 0) or (recovers and seed % 3 == 0),
         stops=mode == "stop" or (recovers and seed % 3 == 1) or (mode == "grow" and seed % 3 == 0),
         grows=mode == "grow" or (recovers and seed % 6 == 2),
     )
@@ -221,6 +236,7 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
     """The differences of one workflow, and the messages it handled."""
     trace: list[str] = []
     nodes = drawn(mode, seed)
+    kind = kind_of(mode, seed)
     rng = random.Random(seed * 7919 + 1)
     lock = {"crash": 0.15, "stale": 0.01}.get(mode, 60.0)
     patience = int(50 + 500 * min(lock, 0.5))
@@ -234,18 +250,29 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
                 url, table_name="queue_messages", lock_duration=timedelta(seconds=lock), max_attempts=200
             )
             queue.rng, queue.width, queue.slow = rng, rng.randint(1, 4), 0.2 if mode == "stale" else 0.0
+            queue.loses, queue.lost = 0.08 if mode == "lost" else 0.0, []
             return store, queue, processor(store, queue), events
 
         store, queue, engine, events = opened(True)
-        flow = begin(store, queue, nodes, f"{mode}-{seed}", signals=mode not in LATE_SIGNALS)
+        flow = begin(store, queue, nodes, f"{mode}-{seed}", signals=kind not in LATE_SIGNALS)
         chance = 0.03 if mode == "crash" else 0.0
         mortal(store, rng, chance)
         traced(engine, store, flow, trace.append, deep)
-        operator = Operator(mode, rng, flow)
+        operator = Operator(kind, rng, flow)
         ends = time.monotonic() + LIMIT_S
-        idle = 0
+        idle = pushes = 0
+
+        def swept() -> bool:
+            pushed = any(result.status in PUSHED for result in recover_on_startup(store, queue))
+            HAPPENED["sweeps that pushed"] += pushed
+            if pushed:
+                trace.append(f"-- a sweep pushed messages; lost so far: {queue.lost}")
+            return pushed
+
         while time.monotonic() < ends:
             operator.before_a_message(store, queue)
+            if mode == "lost" and rng.random() < 0.05:
+                pushes += swept()
             try:
                 worked = engine.process_one()
             except Died:
@@ -264,6 +291,9 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
             idle = 0 if worked or (queue.next_ready_in() or 0.0) > 0.0 else idle + 1
             if worked:
                 continue
+            if mode == "lost" and queue.size() == 0 and swept():
+                pushes += 1
+                continue
             if store.retrieve(flow).status.is_complete:
                 if (queue.size() == 0 or idle > patience) and not operator.at_the_end(store, queue):
                     break
@@ -274,6 +304,8 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
         exact = mode not in ("crash", "stale")
         ended = store.retrieve(flow)
         wrong = judge(ended, nodes, exact, extra, operator.restarted, operator.won_before)
+        if pushes > len(queue.lost):
+            wrong.append(f"{pushes} sweeps pushed messages, and {len(queue.lost)} were lost")
         wrong += waited(flow)
         wrong += replayed(events, ended) if events else []
         wrong += [f"{d.message_type}: {' / '.join(d.reasons)}" for d in engine.delivery_defects]
@@ -409,7 +441,7 @@ def main() -> int:
         print(f"{len(ERRORS)} handler errors: {collections.Counter(ERRORS).most_common(3)}")
         return 0
     amount, first = int(os.environ.get("FLOWS", "150")), int(os.environ.get("FIRST", "1"))
-    modes = os.environ.get("MODES", "order loop pause cancel stop grow restart crash stale threads").split()
+    modes = os.environ.get("MODES", "order loop pause cancel stop grow restart crash stale lost threads").split()
     refuted = (alone("order", seed, extra=1)[0] for seed in range(first, first + 20))
     control = next((differences for differences in refuted if differences), [])
     print(f"[PASS] CONTROL refuted: {control[0]}" if control else "[FAIL] CONTROL the comparison sees nothing")

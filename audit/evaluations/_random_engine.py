@@ -27,7 +27,15 @@ from stabilize.errors import TransientError
 from stabilize.events import EventReplayer, SqliteEventStore, configure_event_recorder, reset_event_recorder
 from stabilize.events.txn_scope import discard_held
 from stabilize.models.stage import JoinType, SplitType
-from stabilize.queue.messages import CompleteWorkflow, RunTask, SignalStage, StartStage
+from stabilize.queue.messages import (
+    CancelRegion,
+    CancelWorkflow,
+    CompleteWorkflow,
+    RestartStage,
+    RunTask,
+    SignalStage,
+    StartStage,
+)
 from stabilize.resilience.config import HandlerConfig
 from stabilize.stages.builder import StageDefinitionBuilder, register_builder
 from stabilize.stages.multi_instance_builder import MultiInstanceBuilder
@@ -173,12 +181,24 @@ def build(nodes: dict[str, Node]) -> list[StageExecution]:
     return stages
 
 
+def is_request(message: Any) -> bool:
+    """Whether the message asks for something that the store does not hold yet, so that only the sender has it."""
+    if isinstance(message, SignalStage):
+        return message.signal_row_id is None
+    return isinstance(message, (CancelRegion, CancelWorkflow, RestartStage))
+
+
 class ShuffledQueue(SqliteQueue):
-    """Holds up to *width* claimed messages, as other workers would, and hands out one of them at random."""
+    """Holds up to *width* claimed messages, as other workers would, and hands out one of them at random.
+
+    It loses a share of *loses* of the messages, but none that is a request.
+    """
 
     rng = random.Random(0)
     width = 1
     slow = 0.0
+    loses = 0.0
+    lost: list[str]
 
     def poll_one(self) -> Any:
         self.held = getattr(self, "held", [])
@@ -187,6 +207,11 @@ class ShuffledQueue(SqliteQueue):
         if not self.held:
             return None
         message = self.held.pop(self.rng.randrange(len(self.held)))
+        if self.loses and self.rng.random() < self.loses and not is_request(message):
+            self.ack(message)
+            self.lost.append(type(message).__name__)
+            HAPPENED["lost messages"] += 1
+            return self.poll_one()
         if self.rng.random() < self.slow:
             time.sleep(1.5 * self.lock_duration.total_seconds())
         HAPPENED["repeated deliveries"] += (message.attempts or 0) > 1

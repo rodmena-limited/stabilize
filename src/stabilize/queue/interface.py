@@ -193,7 +193,8 @@ class Queue(ABC):
     def counts(self, stuck_after_seconds: int = 300, *, every_tenant: bool = False) -> QueueCounts:
         """Pending (deliverable now), processing (leased) and stuck (lease expired *stuck_after_seconds* ago or more).
 
-        *every_tenant* drops the tenant predicate for an operator view of the whole table.
+        *every_tenant* counts the whole table for an operator. A queue that is bound to a tenant counts its own
+        messages all the same, and logs a warning.
         """
         return QueueCounts(pending=self.size())
 

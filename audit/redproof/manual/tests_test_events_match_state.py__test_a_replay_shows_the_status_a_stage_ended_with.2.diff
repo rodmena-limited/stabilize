@@ -4,9 +4,9 @@ test-id: tests/test_events_match_state.py::test_a_replay_shows_the_status_a_stag
 test-id: tests/test_events_match_state.py::test_a_replay_shows_the_status_a_stage_ended_with[postgres-source of a jump]
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -149,7 +149,6 @@
-                     before = fresh.status
-                     mutate(fresh)
+@@ -152,7 +152,6 @@
+                     if stage_id == message.stage_id:
+                         fresh.context.pop(JUMP_KEY, None)
                      txn.store_stage(fresh)
 -                    self.record_stage_change(fresh, before)
                      txn.purge_stage_messages(stage_id, except_message_id=message.message_id)

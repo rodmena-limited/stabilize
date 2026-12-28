@@ -32,9 +32,8 @@ class PoolOptions:
     one live process may use a given id for a queue table and tenant (a
     supervisor's program slot, a systemd unit). The pool's sessions then carry
     the id and this process's incarnation in ``application_name``, the queue
-    records the id on each message it leases, and a processor that starts
-    releases the leases its predecessor held once no session of another
-    incarnation remains. It needs the ``locked_by`` column on the queue table
+    records the id and the incarnation on each message it leases, and a processor that starts
+    releases the leases whose holder has no session any more. It needs the ``locked_by`` column on the queue table
     and the engine's own ``application_name``.
 
     ``acquire_timeout`` bounds how long a borrow waits for a free connection.

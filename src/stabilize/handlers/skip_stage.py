@@ -9,11 +9,14 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from stabilize.dag.readiness import PRUNED
+from stabilize.dag.edges import PRUNED
+from stabilize.dag.multi_merge import MM_TRIGGER, consume, multi_merge_candidates
 from stabilize.dag.startable import JUMP_BYPASS
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.cancel_hooks import run_cancel_hooks
 from stabilize.handlers.deferred_choice import failure_left_by, record_settle_row, settles_on_complete
+from stabilize.handlers.multi_merge import next_firing, stays_open
+from stabilize.models.stage.enums import JoinType
 from stabilize.models.status import WorkflowStatus
 from stabilize.queue.messages import (
     CompleteWorkflow,
@@ -91,6 +94,8 @@ class SkipStageHandler(StabilizeHandler[SkipStage]):
         settled.clear()
 
         def on_stage(stage: StageExecution) -> None:
+            if self.is_superseded(message, stage, "SkipStage"):
+                return
             live = stage.status in _PRUNABLE_LIVE_STATUSES
             if stage.status != WorkflowStatus.NOT_STARTED and not (message.pruned and live):
                 logger.debug(
@@ -111,8 +116,11 @@ class SkipStageHandler(StabilizeHandler[SkipStage]):
             with self.repository.transaction(self.queue) as txn:
                 if settles_on_complete(stage) and not execution.is_canceled:
                     self._fail_choice_in(txn, stage, message)
+                if not message.pruned:
+                    self._leave_out_trigger(stage)
                 settled["moved"] = self._skip(stage, pruned=message.pruned)
                 settled["stage"] = stage
+                more = stays_open(self.repository, stage)
                 txn.store_stage(stage)
                 record_settle_row(txn, execution.id, stage)
                 for child in live_children:
@@ -132,7 +140,9 @@ class SkipStageHandler(StabilizeHandler[SkipStage]):
                         execution_id=message.execution_id,
                     )
 
-                if downstream_stages:
+                if more:
+                    txn.push_message(next_firing(stage))
+                elif downstream_stages:
                     # Start all downstream stages
                     for downstream in downstream_stages:
                         txn.push_message(
@@ -172,6 +182,16 @@ class SkipStageHandler(StabilizeHandler[SkipStage]):
                     )
 
         self.with_stage(message, on_stage)
+
+    def _leave_out_trigger(self, stage: StageExecution) -> None:
+        """Record the upstream whose run of a multi-merge stage is skipped. A jump starts it without an upstream."""
+        if stage.join_type != JoinType.MULTI_MERGE or stage.context.get(JUMP_BYPASS):
+            return
+        upstreams = self.repository.get_upstream_stages(stage.execution.id, stage.ref_id) or []
+        candidates = multi_merge_candidates(stage, upstreams)
+        if candidates:
+            consume(stage, candidates[0])
+            stage.context[MM_TRIGGER] = candidates[0]
 
     def _skip(self, stage: StageExecution, pruned: bool) -> list[TaskExecution]:
         """End *stage* as SKIPPED and cancel the tasks of a pruned one; returns those that had started."""

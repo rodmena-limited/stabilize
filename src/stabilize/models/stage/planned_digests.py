@@ -10,14 +10,36 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from typing import TYPE_CHECKING, Any
+
+from stabilize.models.stage.engine_keys import HYDRATED_KEYS
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
+logger = logging.getLogger(__name__)
+
 PLANNED_DIGESTS = "_planned_digests"
 DECLARED_VALUES = "_declared_values"
-DIGESTED_KEYS = frozenset({"url", "headers", "body", "host", "user"})
+GUARDED_KEYS: dict[str, tuple[str, ...]] = {
+    "shell": ("shell", "env"),
+    "python": ("python_path", "env"),
+    "http": ("allow_private_urls", "verify_ssl", "ca_cert"),
+    "docker": (
+        "privileged",
+        "allow_privileged",
+        "cap_add",
+        "allow_dangerous_capabilities",
+        "security_opt",
+        "network",
+        "volumes",
+    ),
+    "ssh": ("strict_host_key",),
+    "llm": ("base_url", "api_key"),
+    "highway": ("highway_api_endpoint", "highway_api_key"),
+}
+DIGESTED_KEYS = frozenset({"url", "headers", "body", "host", "user"}).union(*GUARDED_KEYS.values())
 
 
 def _normalised(value: Any) -> Any:
@@ -65,3 +87,49 @@ def declared_or_current(context: Mapping[str, Any], key: str) -> Any:
     if digest(context.get(key)) != digests[key]:
         return context.get(key)
     return declared[key]
+
+
+def own_value(context: Mapping[str, Any], key: str) -> Any:
+    """The stage's own value for a key, or None when only an ancestor supplied one.
+
+    The planner records the value a stage declared for a key an ancestor also outputs. That value
+    is returned even after a later plan put the ancestor's output in the context. A value written
+    after planning, in the stored context or in a copy a task passes on, differs from the digest
+    the planner recorded and is returned. A context planned by 0.35.0 carries no digest and is read
+    by the first two rules. A context planned before 0.35.0 carries no record, and its value is
+    returned as it stands.
+    """
+    declared = context.get(DECLARED_VALUES)
+    if isinstance(declared, dict):
+        if changed_since_planning(context, key):
+            return context.get(key)
+        if key in declared:
+            return declared[key]
+        if key in (context.get(HYDRATED_KEYS) or ()):
+            return None
+    return context.get(key)
+
+
+def guarded_context(context: Mapping[str, Any], task: str) -> dict[str, Any]:
+    """A copy of the context in which each guarded key of *task* holds the stage's own value.
+
+    A guarded key that only an ancestor supplied is left out, and the log names it.
+    """
+    view = dict(context)
+    left_out = []
+    for key in GUARDED_KEYS[task]:
+        if key not in view:
+            continue
+        value = own_value(context, key)
+        if value is None and view[key] is not None:
+            left_out.append(key)
+            del view[key]
+        else:
+            view[key] = value
+    if left_out:
+        logger.warning(
+            "The %s task does not use %s, which only an earlier stage supplied. The stage has to declare it.",
+            task,
+            ", ".join(left_out),
+        )
+    return view

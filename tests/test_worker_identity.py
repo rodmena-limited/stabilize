@@ -113,13 +113,17 @@ def test_only_the_leases_of_the_same_worker_id_are_released(queues: Callable[...
     assert handled == [("held-by-w1", 2)], f"a lease of another worker id was released: {handled}"
 
 
-def test_a_live_session_of_another_incarnation_blocks_the_release(
-    queues: Callable[..., PostgresQueue], postgres_url: str
+def test_a_live_session_of_another_incarnation_keeps_the_leases_it_took(
+    queues: Callable[..., PostgresQueue], postgres_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import psycopg
 
+    from stabilize.persistence import worker_tag
+
     queue = queues("w1")
-    _lease(queue, "held-by-a-live-twin")
+    with monkeypatch.context() as twin_process:
+        twin_process.setattr(worker_tag, "INCARNATION", "feedfacecafe")
+        _lease(queue, "held-by-a-live-twin")
     handled: list[tuple[str, int]] = []
     processor = _processor(queue, handled)
     with psycopg.connect(postgres_url, application_name="stabilize/0.0.0 w=w1 i=feedfacecafe") as twin:
@@ -134,6 +138,48 @@ def test_a_live_session_of_another_incarnation_blocks_the_release(
     assert processor.last_reclaim.released == 0
     assert "another incarnation" in processor.last_reclaim.reason
     assert any("worker id" in r.getMessage() for r in records), "the withheld release was not logged"
+
+
+def test_a_live_twin_that_holds_nothing_does_not_block_the_release(
+    queues: Callable[..., PostgresQueue], postgres_url: str
+) -> None:
+    import psycopg
+
+    queue = queues("w1")
+    _lease(queue, "held-by-w1")
+    handled: list[tuple[str, int]] = []
+    processor = _processor(queue, handled)
+    with psycopg.connect(postgres_url, application_name="stabilize/0.0.0 w=w1 i=feedfacecafe") as twin:
+        twin.execute("SELECT 1")
+        processor.start()
+        try:
+            assert _wait(lambda: bool(handled), 3.0), "a twin that holds no lease blocked the release"
+        finally:
+            processor.stop()
+    assert processor.last_reclaim.released == 1
+
+
+@pytest.mark.parametrize("twin_lives", [True, False])
+def test_a_lease_of_an_earlier_release_waits_for_every_other_incarnation(
+    queues: Callable[..., PostgresQueue], postgres_url: str, twin_lives: bool
+) -> None:
+    import psycopg
+
+    queue = queues("w1")
+    _lease(queue, "held-by-0-41")
+    with psycopg.connect(postgres_url, application_name="stabilize/0.41.0 w=w1 i=feedfacecafe") as twin:
+        twin.execute("UPDATE queue_messages SET locked_by = 'w1'")
+        twin.commit()
+        if not twin_lives:
+            twin.close()
+        handled: list[tuple[str, int]] = []
+        processor = _processor(queue, handled)
+        processor.start()
+        try:
+            released = _wait(lambda: bool(handled), 2.0)
+        finally:
+            processor.stop()
+    assert released is not twin_lives
 
 
 def test_a_session_of_another_worker_id_does_not_block_the_release(

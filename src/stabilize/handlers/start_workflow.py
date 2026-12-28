@@ -130,16 +130,17 @@ class StartWorkflowHandler(StabilizeHandler[StartWorkflow]):
             return None
         limit = execution.max_concurrent_executions
         running = txn.count_running(config_id)
-        waiting_older = [w for w in txn.buffered_ids(config_id) if w < execution.id]
+        oldest = txn.oldest_waiting(config_id)
+        waiting_older = oldest is not None and oldest < execution.id
         if waiting_older and running < limit:
             txn.push_message(StartWaitingWorkflows(pipeline_config_id=config_id, purge_queue=False))
         if running >= limit or waiting_older:
             logger.info(
-                "Execution %s buffered (running=%d limit=%d older waiting=%d)",
+                "Execution %s buffered (running=%d limit=%d older waiting=%s)",
                 execution.id,
                 running,
                 limit,
-                len(waiting_older),
+                waiting_older,
             )
             self.claim_workflow_status(txn, execution, WorkflowStatus.BUFFERED)
             self._mark(txn, message)

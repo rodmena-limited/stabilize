@@ -61,9 +61,9 @@ class TestWorkflowCircuitFactory:
         factory.clear_workflow_circuits("workflow_1")
 
         # workflow_1 circuits should be gone, workflow_2 should remain
-        assert ("workflow_1", "http") not in factory._circuits
-        assert ("workflow_1", "shell") not in factory._circuits
-        assert ("workflow_2", "http") in factory._circuits
+        assert ("workflow_1", "http", "") not in factory._circuits
+        assert ("workflow_1", "shell", "") not in factory._circuits
+        assert ("workflow_2", "http", "") in factory._circuits
 
     def test_factory_uses_inmemory_for_sqlite(self) -> None:
         """Factory uses InMemoryStorage when no PostgreSQL URL."""

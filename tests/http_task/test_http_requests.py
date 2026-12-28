@@ -5,6 +5,8 @@ import os
 import tempfile
 from unittest.mock import MagicMock
 
+import pytest
+
 from stabilize import HTTPTask, WorkflowStatus
 from tests.http_task.conftest import MockHTTPHandler
 
@@ -195,6 +197,10 @@ class TestCustomHeaders:
 
 class TestFileOperations:
     """Test file upload and download."""
+
+    @pytest.fixture(autouse=True)
+    def _files_of_the_temporary_directory(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("STABILIZE_TASK_FILE_ROOTS", tempfile.gettempdir())
 
     def test_file_upload(self, task: HTTPTask, stage: MagicMock, http_server: str) -> None:
         """Test file upload with multipart/form-data."""

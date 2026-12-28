@@ -328,13 +328,14 @@ def main() -> int:
         proxy = DelayProxy(parts.hostname or "127.0.0.1", parts.port or 5432, DELAY_MS / 1000)
         delayed = _through(dsn, proxy.start())
         try:
+            os.environ[SWITCH] = "1"
             direct = measure(dsn, directory, "direct")
             remote = measure(delayed, directory, "remote")
             os.environ[SWITCH] = "0"
             try:
                 plain = measure(dsn, directory, "plain")
             finally:
-                os.environ.pop(SWITCH, None)
+                os.environ[SWITCH] = "1"
             with_events = measure(dsn, directory, "events", events=True)
             held_plain = _held(dsn, directory, "held", False)
             held_events = _held(dsn, directory, "held-events", True)

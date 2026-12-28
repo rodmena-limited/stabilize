@@ -1,14 +1,12 @@
-"""Startup recovery for Stabilize workflows.
+"""Recovery of workflows whose queued message is gone.
 
-This module provides automatic recovery of in-progress workflows after
-a crash or restart. It follows the DBOS pattern of:
+A sweep looks at each workflow that has not ended, and at each one that ended
+in the recovery window with a stage still open. It rebuilds the message that
+the workflow waits for from what the store records, and pushes it when the
+queue holds none. ``stabilize.recovery_plan`` has the rules.
 
-1. On startup, find all workflows in RUNNING/PENDING status
-2. Re-queue their current stage for continuation
-3. Log recovery actions for audit
-
-Recovery is idempotent - running recovery multiple times has no effect
-on already-recovered workflows.
+A workflow that is PAUSED and not canceled waits for ``Orchestrator.unpause``
+and gets no message.
 
 Usage:
     from stabilize.recovery import WorkflowRecovery
@@ -30,15 +28,19 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from stabilize.errors import RecoveryError
 from stabilize.models.status import WorkflowStatus
 from stabilize.persistence.committed_marks import delivery_exempt
 from stabilize.queue.ownership import DEFAULT_TABLE, queue_table_name, workflow_queue_table
+from stabilize.recovery_ends import ACTIVE
+from stabilize.recovery_letters import dead_letter_moved_at
 from stabilize.recovery_plan import plan_running_workflow
-from stabilize.recovery_scan import scan
+from stabilize.recovery_queue import pending_view
+from stabilize.recovery_result import RecoveryResult, RecoverySummary
+from stabilize.recovery_scan import ALREADY_QUEUED, scan
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -49,62 +51,16 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-
-@dataclass
-class RecoveryResult:
-    """Result of workflow recovery operation."""
-
-    workflow_id: str
-    status: str  # "recovered" | "skipped" | "failed" | "partial"
-    message: str
-    stages_requeued: int = 0
-    failed_pushes: int = 0
-
-
-_COUNTED_OUTCOMES = frozenset(
-    {"recovered", "partial", "skipped", "stale", "failed", "locked", "dead_lettered", "dead_letter_stale"}
-)
-
-
-@dataclass
-class RecoverySummary:
-    """What the last recovery sweep did, by outcome."""
-
-    results: list[RecoveryResult] = field(default_factory=list)
-    recovered: int = 0
-    partial: int = 0
-    skipped: int = 0
-    stale: int = 0
-    failed: int = 0
-    locked: int = 0
-    dead_lettered: int = 0
-    dead_letter_stale: int = 0
-    error: str | None = None
-
-    @classmethod
-    def of(cls, results: list[RecoveryResult]) -> RecoverySummary:
-        summary = cls(results=list(results))
-        for result in results:
-            if result.status in _COUNTED_OUTCOMES:
-                setattr(summary, result.status, getattr(summary, result.status) + 1)
-        return summary
+__all__ = ["RecoveryResult", "RecoverySummary", "WorkflowRecovery", "recover_on_startup"]
 
 
 class WorkflowRecovery:
-    """Recovers in-progress workflows after crash or restart.
+    """Pushes the messages that interrupted workflows wait for.
 
-    On startup, this class finds workflows that were interrupted mid-execution
-    and re-queues them for continuation. This ensures no work is lost due to
-    crashes.
-
-    The recovery process:
-    1. Query store for workflows in RUNNING/PENDING status
-    2. For each workflow, find stages that need continuation
-    3. Re-queue StartStage messages for incomplete stages
-    4. Log all recovery actions
-
-    Recovery is safe to run multiple times - it only affects workflows
-    that actually need recovery.
+    The first look reads whole pages of workflows. A workflow that needs a
+    message is then examined on its own, under a lock that one sweep holds at
+    a time. A handler that receives a rebuilt message checks the stage or the
+    task again before it acts.
     """
 
     def __init__(
@@ -136,10 +92,7 @@ class WorkflowRecovery:
         self,
         application: str | None = None,
     ) -> list[RecoveryResult]:
-        """Recover all pending workflows.
-
-        Finds workflows in RUNNING or PENDING status and re-queues
-        their incomplete stages for continuation.
+        """Run one sweep and return what it did for each workflow it examined.
 
         Args:
             application: Optional filter by application name
@@ -177,7 +130,7 @@ class WorkflowRecovery:
                 if workflow_queue_table(workflow) != own_table:
                     continue
                 applications.add(workflow.application)
-                if workflow.status == WorkflowStatus.BUFFERED:
+                if workflow.status == WorkflowStatus.BUFFERED and not workflow.is_canceled:
                     if workflow.pipeline_config_id:
                         waiting_configs.add(workflow.pipeline_config_id)
                         waiting_limits[workflow.pipeline_config_id] = max(
@@ -231,7 +184,7 @@ class WorkflowRecovery:
 
         # Summary
         recovered = sum(1 for r in results if r.status == "recovered")
-        partial = sum(1 for r in results if r.status == "partial")
+        incomplete = sum(1 for r in results if r.status == "partial")
         skipped = sum(1 for r in results if r.status == "skipped")
         stale = sum(1 for r in results if r.status == "stale")
         locked = sum(1 for r in results if r.status == "locked")
@@ -241,7 +194,7 @@ class WorkflowRecovery:
         logger.info(
             "Recovery complete: %d recovered, %d partial, %d skipped, %d stale, %d locked, %d dead-lettered, %d failed",
             recovered,
-            partial,
+            incomplete,
             skipped,
             stale,
             locked,
@@ -256,11 +209,11 @@ class WorkflowRecovery:
         application: str | None,
         cutoff_time: int,
     ) -> Iterator[Workflow]:
-        """Yield every RUNNING or NOT_STARTED workflow started after cutoff_time (or not yet started).
+        """Yield every live workflow, and every one that ended after cutoff_time with an unfinished stage.
 
         Args:
             application: Optional application filter
-            cutoff_time: Only consider workflows started after this time
+            cutoff_time: Only consider ended workflows that ended after this time
 
         Returns:
             Iterator of Workflow objects to check
@@ -272,7 +225,12 @@ class WorkflowRecovery:
             return self._paged_candidates(candidates, application)
         logger.warning("Store has no recovery_candidate_ids; recovery scans every pending workflow")
         criteria = WorkflowCriteria(
-            statuses={WorkflowStatus.RUNNING, WorkflowStatus.NOT_STARTED, WorkflowStatus.BUFFERED},
+            statuses={
+                WorkflowStatus.RUNNING,
+                WorkflowStatus.NOT_STARTED,
+                WorkflowStatus.BUFFERED,
+                WorkflowStatus.PAUSED,
+            },
             page_size=None,
         )
 
@@ -286,6 +244,12 @@ class WorkflowRecovery:
         return iter(())
 
     def _paged_candidates(self, candidates: Any, application: str | None) -> Iterator[Workflow]:
+        yield from self._pages(candidates, application)
+        ended = getattr(self.store, "ended_ids_with_open_stages", None)
+        if callable(ended):
+            yield from self._pages(partial(ended, ended_since_ms=self._cutoff_ms), application)
+
+    def _pages(self, candidates: Any, application: str | None) -> Iterator[Workflow]:
         own_table = queue_table_name(self.queue)
         after_id: str | None = None
         while True:
@@ -353,17 +317,30 @@ class WorkflowRecovery:
         """Re-queue StartWorkflow, so its handler's status and concurrency checks run."""
         from stabilize.queue.messages import StartWorkflow
 
-        if self.queue.has_pending_message_for_execution(workflow.id):
-            return RecoveryResult(workflow_id=workflow.id, status="skipped", message="A message is already queued")
-        if self._dead_letter_moved_at(StartWorkflow(execution_id=workflow.id), workflow.id) is not None:
+        start = StartWorkflow(execution_type=workflow.type.value, execution_id=workflow.id)
+        if self._has_message(workflow):
+            return RecoveryResult(workflow_id=workflow.id, status="skipped", message=ALREADY_QUEUED)
+        if dead_letter_moved_at(self.queue, start, workflow.id) is not None:
             return RecoveryResult(
                 workflow_id=workflow.id,
                 status="dead_lettered",
                 message="StartWorkflow sits in the dead-letter queue; replay it or cancel the workflow",
             )
         try:
+            with self.store.transaction(self.queue) as txn:
+                if not txn.try_lock_recovery(workflow.id):
+                    return RecoveryResult(
+                        workflow_id=workflow.id, status="locked", message="Another sweep holds this workflow"
+                    )
+                status, _ = txn.workflow_status(workflow.id)
+                if status != WorkflowStatus.NOT_STARTED.name:
+                    return RecoveryResult(workflow_id=workflow.id, status="skipped", message=f"Workflow is {status}")
+                if self._has_message(workflow):
+                    return RecoveryResult(workflow_id=workflow.id, status="skipped", message=ALREADY_QUEUED)
+                txn.push_message(start)
+        except NotImplementedError:
             with delivery_exempt():
-                self.queue.push(StartWorkflow(execution_type=workflow.type.value, execution_id=workflow.id))
+                self.queue.push(start)
         except Exception as e:
             logger.warning("Failed to re-queue StartWorkflow for %s: %s", workflow.id, e)
             return RecoveryResult(
@@ -374,12 +351,15 @@ class WorkflowRecovery:
             )
         return RecoveryResult(workflow_id=workflow.id, status="recovered", message="Re-queued workflow start")
 
+    def _has_message(self, workflow: Workflow) -> bool:
+        return pending_view(self.queue, workflow.id).has_pending_message_for_execution(workflow.id)
+
     def _recover_workflow(self, workflow: Workflow) -> RecoveryResult:
         """Recover one workflow: the result its page settled, else an examination under the recovery lock."""
         decided = self._decided.pop(workflow.id, None)
         if decided is not None:
             return decided
-        if workflow.status.is_complete:
+        if workflow.status.is_complete and not any(stage.status in ACTIVE for stage in workflow.stages):
             return RecoveryResult(
                 workflow_id=workflow.id,
                 status="skipped",
@@ -390,7 +370,7 @@ class WorkflowRecovery:
         stale = self._stale(full_workflow)
         if stale is not None:
             return stale
-        if full_workflow.status == WorkflowStatus.NOT_STARTED:
+        if full_workflow.status == WorkflowStatus.NOT_STARTED and not full_workflow.is_canceled:
             return self._recover_not_started(full_workflow)
 
         from stabilize.recovery_age import workflow_activity_ms
@@ -407,7 +387,7 @@ class WorkflowRecovery:
                 recovery_messages = plan_running_workflow(full_workflow, self.queue, self.store)
                 to_push = []
                 for msg in recovery_messages:
-                    moved_at = self._dead_letter_moved_at(msg, workflow.id)
+                    moved_at = dead_letter_moved_at(self.queue, msg, workflow.id)
                     if moved_at is not None and (activity is None or moved_at >= activity):
                         withheld += 1
                         continue
@@ -443,20 +423,6 @@ class WorkflowRecovery:
             stages_requeued=stages_requeued,
             failed_pushes=0,
         )
-
-    def _dead_letter_moved_at(self, message: Any, execution_id: str) -> int | None:
-        lookup = getattr(self.queue, "dead_letter_moved_at_ms", None)
-        if not callable(lookup):
-            return None
-        from stabilize.queue.messages import get_message_type_name
-
-        target = getattr(message, "task_id", None) or getattr(message, "stage_id", None)
-        try:
-            moved = lookup(get_message_type_name(message), execution_id, target)
-            return int(moved) if moved is not None else None
-        except Exception as e:
-            logger.warning("Dead-letter lookup failed for workflow %s: %s", execution_id, e)
-            return None
 
 
 def recover_on_startup(

@@ -21,8 +21,17 @@ Streaming Progress
 ------------------
 
 Tasks can emit custom progress events, and a caller can consume them live via
-:class:`~stabilize.WorkflowStream`. This is built on the event bus, so it works
-whether or not durable event sourcing is configured.
+:class:`~stabilize.WorkflowStream`.
+
+When event sourcing is configured, ``emit_progress`` stores the event in the event store and publishes it to
+the event bus. Without event sourcing it only publishes it, and only streams in the same process receive it.
+Each stored event costs one database write. For the tokens of a model's answer, pass ``durable=False``, which
+publishes to the bus only. If the store refuses a progress event, the engine logs a warning and the task goes on.
+
+``follow`` with an ``event_store`` also yields what workers in other processes stored, within a second of the
+commit, and it yields each stored event once. The callback form (``on_event``) and ``follow`` without a store
+receive the events of their own process. With ``STABILIZE_ISOLATION_MODE=process``, a task's progress events
+stay in the child process and reach no stream.
 
 .. code-block:: python
 
@@ -155,7 +164,20 @@ OpenAI-compatible endpoints or Ollama (local or cloud).
 
 :class:`~stabilize.llm.AgentLoopTask` runs a bounded model → tool-calls →
 results → model loop inside one task execution (capped by
-``max_iterations``). The ``@tool`` decorator generates an OpenAI-style JSON schema from the
+``max_iterations``).
+
+A processor stores the conversation on the stage's row after each answer of the model and after each tool
+call. If the worker is lost, the next run goes on from the last stored step. The engine cannot know whether a
+tool call that was interrupted took effect, so it makes that one call again with the same arguments. Give a
+tool with side effects an idempotency key of its own. ``max_iterations`` counts over all runs. When the
+workflow is canceled, the loop stops before its next step. The stored conversation is deleted when the task
+ends or its stage is run again.
+
+The steps are not stored in an in-memory SQLite database, with ``STABILIZE_ISOLATION_MODE=process``, or for
+loops that one task runs at the same time. There, a lost worker means that the loop starts again from the
+beginning, as it did before 0.42.0. A loop that runs inside a tool belongs to that tool call.
+
+The ``@tool`` decorator generates an OpenAI-style JSON schema from the
 function signature and docstring; :class:`~stabilize.llm.ToolRegistry`
 dispatches the model's tool calls back to your functions.
 
@@ -163,7 +185,7 @@ When the endpoint answers 408, 429 or 5xx, or the connection fails, the client r
 ``LLMUnavailableError`` and the engine runs the task again, after the ``Retry-After`` seconds if the
 answer names them. A refused request, such as a 400 or a 401, raises ``LLMRequestError`` and ends the
 task as ``TERMINAL``. An ``AgentLoopTask`` that has already called a tool also ends as ``TERMINAL``
-when the endpoint becomes unavailable, because another run would call the tools again.
+when the endpoint becomes unavailable.
 
 .. note::
 

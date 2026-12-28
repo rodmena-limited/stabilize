@@ -247,14 +247,15 @@ def env_settings_overridden(config: HandlerConfig) -> list[str]:
 
 
 def get_handler_config() -> HandlerConfig:
-    """Get the default HandlerConfig, loading from environment on first call.
+    """The HandlerConfig that the ``STABILIZE_*`` variables describe now.
 
     Returns:
-        The singleton HandlerConfig instance
+        The instance of the previous call, unless a variable has changed since
     """
     global _default_handler_config
-    if _default_handler_config is None:
-        _default_handler_config = HandlerConfig.from_env()
+    current = HandlerConfig.from_env()
+    if _default_handler_config != current:
+        _default_handler_config = current
     return _default_handler_config
 
 

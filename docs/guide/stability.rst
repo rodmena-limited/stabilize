@@ -41,7 +41,8 @@ The public API of stabilize, as of 0.34.0, is:
   ``STABILIZE_BULKHEAD_DEFAULT_MAX_CONCURRENT``, ``STABILIZE_BULKHEAD_WAIT_S``,
   ``STABILIZE_CIRCUIT_WINDOW``, ``STABILIZE_PROCESSOR_BULKHEAD_AWARE_CLAIM`` and
   ``STABILIZE_STAGE_SLOT_RECHECK_MAX_S``;
-* from 0.40.0, the environment variable ``STABILIZE_PG_PIPELINE``;
+* from 0.40.0, the environment variable ``STABILIZE_PG_PIPELINE``, which from 0.42.0 also takes
+  ``auto``, the same as leaving it unset;
 * from 0.41.0, the ``max_errors`` argument of ``SubscriptionManager.create_subscription`` and the
   environment variables ``STABILIZE_ERROR_MAX_RETRIES``, ``STABILIZE_ERROR_MIN_DELAY_MS``,
   ``STABILIZE_ERROR_MAX_DELAY_MS``, ``STABILIZE_ERROR_BACKOFF_FACTOR`` and ``STABILIZE_ERROR_JITTER``,
@@ -145,8 +146,11 @@ tenant setting is transaction-local and survives, but psycopg's server-side
 prepared statements do not: use PgBouncer 1.21 or newer with
 ``max_prepared_statements`` set, or pass
 ``PoolOptions(connect_kwargs={"prepare_threshold": None})``, and set
-``server_reset_query_always = 1``. The engine refuses a connection whose
-tenant setting carries another tenant's value and names the value.
+``server_reset_query_always = 1``. PgBouncer also has to list ``options`` in
+``ignore_startup_parameters``, and the settings it then drops belong on the
+role; "Behind PgBouncer" in :doc:`persistence` has the statements. The engine
+refuses a connection whose tenant setting carries another tenant's value and
+names the value.
 
 Isolation
 ---------
@@ -211,13 +215,16 @@ they are stated as measured, not as aspirations.
   worker holds as processed, and that worker drops them.
 * **Timers are durable.** ``TimerTask`` and ``WaitTask`` record their due
   time in ``scheduled_time``, and a drain returns when nothing is due.
-* **Recovery** re-issues, for one lost message, exactly the message the normal
-  path would have pushed, rebuilt from committed state; it never re-runs a task
-  whose result was committed. It runs per workflow under a lock, so two sweeps
-  cannot both push. A workflow with no activity for ``recovery_max_age_hours``
-  (24 by default) is reported ``stale`` and left alone. Activity is the latest
-  of its rows' changes, start and end times, timers and signals, not its start
-  time. ``tests/test_recovery_window.py`` and
+* **Recovery** rebuilds a lost message from committed state and pushes it. It
+  does not run a task again when its result is committed. It runs per workflow
+  under a lock, so two sweeps cannot both push. ``tests/test_recovery_of_lost_messages.py``
+  removes each message of ten workflow shapes in turn, and
+  ``probe_random_flows.py lost`` removes messages at random; the workflow has to
+  end as it does without the loss. :doc:`resilience` lists the cases and the
+  requests that recovery cannot rebuild. A workflow with no activity for
+  ``recovery_max_age_hours`` (24 by default) is reported ``stale`` and left
+  alone. Activity is the latest of its rows' changes, start and end times,
+  timers and signals, not its start time. ``tests/test_recovery_window.py`` and
   ``audit/evaluations/probe_recovery_examines_all.py`` probe both directions.
 * **Signals are delivered once.** A signal is consumed in the transaction
   that saves the task's result and buffered in the transaction that

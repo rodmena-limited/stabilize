@@ -1,0 +1,24 @@
+test-id: tests/test_recovery_reads_per_tenant.py::test_requested_cancels_and_queued_messages[postgres]
+test-id: tests/test_recovery_reads_per_tenant.py::test_requested_cancels_and_queued_messages[sqlite]
+--- a/src/stabilize/persistence/postgres/recovery_page.py
++++ b/src/stabilize/persistence/postgres/recovery_page.py
+@@ -68,7 +68,7 @@
+     """Ids of the stages of *execution_ids* with a cancel that was requested and not yet handled."""
+     cur.execute(
+         "SELECT stage_id FROM stage_claims WHERE execution_id = ANY(%(ids)s) "
+-        "AND left(claim_key, %(length)s) = %(prefix)s AND stabilize_tenant = %(tenant)s",
++        "AND left(claim_key, %(length)s) = %(prefix)s",
+         {
+             "ids": list(execution_ids),
+             "length": len(CANCEL_CLAIM_PREFIX),
+--- a/src/stabilize/persistence/sqlite/recovery_page.py
++++ b/src/stabilize/persistence/sqlite/recovery_page.py
+@@ -84,7 +84,7 @@
+     """Ids of the stages of *execution_ids* with a cancel that was requested and not yet handled."""
+     rows = conn.execute(
+         f"SELECT stage_id FROM stage_claims WHERE execution_id IN {_IDS} "
+-        "AND substr(claim_key, 1, :length) = :prefix AND stabilize_tenant = :tenant",
++        "AND substr(claim_key, 1, :length) = :prefix",
+         {
+             "ids": json.dumps(list(execution_ids)),
+             "length": len(CANCEL_CLAIM_PREFIX),

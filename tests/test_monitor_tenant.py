@@ -10,6 +10,7 @@ import pytest
 from stabilize.models.workflow import Workflow
 from stabilize.monitor.data import MonitorDataFetcher
 from stabilize.persistence.sqlite import SqliteWorkflowStore
+from stabilize.persistence.tenancy import TenantContextError
 from stabilize.queue.messages import StartWorkflow
 from stabilize.queue.sqlite import SqliteQueue
 from tests.mg_support import output, stabilize
@@ -49,12 +50,27 @@ def test_the_monitor_shows_only_the_named_tenant_or_every_tenant_on_request(tena
         assert seen_by_globex.workflows == []
         assert seen_by_globex.queue_stats.pending == 0
 
-        everyone = MonitorDataFetcher(globex_store, globex_queue, tenant=None).fetch()
-        assert [w.id for w in everyone.workflows] == [wf.id]
-        assert everyone.queue_stats.pending == 1
+        own = MonitorDataFetcher(globex_store, globex_queue).fetch()
+        assert own.error is None, own.error
+        assert own.workflows == []
+        assert own.queue_stats.pending == 0
+        assert globex_queue.counts(every_tenant=True).pending == 0
+        for asked in ({"every_tenant": True}, {"tenant": "acme"}):
+            with pytest.raises(TenantContextError, match="globex"):
+                MonitorDataFetcher(globex_store, globex_queue, **asked)
+        with pytest.raises(ValueError, match="exclude"):
+            MonitorDataFetcher(globex_store, globex_queue, tenant="globex", every_tenant=True)
     finally:
         for part in (acme_queue, acme_store, globex_queue, globex_store):
             part.close()
+    operator_store, operator_queue = _parts(tenancy_file, "all-tenants")
+    try:
+        everyone = MonitorDataFetcher(operator_store, operator_queue, every_tenant=True).fetch()
+        assert [w.id for w in everyone.workflows] == [wf.id]
+        assert everyone.queue_stats.pending == 1
+    finally:
+        operator_queue.close()
+        operator_store.close()
 
 
 @pytest.mark.parametrize(

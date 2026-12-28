@@ -15,8 +15,9 @@ import subprocess
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from stabilize.models.stage.planned_digests import guarded_context
 from stabilize.tasks.docker_commands import DockerCommandMixin
-from stabilize.tasks.interface import Task
+from stabilize.tasks.docker_guard import refusal
 from stabilize.tasks.output_text import output_text
 from stabilize.tasks.result import TaskResult
 
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class DockerTask(DockerCommandMixin, Task):
+class DockerTask(DockerCommandMixin):
     """Execute Docker commands.
 
     Supports container lifecycle, image management, and inspection commands.
@@ -47,18 +48,22 @@ class DockerTask(DockerCommandMixin, Task):
             image (str): Docker image name (required)
             command (str|list): Command to run in container (optional)
             name (str): Container name (optional)
-            volumes (list[str]): Volume mounts as "host:container" (optional)
+            volumes (list[str]): Volume mounts as "host:container" (optional). The host path has to lie
+                in a directory of STABILIZE_TASK_FILE_ROOTS, by default the worker's working directory
             ports (list[str]): Port mappings as "host:container" (optional)
             environment (dict): Environment variables (optional)
             workdir (str): Working directory in container (optional)
-            network (str): Docker network to connect (optional)
+            network (str): Docker network to connect (optional). "host" and "container:<name>" need
+                "host-network" and "container-network" in STABILIZE_TASK_DOCKER_ALLOW
             remove (bool): Remove container after run (default: True)
             detach (bool): Run in detached mode (default: False)
             entrypoint (str|list): Override container entrypoint (optional)
             user (str): Run as user, e.g., "1000:1000" or "root" (optional)
             hostname (str): Container hostname (optional)
-            privileged (bool): Run in privileged mode (default: False)
-            cap_add (list[str]): Add Linux capabilities (optional)
+            privileged (bool): Run in privileged mode (default: False). Needs allow_privileged, and
+                "privileged" in STABILIZE_TASK_DOCKER_ALLOW
+            cap_add (list[str]): Add Linux capabilities (optional). A dangerous one needs
+                allow_dangerous_capabilities, and "capabilities" in STABILIZE_TASK_DOCKER_ALLOW
             cap_drop (list[str]): Drop Linux capabilities (optional)
             memory (str): Memory limit, e.g., "512m", "2g" (optional)
             memory_swap (str): Memory + swap limit (optional)
@@ -67,7 +72,8 @@ class DockerTask(DockerCommandMixin, Task):
             shm_size (str): Shared memory size (optional)
             tmpfs (list[str]): tmpfs mounts (optional)
             read_only (bool): Read-only root filesystem (default: False)
-            security_opt (list[str]): Security options (optional)
+            security_opt (list[str]): Security options (optional). Any but no-new-privileges needs
+                "security-opt" in STABILIZE_TASK_DOCKER_ALLOW
             ulimit (dict): Ulimit settings as {name: value} (optional)
             labels (dict): Container labels (optional)
             dns (list[str]): Custom DNS servers (optional)
@@ -142,14 +148,19 @@ class DockerTask(DockerCommandMixin, Task):
 
     def execute(self, stage: StageExecution) -> TaskResult:
         """Execute Docker command."""
-        action = stage.context.get("action", "run")
-        timeout = stage.context.get("timeout", 14400)  # 4 hours for long-running workflows
-        continue_on_failure = stage.context.get("continue_on_failure", False)
+        context = guarded_context(stage.context, "docker")
+        action = context.get("action", "run")
+        timeout = context.get("timeout", 14400)  # 4 hours for long-running workflows
+        continue_on_failure = context.get("continue_on_failure", False)
 
         if action not in self.SUPPORTED_ACTIONS:
             return TaskResult.terminal(
                 error=f"Unsupported action '{action}'. Supported: {sorted(self.SUPPORTED_ACTIONS)}"
             )
+
+        refused = refusal(action, context, self.worker_policy())
+        if refused is not None:
+            return TaskResult.terminal(error=refused)
 
         # Check Docker availability
         try:
@@ -166,16 +177,16 @@ class DockerTask(DockerCommandMixin, Task):
         # without --name, a client-side kill after TimeoutExpired has no
         # target and the container keeps running (with --rm it is only
         # removed when IT exits, not when the docker CLI dies).
-        if action == "run" and not stage.context.get("name"):
-            stage.context["name"] = f"stabilize-run-{uuid.uuid4().hex[:12]}"
+        if action == "run" and not context.get("name"):
+            context["name"] = stage.context["name"] = f"stabilize-run-{uuid.uuid4().hex[:12]}"
 
         # Build command based on action
         try:
-            cmd = self._build_command(action, stage.context)
+            cmd = self._build_command(action, context)
         except ValueError as e:
             return TaskResult.terminal(error=str(e))
 
-        logger.debug("DockerTask executing: %s", " ".join(cmd))
+        logger.debug("DockerTask %s: image %s, name %s", action, context.get("image"), context.get("name"))
 
         try:
             result = subprocess.run(
@@ -187,7 +198,7 @@ class DockerTask(DockerCommandMixin, Task):
                 timeout=timeout,
             )
 
-            max_output_size = stage.context.get("max_output_size", 10 * 1024 * 1024)
+            max_output_size = context.get("max_output_size", 10 * 1024 * 1024)
             stdout = output_text(result.stdout)
             stderr = output_text(result.stderr)
             truncated = False
@@ -207,7 +218,7 @@ class DockerTask(DockerCommandMixin, Task):
             }
 
             # Extract container/image ID for relevant actions
-            if action == "run" and stage.context.get("detach"):
+            if action == "run" and context.get("detach"):
                 outputs["container_id"] = result.stdout.strip()[:12]
             elif action == "build" and result.returncode == 0:
                 for line in result.stdout.split("\n"):
@@ -227,19 +238,19 @@ class DockerTask(DockerCommandMixin, Task):
             error_msg = f"Docker command timed out after {timeout}s"
             # Killing the docker CLI does not stop the container; kill it by
             # name so it does not keep consuming resources as an orphan.
-            if action == "run" and stage.context.get("name"):
+            if action == "run" and context.get("name"):
                 try:
                     subprocess.run(
-                        ["docker", "kill", stage.context["name"]],
+                        ["docker", "kill", context["name"]],
                         capture_output=True,
                         timeout=30,
                         check=False,
                     )
-                    logger.warning("Killed timed-out container %s", stage.context["name"])
+                    logger.warning("Killed timed-out container %s", context["name"])
                 except Exception as kill_error:
                     logger.warning(
                         "Failed to kill timed-out container %s: %s",
-                        stage.context["name"],
+                        context["name"],
                         kill_error,
                     )
             if continue_on_failure:

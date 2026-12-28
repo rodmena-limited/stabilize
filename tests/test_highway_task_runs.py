@@ -66,7 +66,8 @@ def attached(context: dict[str, Any]) -> tuple[Workflow, StageExecution]:
 
 
 @pytest.fixture
-def highway() -> Iterator[Highway]:
+def highway(monkeypatch: pytest.MonkeyPatch) -> Iterator[Highway]:
+    monkeypatch.setenv("STABILIZE_TASK_PRIVATE_HOSTS", "127.0.0.1")
     api = Highway()
     yield api
     api.server.shutdown()

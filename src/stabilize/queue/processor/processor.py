@@ -51,9 +51,7 @@ logger = logging.getLogger(__name__)
 M = TypeVar("M", bound=Message)
 
 
-class QueueProcessor(
-    QueueProcessorMixin, SynchronousDrainMixin, MessageSubmissionMixin, IdlePollMixin, PollLoopMixin
-):
+class QueueProcessor(QueueProcessorMixin, SynchronousDrainMixin, MessageSubmissionMixin, IdlePollMixin, PollLoopMixin):
     """Processes messages from a queue using registered handlers.
 
     The processor polls the queue at regular intervals and dispatches

@@ -470,7 +470,9 @@ Load config from environment:
 Crash Recovery
 --------------
 
-On startup, ``WorkflowRecovery`` scans for "stuck" workflows (e.g., process crash during execution) and re-queues them safely:
+A workflow moves on because a message in the queue names its next step. When that message is gone,
+for example after a queue table was restored or cleaned, the workflow waits without end.
+``WorkflowRecovery`` reads what the store records, works out which message is missing and pushes it:
 
 .. code-block:: python
 
@@ -483,12 +485,62 @@ On startup, ``WorkflowRecovery`` scans for "stuck" workflows (e.g., process cras
     # Or use the convenience function
     recover_on_startup(store, queue)
 
-Recovery automatically:
+A killed worker needs no recovery on its own. Its message stays in the queue, and another worker takes
+it when the lock has expired.
 
-*   Finds workflows in ``RUNNING`` or ``NOT_STARTED`` state
-*   Re-queues their current stages for continuation
-*   Uses idempotency to prevent duplicate work
-*   Executes pending finalizers for crashed stages
+A sweep looks at every workflow that has not ended and at every workflow that ended inside the recovery
+window with a stage still open. It pushes a message only when the queue holds none that does the same
+work, and a message that a worker is handling counts as queued. These are the cases:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - What the store shows
+     - What recovery pushes
+   * - A workflow that has not started
+     - ``StartWorkflow``
+   * - A stage that can start, or whose start was cut off
+     - ``StartStage``
+   * - A task whose turn has come
+     - ``StartTask``
+   * - A task that is ``RUNNING``
+     - ``RunTask``, or ``CompleteTask`` when its result is already stored
+   * - A task that asked for a jump
+     - ``JumpToStage`` with the stored target, context and outputs (stored from 0.42.0)
+   * - A stage whose tasks and child stages have ended
+     - ``CompleteStage``
+   * - A stage that is ``PAUSED`` in a running workflow
+     - ``ResumeStage``
+   * - A ``SUSPENDED`` stage with a stored signal, or with a wake that is due
+     - ``SignalStage``
+   * - A stage whose parent has ended, that a region cancel names, or that lost a deferred choice
+     - ``CancelStage`` or ``SkipStage``
+   * - A canceled workflow that has not ended, also while it is ``PAUSED``
+     - ``CancelWorkflow`` with the stored user and reason
+   * - A workflow whose stages have ended, or in which a stage failed while others are still open
+     - ``CompleteWorkflow``
+   * - A workflow that has ended with a stage still open
+     - ``CancelStage`` for that stage
+   * - Workflows that wait for a free slot
+     - ``StartWaitingWorkflows``
+
+A workflow that is ``PAUSED`` and not canceled gets no message, because it waits for ``unpause``.
+
+A sweep examines each workflow under a lock, so two sweeps that run at once push a message once. The
+handler of a rebuilt message checks the stage or the task again. If the stage has changed since the
+sweep read it, the handler drops a rebuilt cancel, skip, resume or jump.
+
+Some requests exist only in the queue until a worker handles them. These are ``Orchestrator.cancel``,
+``Orchestrator.restart``, a transient signal, a region cancel and an added instance. If someone deletes
+such a message before a worker has handled it, the store has no trace of it, and you have to send the
+request again.
+
+A stage that asked for a jump under a release before 0.42.0 does not record the target. If its message
+is gone, recovery logs the stage at ``ERROR`` and pushes nothing. Push ``JumpToStage`` with the target,
+or cancel the workflow.
+
+Recovery does not run the finalizers of a process that crashed. They live in the memory of that process.
 
 .. note::
 
@@ -501,9 +553,9 @@ Recovery automatically:
    written before 0.34.0 carry no stamp. A workflow that was already old at the upgrade
    therefore stays unrecovered until something writes to it.
 
-   A ``SUSPENDED`` stage that holds an unconsumed signal row and has no queued message
-   gets a ``SignalStage`` naming that row. A signal buffered before a crash is therefore
-   delivered after it. The handler drops the message if the row was consumed meanwhile.
+   The ``SignalStage`` of a stored signal names the signal's row. The handler drops the
+   message if the row was consumed meanwhile. From 0.42.0 recovery also pushes it while
+   only a timeout wake is queued for the stage.
 
 Metrics
 ~~~~~~~
@@ -555,15 +607,14 @@ thread. Up to 0.37.0 ``start()`` ran the sweep first and polled only when it had
 ``processor.run_recovery()`` before ``start()`` if you need the sweep to finish first.
 
 A sweep reads the live workflows a page of 500 at a time, with a fixed number of statements for each
-page. They read the workflows with their stages and tasks, read their unconsumed signals, and ask the
-queue which executions, stages and tasks have a queued message. A workflow that the page
+page. They read the workflows with their stages and tasks, their unconsumed signals and the region
+cancels that name them, and they ask the queue which executions, stages and tasks have a queued message. A workflow that the page
 shows to be idle beyond the window, or to need no message, is reported from the page. A workflow that
 needs a message is then loaded on its own and examined under the recovery lock, as before.
 
-``recover_on_start`` covers the single-process restart case. The periodic sweeper
-is intended for long-running / distributed deployments where a *peer* worker may
-have died — surviving workers re-queue the orphaned work. You can also trigger a
-sweep manually at any time:
+``recover_on_start`` is enough for a script or a single process that is restarted. Processes that run
+for weeks need ``recovery_interval_seconds`` too, because nothing else notices a message that was lost
+while they run. You can also trigger a sweep yourself at any time:
 
 .. code-block:: python
 

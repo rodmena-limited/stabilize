@@ -1,0 +1,12 @@
+test-id: tests/test_pooler_and_network.py::test_a_schema_that_the_search_path_reaches_is_used
+--- a/src/stabilize/persistence/schema_check.py
++++ b/src/stabilize/persistence/schema_check.py
+@@ -60,7 +60,7 @@
+         (tables,),
+     )
+     rows = cur.fetchall()
+-    astray = [(table, found) for table, found, _, _ in rows if found != schema and (found or table in present)]
++    astray = [(table, found) for table, found, _, _ in rows if found != "public" and (found or table in present)]
+     if not astray:
+         return
+     leads = ", ".join(f"{table} leads to {f'{found}.{table}' if found else 'no table'}" for table, found in astray)

@@ -141,9 +141,8 @@ class SubWorkflowTask(RetryableTask):
         context = stage.context
         workflow_context = stage.execution.context if stage.has_execution() else {}
         depth = int(workflow_context.get("_recursion_depth", 0) or 0)
-        max_depth = context.get("_max_recursion_depth")
-        if max_depth is None:
-            max_depth = workflow_context.get("_max_recursion_depth", DEFAULT_MAX_RECURSION_DEPTH)
+        limits = [held.get("_max_recursion_depth") for held in (context, workflow_context)]
+        max_depth = min((int(limit) for limit in limits if limit is not None), default=DEFAULT_MAX_RECURSION_DEPTH)
         if depth >= max_depth:
             return TaskResult.terminal(
                 f"Maximum recursion depth ({max_depth}) exceeded",

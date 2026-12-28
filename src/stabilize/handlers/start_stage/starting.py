@@ -8,12 +8,22 @@ from typing import TYPE_CHECKING
 from stabilize.dag.concurrency import WAITING, mutex_claim
 from stabilize.dag.deferred_choice import ON_START, claim_mode
 from stabilize.dag.milestone import Gate, gate_of, is_gated, register_waiter
-from stabilize.dag.readiness import MM_CONSUMED, MM_TRIGGER, multi_merge_candidates
-from stabilize.dag.startable import JUMP_BYPASS, by_ref_id, fails_at_its_gates, fires_again
+from stabilize.dag.multi_merge import (
+    MM_DUE,
+    MM_OPEN,
+    MM_TRIGGER,
+    consume,
+    fires_again_from,
+    is_open,
+    multi_merge_candidates,
+)
+from stabilize.dag.startable import JUMP_BYPASS, fails_at_its_gates
 from stabilize.errors import ConcurrencyError
 from stabilize.handlers.base import StabilizeHandler
+from stabilize.handlers.complete_stage.following import start_following, what_follows
+from stabilize.handlers.complete_stage.split_logic import CompleteStagesSplitMixin
 from stabilize.handlers.jump_to_stage.reset import reset_tasks
-from stabilize.handlers.multi_merge import rearm
+from stabilize.handlers.multi_merge import leave_out, may_fire_more, next_firing, rearm
 from stabilize.handlers.start_stage.conditions import StartStageConditionsMixin
 from stabilize.handlers.start_stage.orchestration import StartStageOrchestrationMixin
 from stabilize.handlers.start_stage.planner import StartStagePlannerMixin
@@ -42,6 +52,7 @@ class StartStageStarting(
     StartStageConditionsMixin,
     StartStageOrchestrationMixin,
     StartStagePlannerMixin,
+    CompleteStagesSplitMixin,
     StabilizeHandler[StartStage],
 ):
     """The start step of StartStageHandler."""
@@ -75,7 +86,10 @@ class StartStageStarting(
             return bool(self.repository.retrieve_stage(stage.id).context.get(CLAIM_MESSAGE) == claim)
         return claim not in self.queue.live_delivery_keys([claim])
 
-    def _push_skip(self, message: StartStage, *, pruned: bool = False) -> None:
+    def _push_skip(self, stage: StageExecution, message: StartStage, *, pruned: bool = False) -> None:
+        if stage.status.is_complete:
+            self._leave_out_firing(stage, message)
+            return
         self.push_marked(
             message,
             "StartStage",
@@ -107,13 +121,13 @@ class StartStageStarting(
         return True
 
     def _after_the_end(self, stage: StageExecution, message: StartStage) -> None:
-        """An upstream completed after *stage* did: fire a multi-merge stage again, or drive what waits for both."""
+        """An upstream completed after *stage* did: go on with a multi-merge stage, or drive what waits for both."""
         if stage.join_type == JoinType.MULTI_MERGE and not stage.execution.is_canceled:
-            upstreams = self._upstreams_of(stage)
-            if fires_again(stage, by_ref_id(upstreams)):
-                with self.repository.transaction(self.queue) as txn:
-                    rearm(self, txn, stage, upstreams)
-                    self.mark_in(txn, message, "StartStage")
+            merge = self.repository.retrieve_stage(stage.id)
+            if not merge.status.is_complete:
+                self.push_marked(message, "StartStage")
+                return
+            if self._goes_on_firing(merge, message):
                 return
         following: CompleteWorkflow | ContinueParentStage
         if stage.parent_stage_id is None or stage.synthetic_stage_owner is None:
@@ -126,6 +140,44 @@ class StartStageStarting(
                 phase=stage.synthetic_stage_owner,
             )
         self.push_marked(message, "StartStage", following)
+
+    def _goes_on_firing(self, stage: StageExecution, message: StartStage) -> bool:
+        """Fire a completed multi-merge stage again, or start what is behind it once no upstream can fire it."""
+        upstreams = self._upstreams_of(stage)
+        if fires_again_from(stage, upstreams):
+            if self._held_at_milestone(stage, message):
+                return True
+            if self._should_skip(stage) or self._is_after_start_time_expiry(stage):
+                self._push_skip(stage, message)
+                return True
+            with self.repository.transaction(self.queue) as txn:
+                rearm(self, txn, stage, upstreams)
+                self.mark_in(txn, message, "StartStage")
+            return True
+        if not is_open(stage):
+            return False
+        if may_fire_more(self.repository, stage, upstreams):
+            self.push_marked(message, "StartStage")
+            return True
+        following = what_follows(self, stage, split=stage.status != WorkflowStatus.SKIPPED)
+        stage.context.pop(MM_OPEN)
+        with self.repository.transaction(self.queue) as txn:
+            txn.store_stage(stage)
+            self._update_join_tracking(stage, following.activated, txn)
+            self.mark_in(txn, message, "StartStage")
+            start_following(txn, stage, following)
+        return True
+
+    def _leave_out_firing(self, stage: StageExecution, message: StartStage) -> None:
+        """Skip the run of a completed multi-merge stage for its next upstream, and ask for the one after it."""
+        candidates = multi_merge_candidates(stage, self._upstreams_of(stage))
+        if candidates:
+            logger.info("Multi-merge %s does not run for upstream %s", stage.name, candidates[0])
+            leave_out(stage, candidates[0])
+        with self.repository.transaction(self.queue) as txn:
+            txn.store_stage(stage)
+            self.mark_in(txn, message, "StartStage")
+            txn.push_message(next_firing(stage))
 
     def _held_at_milestone(self, stage: StageExecution, message: StartStage) -> bool:
         """WCP-18: skip a stage whose milestone has passed, and keep one whose milestone is still to come waiting."""
@@ -169,7 +221,7 @@ class StartStageStarting(
         if gate == Gate.MISSING:
             logger.warning("Milestone stage %s not found for stage %s", stage.milestone_ref_id, stage.name)
         logger.info("Milestone expired for stage %s, skipping", stage.name)
-        self._push_skip(message)
+        self._push_skip(stage, message)
         return True
 
     def _requeue_for_mutex(self, stage: StageExecution, message: StartStage) -> None:
@@ -193,12 +245,13 @@ class StartStageStarting(
         if self._parent_has_ended(stage, message):
             return True
 
-        if self._should_skip(stage):
+        checked = MM_DUE in stage.context
+        if not checked and self._should_skip(stage):
             logger.info("Skipping optional stage %s", stage.name)
-            self._push_skip(message)
+            self._push_skip(stage, message)
             return True
 
-        if self._held_at_milestone(stage, message):
+        if not checked and self._held_at_milestone(stage, message):
             return True
 
         # WCP-17,39,40: Mutex check - mutual exclusion / critical section
@@ -220,12 +273,12 @@ class StartStageStarting(
                 stage.deferred_choice_group,
                 stage.name,
             )
-            self._push_skip(message, pruned=True)
+            self._push_skip(stage, message, pruned=True)
             return True
 
-        if self._is_after_start_time_expiry(stage):
+        if not checked and self._is_after_start_time_expiry(stage):
             logger.warning("Stage %s start time expired, skipping", stage.name)
-            self._push_skip(message)
+            self._push_skip(stage, message)
             return True
         return False
 
@@ -359,7 +412,7 @@ class StartStageStarting(
                     stage.name,
                     stage.deferred_choice_group,
                 )
-                self._push_skip(message, pruned=True)
+                self._push_skip(stage, message, pruned=True)
             return
         if parked:
             return
@@ -379,14 +432,13 @@ class StartStageStarting(
         if stage.join_type == JoinType.MULTI_MERGE and not jumped_to:
             upstreams = self.repository.get_upstream_stages(stage.execution.id, stage.ref_id) or []
             candidates = multi_merge_candidates(stage, upstreams)
-            trigger = message.triggering_upstream_ref_id
+            trigger = message.triggering_upstream_ref_id or stage.context.get(MM_DUE)
             if trigger not in candidates:
                 trigger = candidates[0] if candidates else ""
             if trigger:
-                consumed = list(stage.context.get(MM_CONSUMED) or ())
-                consumed.append(trigger)
-                stage.context[MM_CONSUMED] = consumed
+                consume(stage, trigger)
                 stage.context[MM_TRIGGER] = trigger
+        stage.context.pop(MM_DUE, None)
 
         # Now we have exclusive ownership - safe to do expensive planning
         try:

@@ -102,9 +102,11 @@ def check_history(shipped: dict[str, str], state: MigrettiState) -> None:
     """Refuse a migretti history that holds failed migrations or migrations this stabilize does not ship."""
     if state.failed:
         raise TakeoverRefusedError(
-            "migretti's history records failed migrations: "
+            "migretti's history records failed migrations or migrations that did not finish: "
             + ", ".join(state.failed)
-            + "; repair them with `mg fix <id> --applied` or `mg fix <id> --remove` first"
+            + ". Check that no mg command is still running on this database and bring it into a known state. Then run "
+            "`mg fix <id> --applied` when the migration is completely in place, or `mg fix <id> --remove` when it is "
+            "completely undone"
         )
 
     shipped_ids = {migration_id(name): name for name in shipped}

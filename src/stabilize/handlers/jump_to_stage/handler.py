@@ -46,6 +46,7 @@ from stabilize.handlers.jump_to_stage.traversal import (
     readers_outside,
 )
 from stabilize.handlers.reentry import among, kept_and_removed
+from stabilize.models.stage.completion_records import JUMP_KEY
 from stabilize.models.status import WorkflowStatus
 from stabilize.persistence.transaction import TransactionHelper
 from stabilize.queue.messages import (
@@ -148,6 +149,8 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                         continue
                     before = fresh.status
                     mutate(fresh)
+                    if stage_id == message.stage_id:
+                        fresh.context.pop(JUMP_KEY, None)
                     txn.store_stage(fresh)
                     self.record_stage_change(fresh, before)
                     txn.purge_stage_messages(stage_id, except_message_id=message.message_id)
@@ -178,7 +181,9 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
     def _handle_with_retry(self, message: JumpToStage) -> None:
         """Handle jump with concurrency retry support."""
 
-        def on_stage(_partial_stage: StageExecution) -> None:
+        def on_stage(jumping: StageExecution) -> None:
+            if self.is_superseded(message, jumping, "JumpToStage"):
+                return
             # Retrieve full execution to access all stages
             # (retrieve_stage only returns partial execution with one stage)
             execution = self.repository.retrieve(message.execution_id)

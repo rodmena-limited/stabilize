@@ -6,6 +6,8 @@ import json
 from typing import TYPE_CHECKING, Any
 
 from stabilize.persistence.columns import select_list
+from stabilize.persistence.control_states import ENDED_NAMES, OPEN_STAGE_NAMES
+from stabilize.persistence.health import postgres_is_healthy
 from stabilize.persistence.postgres.converters import (
     paused_to_dict,
     row_to_execution,
@@ -62,17 +64,21 @@ class PostgresWorkflowOpsMixin:
         def transaction(self, queue: Any | None = None) -> AbstractContextManager[Any]: ...
 
     def recovery_candidate_ids(self, queue_table: str | None, after_id: str | None, limit: int) -> list[str]:
-        """Ids of this tenant's live workflows on *queue_table*, keyset-paged by id; the default table owns NULL."""
+        """Ids of this tenant's live workflows on *queue_table*, keyset-paged by id; the default table owns NULL.
+
+        A PAUSED workflow is one of them when it has been canceled.
+        """
         own_default = (queue_table or "queue_messages") == "queue_messages"
         with self._borrow() as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT id FROM pipeline_executions WHERE stabilize_tenant = %(tenant)s "
-                "AND status = ANY(%(statuses)s) AND (queue_table = %(queue_table)s "
+                "AND status = ANY(%(statuses)s) AND (status <> 'PAUSED' OR is_canceled) "
+                "AND (queue_table = %(queue_table)s "
                 "OR (%(own_default)s AND queue_table IS NULL)) "
                 "AND (%(after_id)s::text IS NULL OR id > %(after_id)s) ORDER BY id LIMIT %(limit)s",
                 {
                     "tenant": self.tenant,
-                    "statuses": ["RUNNING", "NOT_STARTED", "BUFFERED"],
+                    "statuses": ["RUNNING", "NOT_STARTED", "BUFFERED", "PAUSED"],
                     "queue_table": queue_table or "queue_messages",
                     "own_default": own_default,
                     "after_id": after_id,
@@ -82,8 +88,42 @@ class PostgresWorkflowOpsMixin:
             rows = cur.fetchall()
         return [str(r["id"]) for r in rows]
 
+    def ended_ids_with_open_stages(
+        self, queue_table: str | None, after_id: str | None, limit: int, ended_since_ms: int
+    ) -> list[str]:
+        """Ids of workflows on *queue_table* that ended at or after *ended_since_ms* and have an unfinished stage."""
+        with self._borrow() as conn, conn.cursor() as cur:
+            cur.execute(
+                "WITH open_stages AS MATERIALIZED (SELECT DISTINCT execution_id FROM stage_executions "
+                "WHERE stabilize_tenant = %(tenant)s AND status = ANY(%(open)s)) "
+                "SELECT e.id FROM open_stages o JOIN pipeline_executions e ON e.id = o.execution_id "
+                "WHERE e.stabilize_tenant = %(tenant)s AND e.status = ANY(%(ended)s) "
+                "AND e.end_time >= %(since)s AND (e.queue_table = %(queue_table)s "
+                "OR (%(own_default)s AND e.queue_table IS NULL)) "
+                "AND (%(after_id)s::text IS NULL OR e.id > %(after_id)s) ORDER BY e.id LIMIT %(limit)s",
+                {
+                    "tenant": self.tenant,
+                    "open": list(OPEN_STAGE_NAMES),
+                    "ended": list(ENDED_NAMES),
+                    "since": int(ended_since_ms),
+                    "queue_table": queue_table or "queue_messages",
+                    "own_default": (queue_table or "queue_messages") == "queue_messages",
+                    "after_id": after_id,
+                    "limit": int(limit),
+                },
+            )
+            rows = cur.fetchall()
+        return [str(r["id"]) for r in rows]
+
+    def cancel_requests(self, execution_ids: list[str]) -> set[str]:
+        """Ids of the stages of *execution_ids* with a cancel that was requested and not yet handled."""
+        from stabilize.persistence.postgres.recovery_page import read_cancel_requests
+
+        with self._borrow() as conn, conn.cursor() as cur:
+            return read_cancel_requests(cur, execution_ids, self.tenant)
+
     def recovery_page(self, execution_ids: list[str]) -> RecoveryPage:
-        """The workflows named, whole, with their unconsumed signals and processed claims, in five statements."""
+        """The workflows named, whole, with the store facts recovery asks about, in at most six statements."""
         from stabilize.persistence.postgres.recovery_page import load_recovery_page
 
         return load_recovery_page(self, execution_ids)
@@ -193,22 +233,11 @@ class PostgresWorkflowOpsMixin:
         cancel_execution(self._engine, execution_id, canceled_by, reason)
 
     def is_healthy(self, timeout: float | None = None) -> bool:
-        """Whether the database answers, within a bounded interval.
+        """Whether a primary answers within *timeout* seconds, accepts writes and has room for them.
 
-        The failure path is the only path this method exists for, so it must
-        not inherit the pool's 30s acquisition default: a liveness probe with a
-        5s budget records a timeout rather than a negative answer, and the
-        caller cannot then tell "unhealthy" from "did not reply".
-
-        Worst case is ``timeout`` seconds (default
-        ``DEFAULT_HEALTH_TIMEOUT_SECONDS``) waiting for a connection, plus the
-        round trip of ``SELECT 1`` on a connection already borrowed.
+        The time (``DEFAULT_HEALTH_TIMEOUT_SECONDS`` by default) covers the wait for a connection and
+        the statements. A connection whose server does not answer in that time is closed. The answer
+        is False for a standby, for a server or database in read-only mode, and for a server that
+        cannot write a temporary file of 300 kB in the default tablespace of the database.
         """
-        budget = self._health_timeout if timeout is None else timeout
-        try:
-            with self._pool.connection(timeout=budget) as conn, conn.cursor() as cur:
-                cur.execute("SELECT 1")
-        except Exception:
-            return False
-        else:
-            return True
+        return postgres_is_healthy(self._pool, self._health_timeout if timeout is None else timeout)

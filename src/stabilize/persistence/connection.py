@@ -19,7 +19,9 @@ if TYPE_CHECKING:
 
 
 from stabilize.persistence.borrow_hook import borrow_hook_pool_class, engine_connection_class
+from stabilize.persistence.connect_errors import ATTRIBUTE, CONNECT_ARGUMENT, ConnectErrors
 from stabilize.persistence.floors import require_sqlite_floor
+from stabilize.persistence.network_options import network_options
 from stabilize.persistence.pool_options import DEFAULT_POOL_OPTIONS, PoolOptions
 from stabilize.persistence.pool_timeouts import EXPECTED_ATTRIBUTE, expected_timeouts, merged_options
 from stabilize.persistence.worker_tag import worker_application_name
@@ -115,7 +117,8 @@ class ConnectionManager(metaclass=SingletonMeta):
         Connections carry ``PoolOptions.lock_timeout`` (30 s by default) and, when
         set, ``statement_timeout`` and ``idle_in_transaction_session_timeout``. A
         value for the same setting in ``connect_kwargs["options"]`` or the DSN's
-        ``options`` is kept.
+        ``options`` is kept. They also carry ``network_options.NETWORK_DEFAULTS``,
+        except for the settings that ``connect_kwargs`` or the DSN gives.
 
         Args:
             connection_string: PostgreSQL connection string
@@ -165,6 +168,8 @@ class ConnectionManager(metaclass=SingletonMeta):
                 libpq_options = merged_options(resolved, kwargs, connection_string)
                 if libpq_options is not None:
                     kwargs["options"] = libpq_options
+                kwargs.update(network_options(kwargs, connection_string))
+                errors = kwargs[CONNECT_ARGUMENT] = ConnectErrors(connection_string)
                 if resolved.acquire_timeout is not None:
                     pool_kwargs["timeout"] = resolved.acquire_timeout
                 if resolved.configure is not None:
@@ -185,6 +190,7 @@ class ConnectionManager(metaclass=SingletonMeta):
                     pool_class(connection_string, **pool_kwargs),
                 )
                 setattr(pool, EXPECTED_ATTRIBUTE, expected_timeouts(resolved, libpq_options))
+                setattr(pool, ATTRIBUTE, errors)
                 self._postgres_pools[key] = pool
                 self._postgres_keys_by_dsn.setdefault(connection_string, []).append(key)
 

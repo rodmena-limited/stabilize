@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 from stabilize.persistence.committed_marks import record_bare_push
 from stabilize.persistence.schema_check import check_sqlite_tables
 from stabilize.persistence.sqlite.tenant_schema import engine_shaped_tables, ensure_tenant_schema, read_mode
-from stabilize.persistence.tenancy import check_mode_admits, validate_tenant
+from stabilize.persistence.tenancy import check_mode_admits, scope_of, validate_tenant
 from stabilize.queue.interface import Queue, QueueCounts
 from stabilize.queue.message_ids import own_row_ids, row_id
 from stabilize.queue.messages import Message, get_message_type_name
@@ -311,7 +311,7 @@ class SqliteQueue(SqliteClaimMixin, SqliteDLQMixin, SqliteQueueLookupsMixin, Que
     def counts(self, stuck_after_seconds: int = 300, *, every_tenant: bool = False) -> QueueCounts:
         conn = self._get_connection()
         now = datetime.now(UTC).isoformat()
-        scope = "" if every_tenant else " AND stabilize_tenant = :tenant"
+        scope = "" if scope_of(self, every_tenant=every_tenant) else " AND stabilize_tenant = :tenant"
         row = conn.execute(
             "SELECT "
             "SUM(CASE WHEN julianday(deliver_at) <= julianday(:now) "

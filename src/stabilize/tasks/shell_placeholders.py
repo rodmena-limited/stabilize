@@ -9,10 +9,14 @@ and so does ``\{name}`` in unquoted text.
 
 ``PlaceholderError`` is raised for a value that has no literal form at its position,
 and for a value with characters special to a shell where the state is not known.
-A word that bash evaluates as arithmetic takes a number only: text in ``$((...))``
+A word that bash evaluates as arithmetic takes a number only: text in ``((...))``, ``$((...))``
 and ``$[...]``, an operand of ``-eq`` or ``-lt`` in ``[[ ]]``, an argument of ``let``
 and ``declare -i``, the offset in ``${name:offset}`` and the subscript of an array. A subscript takes any text without
-``$`` and backquotes when the command declares an associative array.
+``$`` and backquotes when the command declares an associative array. An argument of ``declare -n`` takes the name
+of a variable, and one of ``declare -a`` any text without a substitution.
+
+Bash also evaluates a variable that got its value elsewhere in the command. A command that evaluates one in
+any place therefore refuses a value with a substitution behind a ``[``, wherever its placeholder stands.
 """
 
 from __future__ import annotations
@@ -46,10 +50,32 @@ _PARAMETER_SUBSCRIPT = re.compile(r"\$\{[!#]?\w+\[[^\]]*\Z")
 _PARAMETER_OFFSET = re.compile(r"\$\{(?:\w+|[@*])(?:\[[^\]]*\])?:(?![-=+?])")
 _SUBSCRIPT_START = re.compile(r"(?:^|[\s;&|(])\w*\[[^\]]*\Z")
 _SUBSCRIPT_END = re.compile(r"[^\]]*\]+\+?=")
-_ARITHMETIC_COMMAND = re.compile(
-    r"(?:^|[;&|(\n]|\b(?:do|then|else))[ \t]*"
-    r"(?:let|(?:declare|typeset|local|readonly|export)[ \t]+-[A-Za-z]*i[A-Za-z]*)[ \t][^;&|\n]*\Z"
+_COMMAND_START = (
+    r"(?:^|[;&|({\n!`]|\b(?:do|then|else|if|elif|while|until|time|builtin|command)\b)[ \t]*(?:\w+=\S*[ \t]+)*"
 )
+_LET = re.compile(_COMMAND_START + r"let[ \t][^;&|\n]*\Z")
+_DECLARATION = re.compile(
+    _COMMAND_START + r"(?P<word>declare|typeset|local|readonly|export)(?P<arguments>[ \t][^;&|\n]*)\Z"
+)
+_OPTIONS = re.compile(r"(?:^|\s)[\"']?-([A-Za-z]+)")
+_VARIABLE_NAME = re.compile(r"(?:[A-Za-z_]\w*(?:\[[0-9]+\])?)?\Z")
+_NO_SUBSTITUTION = re.compile(r"(?:(?!\$[({\[]|`|[<>]\()[\s\S])*\Z")
+_NAMED_ARGUMENT = r"\b[^;&|\n]*?[ \t][\"']?[^=\s;&|]*[${]"
+_EVALUATES = re.compile(
+    r"\(\(|\$\[|\[\[|\w\[[^\]]*\]\+?="
+    r"|\$\{(?:!|[#!]?\w+\[|\w+:(?![-=+?])|\w+@P)"
+    r"|\blet\b|\bprintf[ \t]+-v|\bwait\b[^;&|\n]*-p|(?:\btest|\[)[ \t][^;&|\n]*-v[ \t]"
+    r"|\b(?:declare|typeset|local|export|readonly)\b[^;&|\n]*[ \t][\"']?-\w*[aAin]"
+    r"|\b(?:integer|nameref|RANDOM=|SRANDOM=|OPTIND=|HISTCMD=|SECONDS=|LINENO=|PS4=)"
+    r"|\b(?:declare|typeset|local|export|readonly|unset|read|mapfile|readarray|getopts)" + _NAMED_ARGUMENT
+)
+_EXPANDS_AGAIN = re.compile(r"\$\{\w+(?:\[[^\]]*\])?@P|\bPS4=")
+_DECLARES_ARRAY = re.compile(r"\b(?:declare|typeset|local|export|readonly)\b[^;&|\n]*[ \t][\"']?-\w*[aA]")
+_INNER_SUBSCRIPT = re.compile(r"\w\[")
+_SUBSTITUTES = r"(?:\$[({]|`|[<>]\()"
+_IN_SUBSCRIPT = re.compile(r"\[[\s\S]*" + _SUBSTITUTES)
+_IN_ARRAY = re.compile(r"\s*\([\s\S]*" + _SUBSTITUTES)
+_ANY_SUBSTITUTION = re.compile(_SUBSTITUTES)
 _COMPARED_BEFORE = re.compile(r"\s-(?:eq|ne|lt|le|gt|ge)\s+\S*\Z")
 _COMPARED_AFTER = re.compile(r"\S*\s+-(?:eq|ne|lt|le|gt|ge)\s")
 _NAMED_VARIABLE = re.compile(r"\s-v\s+\S*\Z")
@@ -69,7 +95,46 @@ def fill(command: str, values: Mapping[str, str]) -> str:
     present = {key: value for key, value in values.items() if "{" + key + "}" in command}
     if not present:
         return command
-    return _Filler(command, present).fill()
+    filler = _Filler(command, present)
+    filled = filler.fill()
+    used = [(match.group(1), present[match.group(1)]) for match in filler.placeholder.finditer(command)]
+    _refuse_hidden_command(command, filler.active_text(), used)
+    return filled
+
+
+def _refuse_hidden_command(command: str, active: str, used: list[tuple[str, str]]) -> None:
+    """Refuse a value that bash would run a part of, if *active* evaluates a variable that holds it."""
+    if not _EVALUATES.search(active):
+        return
+    text = "".join(value for _, value in used)
+    if (
+        _IN_SUBSCRIPT.search(text)
+        or ((_EXPANDS_AGAIN.search(active) or _INNER_SUBSCRIPT.search(command)) and _ANY_SUBSTITUTION.search(text))
+        or (_DECLARES_ARRAY.search(command) and any(_IN_ARRAY.match(value) for _, value in used))
+    ):
+        keys = ", ".join(sorted({key for key, value in used if _ANY_SUBSTITUTION.search(value) or "[" in value}))
+        raise PlaceholderError(
+            f"the value of {keys} holds a command substitution, and the command has shell arithmetic, an array, "
+            "a name reference or a word such as 'read' that evaluates what a variable holds; pass the value in 'env'"
+        )
+
+
+_UNFIT = {
+    _NUMERIC: "is not a number",
+    _INERT: "holds a $ or a backquote",
+    _VARIABLE_NAME: "is not the name of a variable",
+    _NO_SUBSTITUTION: "holds a command substitution",
+}
+
+
+def _declared_as(declaration: re.Match[str]) -> re.Pattern[str] | None:
+    """What an argument of ``declare`` and its relatives has to match under the options before it."""
+    options = "".join(_OPTIONS.findall(declaration.group("arguments")))
+    if "i" in options:
+        return _NUMERIC
+    if "n" in options and declaration.group("word") not in ("export", "readonly"):
+        return _VARIABLE_NAME
+    return _NO_SUBSTITUTION if "a" in options or "A" in options else None
 
 
 class _Filler:
@@ -83,6 +148,18 @@ class _Filler:
         self.out: list[str] = []
         self.pos = 0
         self.unknown = False
+        self.literals: list[tuple[int, int]] = []
+
+    def active_text(self) -> str:
+        """The command without the single-quoted texts of several words, which the shell never evaluates."""
+        if self.unknown:
+            return self.text
+        kept, start = [], 0
+        for first, last in self.literals:
+            if any(char.isspace() for char in self.text[first:last]):
+                kept.append(self.text[start:first])
+                start = last
+        return "".join([*kept, self.text[start:]])
 
     def fill(self) -> str:
         while self.pos < len(self.text):
@@ -119,6 +196,8 @@ class _Filler:
         kind = self.stack[-1]
         char = self.text[self.pos]
         if kind in (_SINGLE, _ANSI) and char == "'":
+            if kind == _SINGLE:
+                self.literals.append((self.opened[-1], self.pos + 1))
             self._leave(1)
         elif kind == _SINGLE:
             self._take(1)
@@ -167,7 +246,7 @@ class _Filler:
             self._leave(1)
         elif kind == _BRACKET and char in "[]":
             self._enter(_BRACKET, 1) if char == "[" else self._leave(1)
-        elif two == "((" and self._at_word_start():
+        elif two == "((" and (self._at_word_start() or self.text[self.pos - 1].isalpha()):
             self._enter(_ARITHMETIC, 2)
         elif two == "))" and kind == _ARITHMETIC:
             self._leave(2)
@@ -294,8 +373,11 @@ class _Filler:
             return None
         if _SUBSCRIPT_START.search(before) and _SUBSCRIPT_END.match(after):
             return subscript
-        if _ARITHMETIC_COMMAND.search(before):
+        if _LET.search(before):
             return _NUMERIC
+        declared = _DECLARATION.search(before)
+        if declared is not None:
+            return _declared_as(declared)
         _, opened, test = before.rpartition("[[")
         if not opened or "]]" in test:
             return None
@@ -310,8 +392,7 @@ class _Filler:
         quoted = self._enclosing() if kind == _PARAMETER else kind
         evaluated = _NUMERIC if self._in_arithmetic() else self._evaluated_word(value, end)
         if evaluated is not None and not evaluated.match(value):
-            wanted = "is not a number" if evaluated is _NUMERIC else "holds a $ or a backquote"
-            raise PlaceholderError(f"the value of {{{key}}} {wanted}, and it stands in shell arithmetic")
+            raise PlaceholderError(f"the value of {{{key}}} {_UNFIT[evaluated]}, and the shell evaluates it there")
         if (self.unknown or (kind == _PARAMETER and quoted != _PLAIN)) and not _ORDINARY.match(value):
             raise PlaceholderError(
                 f"the value of {{{key}}} holds characters that are special to a shell, "

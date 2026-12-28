@@ -9,22 +9,23 @@ if TYPE_CHECKING:
     from stabilize.events.recorder import EventRecorder
     from stabilize.models.stage import StageExecution
     from stabilize.models.workflow import Workflow
+    from stabilize.persistence.store import WorkflowStore
 
 
 class EventRecordingMixin:
     _event_recorder: EventRecorder | None
+    repository: WorkflowStore
 
     # ========== Event Recording ==========
 
     @property
     def event_recorder(self) -> EventRecorder | None:
-        """Get the event recorder, preferring instance over global."""
+        """The recorder of this handler, else the global one when it records the tenant of the handler's store."""
         if self._event_recorder is not None:
             return self._event_recorder
-        # Fall back to global recorder if available
-        from stabilize.events.recorder import get_event_recorder
+        from stabilize.events.recorder.instance import recorder_for
 
-        return get_event_recorder()
+        return recorder_for(getattr(self.repository, "tenant", "") or "")
 
     def set_event_context(
         self,

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
+from stabilize.persistence.tenancy import ALL_TENANTS, current_tenant
 from stabilize.threads import in_context
 
 if TYPE_CHECKING:
@@ -31,6 +32,13 @@ class SubscriptionMode(Enum):
     ASYNC = "async"  # Fire and forget (thread pool)
 
 
+def _tenant_of_this_process() -> str:
+    from stabilize.events.recorder.instance import get_event_recorder, recorded_tenant
+
+    recorder = get_event_recorder()
+    return "" if recorder is None else recorded_tenant(recorder) or ""
+
+
 @dataclass
 class Subscription:
     """A subscription to events.
@@ -39,6 +47,7 @@ class Subscription:
     - event_types: Only specific event types
     - entity_types: Only specific entity types
     - workflow_id: Only events for a specific workflow
+    - tenant: Only events of this tenant; None is the tenant that the event recorder of this process records
     """
 
     id: str
@@ -48,9 +57,17 @@ class Subscription:
     workflow_filter: str | None = None  # Specific workflow ID
     mode: SubscriptionMode = SubscriptionMode.SYNC
     enabled: bool = True
+    tenant: str | None = None
+    told_about_tenants: bool = False
+
+    def is_for_tenant(self, event: Event) -> bool:
+        """Whether the event belongs to the tenant this subscription is for."""
+        if self.tenant == ALL_TENANTS:
+            return True
+        return (event.tenant or "") == (_tenant_of_this_process() if self.tenant is None else self.tenant)
 
     def matches(self, event: Event) -> bool:
-        """Check if this subscription should receive the event."""
+        """Check if this subscription should receive the event, whatever tenant it belongs to."""
         if not self.enabled:
             return False
 
@@ -116,8 +133,9 @@ class EventBus:
         entity_types: set[EntityType] | None = None,
         workflow_filter: str | None = None,
         mode: SubscriptionMode = SubscriptionMode.SYNC,
+        tenant: str | None = None,
     ) -> None:
-        """Subscribe to events.
+        """Subscribe to the events of one tenant.
 
         Args:
             subscription_id: Unique identifier for this subscription.
@@ -126,6 +144,10 @@ class EventBus:
             entity_types: Only receive events for these entity types (None = all).
             workflow_filter: Only receive events for this workflow ID.
             mode: SYNC (blocking) or ASYNC (fire-and-forget).
+            tenant: Whose events to receive, or ``"*"`` for those of all tenants. Without one it is the tenant
+                bound to the calling thread, which is the case inside a task or a handler. Elsewhere it is the
+                tenant whose events the recorder of this process stores. An event that is held back for its
+                tenant is logged once for each subscription that did not name one.
         """
         with self._lock:
             self._subscriptions[subscription_id] = Subscription(
@@ -135,6 +157,8 @@ class EventBus:
                 entity_types=entity_types,
                 workflow_filter=workflow_filter,
                 mode=mode,
+                tenant=tenant if tenant is not None else current_tenant() or None,
+                told_about_tenants=tenant is not None,
             )
             self._stats.subscriptions_active = len(self._subscriptions)
 
@@ -184,11 +208,24 @@ class EventBus:
             subscriptions = list(self._subscriptions.values())
 
         for subscription in subscriptions:
-            if subscription.matches(event):
-                if subscription.mode == SubscriptionMode.SYNC:
-                    self._deliver_sync(subscription, event)
-                else:
-                    self._deliver_async(subscription, event)
+            if not subscription.matches(event):
+                continue
+            if not subscription.is_for_tenant(event):
+                self._tell_about_tenants(subscription)
+            elif subscription.mode == SubscriptionMode.SYNC:
+                self._deliver_sync(subscription, event)
+            else:
+                self._deliver_async(subscription, event)
+
+    def _tell_about_tenants(self, subscription: Subscription) -> None:
+        with self._lock:
+            told, subscription.told_about_tenants = subscription.told_about_tenants, True
+        if not told:
+            logger.warning(
+                "Subscription %s named no tenant, and an event of another tenant than its own was held back. "
+                'Pass tenant="<name>", or tenant="*" for the events of all tenants.',
+                subscription.id,
+            )
 
     def publish_batch(self, events: list[Event]) -> None:
         """Publish multiple events."""

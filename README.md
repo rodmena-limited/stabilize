@@ -461,8 +461,9 @@ Concurrent runs against one database wait for each other, up to `--lock-timeout`
 
 From 0.40.0 the engine makes fewer round trips to PostgreSQL. A transaction's `BEGIN` travels
 with its first statement, and a stage or a workflow is loaded in one round trip. One more stage
-in a chain costs about 50 round trips, and 0.39.0 took about 105. `STABILIZE_PG_PIPELINE=0`
-sends each statement in a round trip of its own again
+in a chain costs about 50 round trips, and 0.39.0 took about 105. From 0.42.0 `BEGIN` travels
+alone again where the server answers within 0.3 ms, because it is faster there.
+`STABILIZE_PG_PIPELINE=0` sends each statement in a round trip of its own
 ([query budget](https://stabilize.readthedocs.io/en/latest/guide/query_budget.html)).
 
 A project whose own migretti history is in the same schema as stabilize's tables keeps

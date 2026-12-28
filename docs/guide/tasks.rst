@@ -215,8 +215,9 @@ The SSRF check runs when each connection is made. A kept connection stays with t
 checked. Requests with ``allow_private_urls`` and requests without it never share a connection, and
 neither do requests with different ``verify_ssl``, ``ca_cert``, ``client_cert`` or ``client_key``.
 
-The process holds at most 8 idle connections for a host and does not use one that has been idle for
-more than 30 s. A request that goes through a proxy is sent as it is without ``keep_alive``. Two
+The process holds at most 8 idle connections for a host, and from 0.42.0 at most 64 in all. When there
+are more, it closes the one that has been idle longest. A connection that has been idle for more than
+30 s is not used again, and is closed the next time a request with ``keep_alive`` ends. A request that goes through a proxy is sent as it is without ``keep_alive``. Two
 requests that follow a redirect use two connections, since a redirect and its target are separate
 requests.
 

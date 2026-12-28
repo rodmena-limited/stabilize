@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from stabilize.dag.branch_values import Branches
 from stabilize.dag.graph import StageGraphBuilder
-from stabilize.dag.merge import outputs_read
 from stabilize.models.stage.engine_keys import HYDRATED_KEYS
 from stabilize.models.stage.planned_digests import PLANNED_DIGESTS, planned_digests
+from stabilize.reducers import apply_output_reducers
 from stabilize.stages.builder import (
     get_default_factory,
     report_empty_unregistered_stage,
@@ -33,24 +34,21 @@ class StartStagePlannerMixin:
     def _hydrated_context(self, stage: StageExecution) -> dict[str, Any]:
         """The context the stage's tasks receive: the ancestors' merged outputs under the stage's own values.
 
+        A key with a reducer holds the reduced values of the branches. The stage's own value for it applies when
+        no branch gave one.
+
         A value that an earlier plan copied from an ancestor gives way to what the ancestors supply now. If
         they supply none, the value the stage declared applies, or the key is left out.
         """
-        ancestor_outputs = self.repository.get_merged_ancestor_outputs(stage.execution.id, stage.ref_id)
-
-        # Declarative fan-in reducers: for keys with a configured reducer,
-        # combine the per-branch upstream outputs (collect/sum/merge/...) so
-        # parallel branches stop clobbering scalar keys at the join. Only the
-        # reducer-named keys are affected; everything else keeps the existing
-        # last-write-wins merge below.
         reducers = stage.output_reducers or stage.context.get("_output_reducers") or {}
+        reduced: dict[str, Any] = {}
         if reducers:
-            from stabilize.reducers import apply_output_reducers
-
-            upstreams = self.repository.get_upstream_stages(stage.execution.id, stage.ref_id) or []
-            read = [outputs_read(upstream, stage) for upstream in upstreams]
-            branch_outputs = [outputs for outputs in read if outputs]
-            ancestor_outputs.update(apply_output_reducers(reducers, branch_outputs))
+            branches = Branches(stage, self.repository.retrieve(stage.execution.id).stages)
+            for key, reducer in reducers.items():
+                reduced.update(apply_output_reducers({key: reducer}, branches.values(key)))
+            ancestor_outputs = {**branches.merged(without=reducers.keys()), **reduced}
+        else:
+            ancestor_outputs = self.repository.get_merged_ancestor_outputs(stage.execution.id, stage.ref_id)
 
         ancestor_keys = set(ancestor_outputs)
         previously_hydrated = set(stage.context.get(HYDRATED_KEYS) or ())
@@ -60,9 +58,9 @@ class StartStagePlannerMixin:
         for key, held in stage.context.items():
             if key in (HYDRATED_KEYS, DECLARED_VALUES, PLANNED_DIGESTS):
                 continue
-            if key in reducers:
-                # A reducer produced the authoritative value for this key;
-                # do not let the join stage's own context override it.
+            if key in reduced:
+                if key not in previously_hydrated:
+                    declared[key] = held
                 continue
             if key in previously_hydrated and (key in ancestor_keys or key not in declared):
                 continue

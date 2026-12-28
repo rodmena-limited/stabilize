@@ -21,6 +21,7 @@ import contextlib
 import ctypes
 import logging
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -28,10 +29,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from stabilize.errors import TransientError
-from stabilize.tasks.interface import Task
+from stabilize.models.stage.planned_digests import guarded_context
 from stabilize.tasks.output_text import output_text
 from stabilize.tasks.result import TaskResult
+from stabilize.tasks.secret_values import masked, secret_values
 from stabilize.tasks.shell_placeholders import PlaceholderError, fill
+from stabilize.tasks.worker_policy import INHERIT_ENV, GuardedTask
 
 if TYPE_CHECKING:
     from stabilize.models.stage import StageExecution
@@ -48,6 +51,7 @@ if sys.platform == "linux":
         _LINUX_LIBC = None
 
 _MASK = "__masked__"
+_VARIABLE = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)")
 
 # Keys that should not be substituted as placeholders
 RESERVED_KEYS = frozenset(
@@ -68,7 +72,7 @@ RESERVED_KEYS = frozenset(
 )
 
 
-class ShellTask(Task):
+class ShellTask(GuardedTask):
     """Enterprise-ready shell command execution.
 
     Executes shell commands with full control over execution environment,
@@ -80,10 +84,11 @@ class ShellTask(Task):
         cwd (str): Working directory for command execution
         env (dict): Additional environment variables to set
         shell (bool|str): True for default shell, or path to shell executable
+            (``env`` and ``shell`` count only when the stage declares them)
         stdin (str): Input to send to command's stdin
         max_output_size (int): Max bytes for stdout/stderr (default: 10MB)
         expected_codes (list[int]): Exit codes to treat as success (default: [0])
-        secrets (list[str]): Context keys whose values should be masked in logs
+        secrets (list[str]): Context keys, and names in ``env``, whose values are masked in logs and outputs
         binary (bool): If True, capture output as bytes (default: False)
         continue_on_failure (bool): If True, return failed_continue instead of terminal
         restart_on_failure (bool): If True, raise TransientError on failure to trigger
@@ -95,6 +100,10 @@ class ShellTask(Task):
         returncode (int): Command exit code
         truncated (bool): True if output was truncated due to size limit
         stdout_b64 (str): Base64-encoded stdout (only if binary=True)
+
+    Environment:
+        The command gets ``env`` and a fixed list of the worker's variables, such as
+        PATH, HOME, LANG and TZ. The worker names others in STABILIZE_TASK_INHERIT_ENV.
 
     Placeholder Substitution:
         Each {key} in the command is replaced with stage.context[key], quoted
@@ -138,48 +147,47 @@ class ShellTask(Task):
 
     def execute(self, stage: StageExecution) -> TaskResult:
         """Execute the shell command with all configured options."""
-        command = stage.context.get("command")
+        context = guarded_context(stage.context, "shell")
+        command = context.get("command")
         if not command:
             return TaskResult.terminal(error="No 'command' specified in context")
 
         # Extract options with defaults
-        timeout: int = stage.context.get("timeout", 60)
-        cwd: str | None = stage.context.get("cwd")
-        env: dict[str, str] = stage.context.get("env", {})
-        shell: bool | str = stage.context.get("shell", True)
-        stdin_input: str | None = stage.context.get("stdin")
-        max_output_size: int = stage.context.get("max_output_size", 10 * 1024 * 1024)
-        expected_codes: list[int] = stage.context.get("expected_codes", [0])
-        secrets: list[str] = stage.context.get("secrets", [])
-        binary: bool = stage.context.get("binary", False)
-        continue_on_failure: bool = stage.context.get("continue_on_failure", False)
-        restart_on_failure: bool = stage.context.get("restart_on_failure", False)
+        timeout: int = context.get("timeout", 60)
+        cwd: str | None = context.get("cwd")
+        env: dict[str, str] = context.get("env") or {}
+        shell: bool | str = context.get("shell", True)
+        stdin_input: str | None = context.get("stdin")
+        max_output_size: int = context.get("max_output_size", 10 * 1024 * 1024)
+        expected_codes: list[int] = context.get("expected_codes", [0])
+        secrets: list[str] = context.get("secrets") or []
+        binary: bool = context.get("binary", False)
+        continue_on_failure: bool = context.get("continue_on_failure", False)
+        restart_on_failure: bool = context.get("restart_on_failure", False)
 
-        values = {
-            key: str(value) for key, value in stage.context.items() if key not in RESERVED_KEYS and value is not None
-        }
+        values = {key: str(value) for key, value in context.items() if key not in RESERVED_KEYS and value is not None}
         try:
             log_command = fill(command, {**values, **{key: _MASK for key in secrets if key in values}})
-            command = fill(command, values)
+            filled = fill(command, values)
         except PlaceholderError as e:
             return TaskResult.terminal(error=f"The command was not run: {e}")
 
-        # Build full environment (inherit + custom)
-        full_env = os.environ.copy()
-        for k, v in env.items():
-            full_env[k] = str(v) if not isinstance(v, str) else v
+        policy = self.worker_policy()
+        full_env = policy.child_env(env)
+        withheld = sorted(
+            name for name in set(_VARIABLE.findall(command)) if name in os.environ and name not in full_env
+        )
+        if withheld:
+            logger.warning(
+                "The command of stage %s uses %s. The worker has this variable and does not pass it on; it names "
+                "the variables that a command inherits in %s.",
+                stage.name,
+                ", ".join(withheld),
+                INHERIT_ENV,
+            )
 
-        # Exclude empty strings: str.replace("", "***") corrupts entire output.
-        # Sort longest-first: prevents partial masking of overlapping secrets.
-        secret_values: list[str] = []
-        for secret_key in secrets:
-            secret_value = stage.context.get(secret_key)
-            if secret_value is not None and str(secret_value) != "":
-                secret_values.append(str(secret_value))
-        secret_values.sort(key=len, reverse=True)
-
-        for sv in secret_values:
-            log_command = log_command.replace(sv, "***")
+        hidden = secret_values(secrets, context, env)
+        log_command = masked(log_command, hidden)
 
         logger.debug("ShellTask executing: %s", log_command.replace(_MASK, "***"))
 
@@ -211,11 +219,10 @@ class ShellTask(Task):
             # Optional arguments
             if cwd:
                 popen_kwargs["cwd"] = cwd
-            if full_env:
-                popen_kwargs["env"] = full_env
+            popen_kwargs["env"] = full_env
 
             # Execute command using Popen for process group management
-            proc: subprocess.Popen[bytes] = subprocess.Popen(command, **popen_kwargs)
+            proc: subprocess.Popen[bytes] = subprocess.Popen(filled, **popen_kwargs)
 
             try:
                 # Communicate with timeout
@@ -238,26 +245,10 @@ class ShellTask(Task):
                     proc.wait()
 
                 timeout_outputs: dict[str, Any] = {"returncode": -1, "truncated": False}
-                if stdout_bytes:
-                    if len(stdout_bytes) > max_output_size:
-                        stdout_bytes = stdout_bytes[:max_output_size]
-                    if binary:
-                        timeout_outputs["stdout"] = stdout_bytes
-                    else:
-                        decoded = output_text(stdout_bytes).strip()
-                        for sv in secret_values:
-                            decoded = decoded.replace(sv, "***")
-                        timeout_outputs["stdout"] = decoded
-                if stderr_bytes:
-                    if len(stderr_bytes) > max_output_size:
-                        stderr_bytes = stderr_bytes[:max_output_size]
-                    if binary:
-                        timeout_outputs["stderr"] = stderr_bytes
-                    else:
-                        decoded = output_text(stderr_bytes).strip()
-                        for sv in secret_values:
-                            decoded = decoded.replace(sv, "***")
-                        timeout_outputs["stderr"] = decoded
+                for name, raw in (("stdout", stdout_bytes), ("stderr", stderr_bytes)):
+                    if raw:
+                        kept = masked(raw, hidden)[:max_output_size]
+                        timeout_outputs[name] = kept if binary else output_text(kept).strip()
 
                 error_msg = f"Command timed out after {timeout}s"
                 if restart_on_failure:
@@ -268,17 +259,12 @@ class ShellTask(Task):
                     return TaskResult.failed_continue(error=error_msg, outputs=timeout_outputs)
                 return TaskResult.terminal(error=error_msg, context=timeout_outputs)
 
-            # Process output with size limits
-            truncated = False
+            stdout_bytes = masked(stdout_bytes, hidden)
+            stderr_bytes = masked(stderr_bytes, hidden)
+            truncated = len(stdout_bytes) > max_output_size or len(stderr_bytes) > max_output_size
+            stdout_bytes = stdout_bytes[:max_output_size]
+            stderr_bytes = stderr_bytes[:max_output_size]
 
-            if len(stdout_bytes) > max_output_size:
-                stdout_bytes = stdout_bytes[:max_output_size]
-                truncated = True
-            if len(stderr_bytes) > max_output_size:
-                stderr_bytes = stderr_bytes[:max_output_size]
-                truncated = True
-
-            # Build outputs
             outputs: dict[str, Any] = {
                 "returncode": proc.returncode,
                 "truncated": truncated,
@@ -291,15 +277,6 @@ class ShellTask(Task):
             else:
                 outputs["stdout"] = output_text(stdout_bytes).strip()
                 outputs["stderr"] = output_text(stderr_bytes).strip()
-
-            # Mask secrets in outputs before returning
-            if secret_values:
-                for key in ("stdout", "stderr"):
-                    val = outputs.get(key)
-                    if isinstance(val, str):
-                        for sv in secret_values:
-                            val = val.replace(sv, "***")
-                        outputs[key] = val
 
             # Check exit code
             if proc.returncode in expected_codes:

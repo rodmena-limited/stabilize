@@ -6,6 +6,7 @@ import logging
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from stabilize.persistence.worker_tag import lease_holder
 from stabilize.queue.decode import MessageDecodeError, decode_message
 from stabilize.queue.message_ids import delivery_key, row_id
 from stabilize.queue.messages import get_message_type_name
@@ -50,9 +51,15 @@ RELEASE_SQL = (
 
 LATER_SQL = ", deliver_at = NOW() + %(delay)s * INTERVAL '1 second'"
 
+HOLDERS_SQL = (
+    "SELECT locked_by AS holder, count(*) AS leases FROM {table} "
+    "WHERE split_part(locked_by, '/', 1) = %(worker)s AND stabilize_tenant = %(tenant)s AND locked_until > NOW() "
+    "GROUP BY locked_by"
+)
+
 RECLAIM_SQL = (
     "UPDATE {table} SET locked_until = NULL, locked_by = NULL "
-    "WHERE locked_by = %(worker)s AND stabilize_tenant = %(tenant)s AND locked_until > NOW()"
+    "WHERE locked_by = ANY(%(holders)s) AND stabilize_tenant = %(tenant)s AND locked_until > NOW()"
 )
 
 HAS_LOCKED_BY_SQL = (
@@ -109,7 +116,7 @@ class PostgresClaimMixin:
             "budget": self.store_retry_budget.total_seconds(),
             "tenant": self.tenant,
             "limit": int(limit),
-            "worker": self.worker_id,
+            "worker": self.worker_id and lease_holder(self.worker_id),
         }
         if skip:
             params["skip"] = sorted(skip)
@@ -170,7 +177,7 @@ class PostgresClaimMixin:
                     "payload": payload,
                     "lock_seconds": self.lock_duration.total_seconds(),
                     "tenant": self.tenant,
-                    "worker": self.worker_id,
+                    "worker": self.worker_id and lease_holder(self.worker_id),
                 },
             )
             row = cur.fetchone()
@@ -233,10 +240,16 @@ class PostgresClaimMixin:
                 f"queue table of your own: ALTER TABLE {self.table_name} ADD COLUMN locked_by TEXT"
             )
 
-    def release_held_by_worker(self, conn: Any) -> int:
-        """Clear, on *conn*, every live lease this tenant's messages hold under this queue's worker id."""
+    def leases_of_worker(self, conn: Any) -> dict[str, int]:
+        """The live leases on this tenant's messages under this queue's worker id, by the holder they name."""
         with conn.cursor() as cur:
-            cur.execute(RECLAIM_SQL.format(table=self.table_name), {"worker": self.worker_id, "tenant": self.tenant})
+            cur.execute(HOLDERS_SQL.format(table=self.table_name), {"worker": self.worker_id, "tenant": self.tenant})
+            return {row["holder"]: int(row["leases"]) for row in cur.fetchall()}
+
+    def release_held_by(self, conn: Any, holders: list[str]) -> int:
+        """Clear, on *conn*, every live lease on this tenant's messages that one of *holders* has."""
+        with conn.cursor() as cur:
+            cur.execute(RECLAIM_SQL.format(table=self.table_name), {"holders": holders, "tenant": self.tenant})
             return int(cur.rowcount or 0)
 
     def settle(self, message: Message) -> None:

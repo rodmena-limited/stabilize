@@ -25,7 +25,13 @@ from stabilize.cli.driver import (
 from stabilize.cli.migrate import mg_status, mg_up
 from stabilize.cli.migrations import get_migrations
 from stabilize.cli.prompt_text import PROMPT_TEXT
-from stabilize.persistence.tenancy import MODE_TENANCY, TenancyModeError, check_mode_admits, validate_tenant
+from stabilize.persistence.tenancy import (
+    EVERY_TENANT,
+    MODE_TENANCY,
+    TenancyModeError,
+    check_mode_admits,
+    validate_tenant,
+)
 from stabilize.redaction import redact_db_url, redact_text
 
 __all__ = [
@@ -139,9 +145,6 @@ def one_at_a_time(tenants: list[str]) -> Iterator[str]:
         get_connection_manager().release_sqlite_tenants()
 
 
-EVERY_TENANT = "all-tenants"
-
-
 def reading_tenant(mode: str, watched: str | None) -> str:
     """The tenant the monitor's store and queue are built for; the every-tenant view needs a name in tenancy mode."""
     if watched is not None:
@@ -215,6 +218,7 @@ def monitor(
         refresh_interval=refresh_interval,
         status_filter=status_filter,
         tenant=watched,
+        every_tenant=watched is None,
     )
 
 

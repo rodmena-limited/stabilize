@@ -31,6 +31,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from stabilize.dag.dynamic_parent import can_add_upstreams, is_open_dynamic_parent
+from stabilize.dag.edges import PRUNED, PRUNED_FROM, is_dead_edge
+from stabilize.dag.multi_merge import (
+    MM_CONSUMED,
+    MM_FIRINGS,
+    MM_TRIGGER,
+    has_passed,
+    is_open,
+    multi_merge_candidates,
+)
 from stabilize.dag.readiness_types import PredicatePhase, ReadinessResult
 
 if TYPE_CHECKING:
@@ -48,32 +57,9 @@ __all__ = [
     "ReadinessResult",
     "check_recursive_failures",
     "evaluate_readiness",
+    "is_dead_edge",
     "multi_merge_candidates",
 ]
-
-
-PRUNED_FROM = "_pruned_from"
-PRUNED = "_pruned"
-MM_CONSUMED = "_mm_consumed"
-MM_TRIGGER = "_mm_trigger"
-MM_FIRINGS = "_mm_firings"
-
-
-def is_dead_edge(stage: StageExecution, upstream: StageExecution) -> bool:
-    """Whether the edge from `upstream` into `stage` carries no token.
-
-    An edge is dead when the upstream split recorded this stage as one it did
-    not activate, or when the upstream was itself pruned. The `_pruned` marker
-    only counts alongside SKIPPED: a stage carrying the marker that ran anyway
-    was reached by some other live edge and does carry a token.
-    """
-    from stabilize.models.status import WorkflowStatus
-
-    pruned_from = stage.context.get(PRUNED_FROM) or ()
-    if upstream.ref_id in pruned_from:
-        return True
-
-    return bool(upstream.context.get(PRUNED)) and upstream.status == WorkflowStatus.SKIPPED
 
 
 def evaluate_readiness(
@@ -153,53 +139,44 @@ def _evaluate_and_join(
 
     Logic:
     1. If any upstream halted (TERMINAL/CANCELED/STOPPED), return SKIP
-    2. If all upstreams in CONTINUABLE_STATUSES, return READY
+    2. If all upstreams have completed, return READY
     3. Otherwise, return NOT_READY
     """
-    from stabilize.models.status import (
-        ACTIVE_STATUSES,
-        CONTINUABLE_STATUSES,
-        HALT_STATUSES,
-    )
+    return _evaluate_all(upstream_stages, "")
 
-    # Check for halted upstreams
+
+def _evaluate_all(upstream_stages: list[StageExecution], chosen: str) -> ReadinessResult:
+    """Wait for each of *upstream_stages*; *chosen* says in the reason which ones they are."""
+    from stabilize.models.status import ACTIVE_STATUSES, HALT_STATUSES
+
+    subject = f"{chosen} upstream stages".strip().capitalize()
     failed_ids = [upstream.id for upstream in upstream_stages if upstream.status in HALT_STATUSES]
-
     if failed_ids:
         return ReadinessResult(
             phase=PredicatePhase.SKIP,
-            reason=f"Upstream stages halted: {', '.join(failed_ids)}",
+            reason=f"{subject} halted: {', '.join(failed_ids)}",
             failed_upstream_ids=failed_ids,
         )
 
-    # Check if all upstreams are complete
-    active_ids: list[str] = []
-    not_complete_ids: list[str] = []
-
-    for upstream in upstream_stages:
-        if upstream.status not in CONTINUABLE_STATUSES:
-            not_complete_ids.append(upstream.id)
-            if upstream.status in ACTIVE_STATUSES:
-                active_ids.append(upstream.id)
-
-    if not not_complete_ids:
+    not_complete = [upstream for upstream in upstream_stages if not has_passed(upstream)]
+    if not not_complete:
         return ReadinessResult(
             phase=PredicatePhase.READY,
-            reason="All upstream stages complete",
+            reason=f"All {chosen} upstream stages complete".replace("  ", " "),
         )
 
-    # Upstreams not complete
+    active_ids = [u.id for u in not_complete if u.status in ACTIVE_STATUSES or is_open(u)]
     if active_ids:
         return ReadinessResult(
             phase=PredicatePhase.NOT_READY,
-            reason=f"Upstream stages still active: {', '.join(active_ids)}",
+            reason=f"{subject} still active: {', '.join(active_ids)}",
             active_upstream_ids=active_ids,
         )
 
-    # Some upstreams not complete but not active either (stuck?)
+    not_complete_ids = [upstream.id for upstream in not_complete]
     return ReadinessResult(
         phase=PredicatePhase.NOT_READY,
-        reason=f"Upstream stages not complete: {', '.join(not_complete_ids)}",
+        reason=f"{subject} not complete: {', '.join(not_complete_ids)}",
         active_upstream_ids=not_complete_ids,
     )
 
@@ -214,86 +191,18 @@ def _evaluate_or_join(
     context as '_activated_branches'. Only those upstreams are checked.
     If '_activated_branches' is not set, falls back to AND-join behavior.
     """
-    from stabilize.models.status import (
-        ACTIVE_STATUSES,
-        CONTINUABLE_STATUSES,
-        HALT_STATUSES,
-    )
-
     activated_branches: list[str] | None = stage.context.get("_activated_branches")
-
     if activated_branches is None:
-        # No activation info - fall back to AND-join
         return _evaluate_and_join(stage, upstream_stages)
 
     activated_set = set(activated_branches)
-
-    # Filter upstream stages to only activated ones
     relevant_upstreams = [u for u in upstream_stages if u.ref_id in activated_set]
-
     if not relevant_upstreams:
         return ReadinessResult(
             phase=PredicatePhase.READY,
             reason="No activated branches to wait for",
         )
-
-    # Check for halted activated upstreams
-    failed_ids = [upstream.id for upstream in relevant_upstreams if upstream.status in HALT_STATUSES]
-
-    if failed_ids:
-        return ReadinessResult(
-            phase=PredicatePhase.SKIP,
-            reason=f"Activated upstream stages halted: {', '.join(failed_ids)}",
-            failed_upstream_ids=failed_ids,
-        )
-
-    # Check if all activated upstreams are complete
-    not_complete_ids: list[str] = []
-    active_ids: list[str] = []
-
-    for upstream in relevant_upstreams:
-        if upstream.status not in CONTINUABLE_STATUSES:
-            not_complete_ids.append(upstream.id)
-            if upstream.status in ACTIVE_STATUSES:
-                active_ids.append(upstream.id)
-
-    if not not_complete_ids:
-        return ReadinessResult(
-            phase=PredicatePhase.READY,
-            reason="All activated upstream stages complete",
-        )
-
-    if active_ids:
-        return ReadinessResult(
-            phase=PredicatePhase.NOT_READY,
-            reason=f"Activated upstream stages still active: {', '.join(active_ids)}",
-            active_upstream_ids=active_ids,
-        )
-
-    return ReadinessResult(
-        phase=PredicatePhase.NOT_READY,
-        reason=f"Activated upstream stages not complete: {', '.join(not_complete_ids)}",
-        active_upstream_ids=not_complete_ids,
-    )
-
-
-def multi_merge_candidates(
-    stage: StageExecution,
-    upstream_stages: list[StageExecution],
-) -> list[str]:
-    """Live upstreams whose completion this stage has not yet fired for.
-
-    Ordered by ref_id so the firing sequence is reproducible. Only live
-    upstreams count: a pruned branch never carried a token.
-    """
-    from stabilize.models.status import CONTINUABLE_STATUSES
-
-    consumed = set(stage.context.get(MM_CONSUMED) or ())
-    return sorted(
-        u.ref_id
-        for u in upstream_stages
-        if u.status in CONTINUABLE_STATUSES and u.ref_id not in consumed and not is_dead_edge(stage, u)
-    )
+    return _evaluate_all(relevant_upstreams, "activated")
 
 
 def _evaluate_multi_merge(
@@ -323,7 +232,7 @@ def _evaluate_multi_merge(
         )
 
     fired = stage.context.get(MM_TRIGGER) or stage.context.get(MM_FIRINGS)
-    if not fired and all(u.status.is_complete for u in upstream_stages):
+    if not fired and all(u.status.is_complete and not is_open(u) for u in upstream_stages):
         return ReadinessResult(
             phase=PredicatePhase.READY,
             reason="Multi-merge: reset by a jump, and no upstream completes again",
@@ -355,7 +264,7 @@ def _evaluate_discriminator(
     BEFORE proceeding with execution. Failure to do so will cause race conditions
     where multiple upstreams can fire the discriminator simultaneously.
     """
-    from stabilize.models.status import CONTINUABLE_STATUSES, HALT_STATUSES
+    from stabilize.models.status import HALT_STATUSES
 
     join_fired = stage.context.get("_join_fired", False)
 
@@ -376,7 +285,7 @@ def _evaluate_discriminator(
 
     # Not yet fired - check if any upstream has completed
     for upstream in upstream_stages:
-        if upstream.status in CONTINUABLE_STATUSES:
+        if has_passed(upstream):
             return ReadinessResult(
                 phase=PredicatePhase.READY,
                 reason=f"Discriminator: first upstream {upstream.id} completed",
@@ -413,7 +322,7 @@ def _evaluate_n_of_m(
     BEFORE proceeding with execution. Failure to do so will cause race conditions
     where multiple upstreams can fire the N-of-M join simultaneously.
     """
-    from stabilize.models.status import CONTINUABLE_STATUSES, HALT_STATUSES
+    from stabilize.models.status import HALT_STATUSES
 
     threshold = stage.join_threshold
     if threshold <= 0:
@@ -433,7 +342,7 @@ def _evaluate_n_of_m(
     active_ids: list[str] = []
 
     for upstream in upstream_stages:
-        if upstream.status in CONTINUABLE_STATUSES:
+        if has_passed(upstream):
             completed_ids.append(upstream.id)
         elif upstream.status in HALT_STATUSES:
             failed_ids.append(upstream.id)

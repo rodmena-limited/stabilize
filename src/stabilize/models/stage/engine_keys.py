@@ -81,11 +81,14 @@ CONTROL_FLOW_KEYS = frozenset(
         "_mi_parent_ref_id",
         "_milestone_waiters",
         "_mm_consumed",
+        "_mm_due",
         "_mm_firings",
+        "_mm_open",
         "_mm_trigger",
         "_on_failure_child",
         "_on_failure_planned",
         "_parent_workflow_id",
+        "_pending_jump",
         "_pruned",
         "_pruned_from",
         "_recursion_depth",
@@ -108,6 +111,7 @@ SIGNAL_KEYS = frozenset(
 
 TASK_LIFECYCLE_KEYS = frozenset(
     {
+        "_agent_loop",
         "_displaced_request",
         "_gate_checked",
         "_paused_at",

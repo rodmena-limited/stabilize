@@ -149,7 +149,8 @@ def test_a_poll_that_arrives_before_the_last_one_has_ended_is_not_lost(
         with _started(processor):
             status = _ends(file_repository, wf, 15)
     finally:
-        events.close()
+        if backend == "postgres":
+            events.close()
     assert status == "SUCCEEDED", f"a subscriber held the worker after its commit and the workflow stayed {status}"
     assert task.runs == 4
 
@@ -232,16 +233,19 @@ def test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result(
         wf = _start(file_repository, queue)
         with _started(processor):
             assert task.began.wait(10)
+            before = len(queue.given)
             for key in list(RunTaskHandler._executing_tasks):
                 RunTaskHandler._executing_tasks[key] -= minutes * 60.0
-            assert _until(lambda: len(queue.given) > 1, 5), "the fault did not make the queue deliver twice"
+            twice = _until(lambda: len(queue.given) > before, 2)
+            assert twice and not task.done.is_set(), "the fault did not make the queue deliver twice during the run"
             queue.seeing.set()
             status = _ends(file_repository, wf, 15)
             left = queue.size()
     finally:
         queue.close()
-    assert task.runs == 2, f"the task ran {task.runs} times for two stages"
-    assert status == "SUCCEEDED", f"the task ended and the workflow stayed {status} with {left} message(s) queued"
+    assert (status, task.runs) == ("SUCCEEDED", 2), (
+        f"the task ran {task.runs} times for two stages and the workflow stayed {status} with {left} message(s) queued"
+    )
 
 
 def test_a_heartbeat_takes_the_message_up_again_after_another_delivery_handed_it_back(file_queue: Queue) -> None:
@@ -266,6 +270,16 @@ def test_a_heartbeat_takes_the_message_up_again_after_another_delivery_handed_it
     assert third is None, "the message of a running handler was delivered again after it was handed back"
 
 
+def _polls_until(queue: Any, ended: threading.Event) -> Any:
+    """The same queue; it gives this processor no message while *ended* is set."""
+
+    class Ends(type(queue)):  # type: ignore[misc]
+        def poll_many(self, limit: int, skip: Any = None) -> list[Any]:
+            return [] if ended.is_set() else list(super().poll_many(limit, skip))
+
+    return Ends(queue.connection_string, table_name=queue.table_name)
+
+
 @pytest.mark.parametrize("outcome", ["success", "failure"])
 def test_a_finished_task_stays_with_its_worker_while_the_store_is_away(
     file_repository: WorkflowStore, file_queue: Queue, outcome: str
@@ -277,13 +291,17 @@ def test_a_finished_task_stays_with_its_worker_while_the_store_is_away(
     task = Runs(ends=TaskResult.success if outcome == "success" else fails)
     real = task.execute
 
+    finished = threading.Event()
+
     def execute(s: StageExecution) -> TaskResult:
         outage.on = True
+        finished.set()
         return real(s)
 
     task.execute = execute  # type: ignore[method-assign]
     another_worker = _same_kind(file_queue)
-    processor = _processor(file_repository, file_queue, task, workers=1)
+    its_queue = _polls_until(file_queue, finished)
+    processor = _processor(file_repository, its_queue, task, workers=1)
     taken: list[Any] = []
     try:
         wf = Workflow.create(application="twice", name="twice", stages=[stage("a", "work")])
@@ -291,13 +309,15 @@ def test_a_finished_task_stays_with_its_worker_while_the_store_is_away(
         Orchestrator(file_queue, store=file_repository).start(wf)
         with _started(processor):
             assert _until(lambda: outage.failed > 0, 10)
-            end = time.monotonic() + 0.6
-            while time.monotonic() < end:
+            end = time.monotonic() + 2.0
+            while time.monotonic() < end and not taken:
                 taken.extend(m for m in [another_worker.poll_one()] if m is not None)
                 time.sleep(0.02)
             outage.on = False
-            status = _ends(file_repository, wf, 10)
+            finished.clear()
+            status = "taken" if taken else _ends(file_repository, wf, 10)
     finally:
+        its_queue.close()
         another_worker.close()
     names = [type(m).__name__ for m in taken]
     assert not taken, f"another worker was given {names} of a finished task {outage.failed} failed save(s) in"
@@ -350,6 +370,22 @@ def test_a_stopping_processor_ends_the_repeated_saves_within_its_timeout(
     took = time.monotonic() - began
     outage.on = False
     assert ended, f"a handler went on saving {took:.1f} s after a stop with a timeout of 1 s"
+
+
+def test_a_stop_with_default_options_gives_up_a_refused_save_after_five_seconds(
+    file_repository: WorkflowStore, file_queue: Queue
+) -> None:
+    outage, task = _breaks_when_done(file_repository)
+    processor = _processor(file_repository, file_queue, task)
+    _start(file_repository, file_queue)
+    processor.start()
+    assert _until(lambda: outage.failed > 0, 10)
+    began = time.monotonic()
+    processor.stop()
+    took = time.monotonic() - began
+    outage.on = False
+    assert outage.failed > 3, "the save was not repeated, so its end shows nothing"
+    assert took < 9.0, f"a stop with default options took {took:.1f} s while the store was away"
 
 
 def test_a_held_result_is_forgotten_once_no_task_waits_for_it(repository: WorkflowStore, queue: Queue) -> None:

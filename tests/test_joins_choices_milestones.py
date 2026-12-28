@@ -82,9 +82,12 @@ def test_a_milestone_status_name_is_checked_when_the_workflow_is_built(status: s
 @pytest.mark.parametrize("ref", ["present", "missing"])
 def test_a_milestone_reference_to_a_missing_stage(repository: Any, queue: Any, ref: str) -> None:
     eng = Engine(repository, queue, {})
-    milestone = "a" if ref == "present" else "zz"
-    gated = stage("g", "mark", {"a"}, milestone_ref_id=milestone, milestone_status="SUCCEEDED")
-    wf = eng.run([stage("a", "mark"), gated])
+    gated = stage("g", "mark", {"a"}, milestone_ref_id="a", milestone_status="SUCCEEDED")
+    stored = Workflow.create(application="repro", name="repro", stages=[stage("a", "mark"), gated])
+    gated.milestone_ref_id = "a" if ref == "present" else "zz"
+    repository.store(stored)
+    Orchestrator(queue, store=repository).start(stored)
+    wf = eng.drive(stored.id)
     assert ("g" in eng.mark.ran) == (ref == "present"), show(wf, eng)
 
 
@@ -346,9 +349,13 @@ def test_a_gated_stage_follows_a_milestone_that_joins_a_halted_branch(
             stage("gated", "mark", milestone_ref_id="ticket", milestone_status="SUCCEEDED"),
         ]
     )
-    assert wf.status == S.SUCCEEDED, show(wf, eng)
-    assert by_ref(wf, "ticket").status == (S.SUCCEEDED if reached else S.NOT_STARTED), show(wf, eng)
-    assert by_ref(wf, "gated").status == (S.SUCCEEDED if reached else S.SKIPPED), show(wf, eng)
+    missed = join == "N_OF_M"
+    waits = S.TERMINAL if missed else S.NOT_STARTED
+    assert wf.status == (S.TERMINAL if missed else S.SUCCEEDED), show(wf, eng)
+    assert by_ref(wf, "ticket").status == (S.SUCCEEDED if reached else waits), show(wf, eng)
+    if not missed:
+        assert by_ref(wf, "gated").status == (S.SUCCEEDED if reached else S.SKIPPED), show(wf, eng)
+    assert ("gated" in eng.mark.ran) == reached
 
 
 @pytest.mark.parametrize("milestone", ["ticket", "breaks"])

@@ -4,6 +4,8 @@ import os
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from stabilize import PythonTask, StageExecution, TaskExecution, WorkflowStatus
 
 
@@ -90,6 +92,10 @@ RESULT = {"sum": sum(numbers), "count": len(numbers)}
 
 class TestPythonTaskScriptFile:
     """Test script file execution."""
+
+    @pytest.fixture(autouse=True)
+    def _script_directories(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("STABILIZE_TASK_FILE_ROOTS", f"{tempfile.gettempdir()}:/nonexistent")
 
     def test_script_file(self) -> None:
         """Test executing a script file."""

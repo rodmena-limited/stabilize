@@ -67,7 +67,16 @@ The last row varies by two or three between runs, because the processor does som
 on a timer and that work falls into some runs. With PostgreSQL 95 ms away, 50 round
 trips are about 4.8 s a stage and 107 are about 10 s.
 
-``STABILIZE_PG_PIPELINE=0`` (``false``, ``no`` and ``off`` work too) makes the engine
+Sending ``BEGIN`` together with the first statement costs CPU time in psycopg's pure-Python
+implementation. Next to the database that is more than the saved round trip is worth: 0.40.0 and
+0.41.0 used about 10 % more CPU time a workflow there than 0.38.0. From 0.42.0 the engine times
+``SELECT 1`` on each new connection of that implementation. Where an answer arrives within 0.3 ms,
+``BEGIN`` goes out on its own again, unless the transaction also has to set a tenant, which saves a
+second round trip. Loading a stage or a workflow stays one round trip at any distance. The table
+above holds for a server that is further away and for psycopg's C implementation.
+
+``STABILIZE_PG_PIPELINE=1`` sends them together at any distance. ``STABILIZE_PG_PIPELINE=0``
+(``false``, ``no`` and ``off`` work too) makes the engine
 send each statement in a round trip of its own, as 0.39.0 does. The engine does the same
 without being told where psycopg or libpq has no pipeline mode (psycopg before 3.1, libpq
 before 14), and on a connection where your ``PoolOptions(configure=...)`` set

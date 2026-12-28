@@ -19,6 +19,11 @@ SWITCH = "STABILIZE_PG_PIPELINE"
 ONE = PoolOptions(min_size=1, max_size=1)
 
 
+@pytest.fixture(autouse=True)
+def framed_at_any_distance(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(SWITCH, "1")
+
+
 def _store(url: str, tenant: str = "", options: PoolOptions = ONE) -> Any:
     from stabilize.persistence.postgres import PostgresWorkflowStore
 
@@ -292,3 +297,60 @@ def test_a_load_whose_arm_is_refused_returns_no_rows(hostile: tuple[Any, Host]) 
     with store._borrow() as conn:
         assert (_status(conn), conn.autocommit) == ("IDLE", False), "a refused load left the connection changed"
     assert store.retrieve(workflow.id).id == workflow.id
+
+
+@pytest.mark.parametrize(
+    ("switch", "near", "framed"),
+    [
+        (None, 60.0, False),
+        ("auto", 60.0, False),
+        (None, 0.0, True),
+        ("1", 60.0, True),
+        ("0", 0.0, False),
+    ],
+    ids=["near", "auto-near", "far", "on-near", "off-far"],
+)
+def test_the_distance_to_the_server_decides_unless_the_switch_is_set(
+    single_db: str, monkeypatch: pytest.MonkeyPatch, switch: str | None, near: float, framed: bool
+) -> None:
+    from stabilize.persistence import framing
+
+    if psycopg.pq.__impl__ != "python":
+        pytest.skip("the C implementation is framed at any distance")
+    if switch is None:
+        monkeypatch.delenv(SWITCH)
+    else:
+        monkeypatch.setenv(SWITCH, switch)
+    monkeypatch.setattr(framing, "NEAR_SECONDS", near)
+    store = _store(single_db)
+    try:
+        with store._borrow() as conn:
+            conn.execute("SELECT 1")
+            conn.commit()
+        with store._borrow() as conn:
+            assert conn.autocommit is False, "measuring the distance left the connection in autocommit mode"
+            assert conn.execute("SELECT 1 AS one").fetchone()["one"] == 1
+            assert _status(conn) == "INTRANS"
+            assert conn.autocommit is framed
+            conn.commit()
+            assert (_status(conn), conn.autocommit) == ("IDLE", False)
+    finally:
+        store.close()
+
+
+def test_a_start_that_carries_the_tenant_is_framed_on_a_near_server(
+    tenancy_db: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from stabilize.persistence import framing
+
+    monkeypatch.delenv(SWITCH)
+    monkeypatch.setattr(framing, "NEAR_SECONDS", 60.0)
+    store = _store(tenancy_db, "acme")
+    try:
+        for _ in range(2):
+            with store._borrow() as conn:
+                conn.execute("SELECT 1")
+                assert conn.autocommit is True
+                conn.commit()
+    finally:
+        store.close()

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from stabilize import HTTPTask, WorkflowStatus
 from stabilize.tasks.http.utils import guess_content_type
 
@@ -65,8 +67,11 @@ class TestErrorHandling:
 
         assert result.status == WorkflowStatus.TERMINAL
 
-    def test_file_not_found_upload(self, task: HTTPTask, stage: MagicMock, http_server: str) -> None:
+    def test_file_not_found_upload(
+        self, task: HTTPTask, stage: MagicMock, http_server: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Test error when upload file doesn't exist."""
+        monkeypatch.setenv("STABILIZE_TASK_FILE_ROOTS", "/nonexistent")
         stage.context = {
             "url": f"{http_server}/upload",
             "method": "POST",

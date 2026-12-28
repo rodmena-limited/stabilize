@@ -97,8 +97,10 @@ def test_a_join_that_waits_behind_a_halted_branch_does_not_keep_the_workflow_ope
         file_queue.push(RestartStage(**_ids(wid), stage_id=by_ref(wf, "c").id))
         wf = engine.drive(wid, timeout=8)
     assert by_ref(wf, "c").status == S.SUCCEEDED, show(wf, engine)
-    assert by_ref(wf, "join").status == S.NOT_STARTED, show(wf, engine)
-    assert wf.status == ENDS[end], show(wf, engine)
+    missed = join == "N_OF_M" and end != "restarted"
+    assert by_ref(wf, "join").status == (S.TERMINAL if missed else S.NOT_STARTED), show(wf, engine)
+    assert by_ref(wf, "last").status == S.NOT_STARTED, show(wf, engine)
+    assert wf.status == (S.TERMINAL if missed else ENDS[end]), show(wf, engine)
 
 
 @pytest.mark.parametrize("join", ["AND", "N_OF_M", "DISCRIMINATOR", "MULTI_MERGE"])

@@ -178,6 +178,7 @@ class RunTaskSavingMixin:
                 message,
                 self.txn_helper,
                 self._get_backoff_period,
+                self.event_recorder,
             )
 
         what = f"processing result for task {task_id}"

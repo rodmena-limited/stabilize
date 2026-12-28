@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from stabilize.persistence.tenancy import TenancyModeChanged
 from stabilize.queue.processor.bulkhead_claim import saturated_types
+from stabilize.queue.processor.poll_failures import PollFailures
 
 if TYPE_CHECKING:
     from datetime import timedelta
@@ -171,6 +172,7 @@ class PollLoopMixin:
         last_dlq_check = time.monotonic()
         sample_interval = getattr(self.config, "metrics_sample_interval_seconds", 0.0)
         last_sample = time.monotonic()
+        failures = PollFailures(poll_interval)
 
         while self._running:
             try:
@@ -194,18 +196,19 @@ class PollLoopMixin:
                     except BaseException:
                         self._abandon(polled[index + 1 :])
                         raise
+                failures.succeeded()
                 if len(polled) < free:
                     self._idle_timed_out = not self._wake.wait(self._idle_seconds())
 
             except TenancyModeChanged as e:
                 self._latch(e)
                 break
-            except Exception:
-                logger.exception("Error in poll loop")
+            except Exception as error:
+                wait = failures.failed(error)
                 if self.config.stop_on_error:
                     self._running = False
                     break
-                self._stop_event.wait(poll_interval)
+                self._stop_event.wait(wait)
 
     def _abandon(self, messages: list[Message]) -> None:
         if not messages:

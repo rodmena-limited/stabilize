@@ -1,0 +1,2 @@
+tests/test_recovery_reads_per_tenant.py
+tests/test_poll_failures.py::test_a_long_poll_interval_is_not_made_shorter

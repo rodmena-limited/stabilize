@@ -156,11 +156,13 @@ class WakeListener:
         import psycopg
 
         from stabilize.persistence.connection import engine_application_name
+        from stabilize.persistence.network_options import network_options
 
         options = getattr(self._queue, "_pool_options", None)
         kwargs = dict(getattr(options, "connect_kwargs", None) or {})
         for name in ("row_factory", "options", "application_name", "autocommit"):
             kwargs.pop(name, None)
+        kwargs |= network_options(kwargs, self._queue.connection_string)
         base = engine_application_name()[: 63 - len(LISTENER_APPLICATION_SUFFIX)]
         return psycopg.connect(
             self._queue.connection_string,

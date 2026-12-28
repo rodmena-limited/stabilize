@@ -29,6 +29,7 @@ def captured_ssh(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     import stabilize.tasks.ssh as ssh_module
 
     monkeypatch.setattr(ssh_module.subprocess, "run", fake_run)
+    monkeypatch.setenv("STABILIZE_TASK_PRIVATE_HOSTS", "server.example.com")
     return calls
 
 

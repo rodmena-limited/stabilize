@@ -127,6 +127,7 @@ class WorkflowLauncher:
             trigger=trigger,
             pipeline_config_id=config.get("id"),
             pipeline_config=config,
+            context=dict(config.get("context") or {}),
         )
 
         # Set additional properties

@@ -370,10 +370,11 @@ timer due tomorrow.
 When the store is unavailable at the moment a task ends (for example a statement
 timeout or a pool timeout while saving), the worker keeps the message and saves again,
 after 0.05 s at first and at most 2 s apart. It goes on for as long as the lock on the
-message may still hold. A ``process_all(timeout=...)`` ends this with its budget, and
-``processor.stop(timeout=...)`` ends it with its timeout. A result that still could not
-be saved is held in the memory of the process, and the redelivery saves it without
-executing the task again. Up to 0.41.0 the first failed save gave the message back, and
+message may still hold. A ``process_all(timeout=...)`` ends this with its budget.
+``processor.stop()`` ends it after five seconds, or with its ``timeout`` when that is
+shorter. A result that still could not be saved is held in the memory of the process, and
+a redelivery to this process saves it without executing the task again. When the process
+has ended, another one executes the task again. Up to 0.41.0 the first failed save gave the message back, and
 another worker could execute the task a second time.
 
 ``process_one()`` renews the message lease while the handler runs, with the same

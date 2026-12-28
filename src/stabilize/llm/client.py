@@ -93,6 +93,7 @@ class LLMClient:
             self.base_url = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
         else:
             self.base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+        self.opener: urllib.request.OpenerDirector | None = None
 
     def chat(
         self,
@@ -175,12 +176,12 @@ class LLMClient:
 
     def _post(self, url: str, payload: dict[str, Any]) -> dict[str, Any]:
         body = json.dumps(payload).encode("utf-8")
-        headers = {"Content-Type": "application/json"}
+        request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
         if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
-        request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            request.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
+        send = urllib.request.urlopen if self.opener is None else self.opener.open
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with send(request, timeout=self.timeout) as response:
                 parsed: dict[str, Any] = json.loads(response.read().decode("utf-8"))
                 return parsed
         except urllib.error.HTTPError as e:

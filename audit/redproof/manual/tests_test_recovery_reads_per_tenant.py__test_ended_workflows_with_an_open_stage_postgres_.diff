@@ -1,0 +1,15 @@
+test-id: tests/test_recovery_reads_per_tenant.py::test_ended_workflows_with_an_open_stage[postgres]
+--- a/src/stabilize/persistence/postgres/workflow_ops.py
++++ b/src/stabilize/persistence/postgres/workflow_ops.py
+@@ -94,9 +94,9 @@
+         with self._borrow() as conn, conn.cursor() as cur:
+             cur.execute(
+                 "WITH open_stages AS MATERIALIZED (SELECT DISTINCT execution_id FROM stage_executions "
+-                "WHERE stabilize_tenant = %(tenant)s AND status = ANY(%(open)s)) "
++                "WHERE status = ANY(%(open)s)) "
+                 "SELECT e.id FROM open_stages o JOIN pipeline_executions e ON e.id = o.execution_id "
+-                "WHERE e.stabilize_tenant = %(tenant)s AND e.status = ANY(%(ended)s) "
++                "WHERE e.status = ANY(%(ended)s) "
+                 "AND e.end_time >= %(since)s AND (e.queue_table = %(queue_table)s "
+                 "OR (%(own_default)s AND e.queue_table IS NULL)) "
+                 "AND (%(after_id)s::text IS NULL OR e.id > %(after_id)s) ORDER BY e.id LIMIT %(limit)s",

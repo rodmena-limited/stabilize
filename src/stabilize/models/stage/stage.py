@@ -48,6 +48,13 @@ _IN_PROGRESS = frozenset(
 )
 
 
+def _seen_by_parent(child: StageExecution) -> WorkflowStatus:
+    """The status of a child; a multi-merge child that can still run again counts as running."""
+    from stabilize.dag.multi_merge import is_open
+
+    return WorkflowStatus.RUNNING if is_open(child) else child.status
+
+
 def _after_stage_outcome(statuses: list[WorkflowStatus]) -> WorkflowStatus | None:
     """What the after-stages decide for their parent: a halt, RUNNING while one is in progress, else None."""
     for halted in (WorkflowStatus.TERMINAL, WorkflowStatus.STOPPED, WorkflowStatus.CANCELED):
@@ -284,9 +291,9 @@ class StageExecution(StageNavigationMixin):
         doesn't report SUCCEEDED while after-stages are still running.
         """
         # Collect statuses from all components
-        before_stage_statuses = [s.status for s in self.before_stages()]
+        before_stage_statuses = [_seen_by_parent(s) for s in self.before_stages()]
         task_statuses = [t.status for t in self.tasks]
-        after_stage_statuses = [s.status for s in self.after_stages()]
+        after_stage_statuses = [_seen_by_parent(s) for s in self.after_stages()]
 
         # Core statuses (before-stages + tasks) determine the main outcome
         core_statuses = before_stage_statuses + task_statuses

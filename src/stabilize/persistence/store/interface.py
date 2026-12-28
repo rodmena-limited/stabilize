@@ -365,8 +365,11 @@ class WorkflowStore(SignalStoreDefaults, MaintenanceDefaults, QueryDefaults, Dec
 
     # ========== Optional Methods ==========
 
-    def is_healthy(self) -> bool:
-        """Check if the repository is healthy.
+    def is_healthy(self, timeout: float | None = None) -> bool:
+        """Whether the store can do its work: it answers in time, accepts writes and has room for them.
+
+        Args:
+            timeout: Seconds to wait for the answer; None for the store's default
 
         Returns:
             True if healthy

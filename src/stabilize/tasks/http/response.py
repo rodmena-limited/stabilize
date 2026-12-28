@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
-import os
 from http.client import HTTPException
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -25,6 +24,7 @@ from stabilize.tasks.http.failure import (
 )
 from stabilize.tasks.http.utils import decode_body, format_error, get_charset
 from stabilize.tasks.result import TaskResult
+from stabilize.tasks.secret_values import masked
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -40,6 +40,8 @@ def process_response(
     elapsed_ms: int,
     continue_on_failure: bool,
     body_read: Callable[[], None] | None = None,
+    save_to: str | None = None,
+    hidden: list[str] | None = None,
 ) -> TaskResult:
     """Process HTTP response and build TaskResult.
 
@@ -50,6 +52,8 @@ def process_response(
         elapsed_ms: Request duration in milliseconds
         continue_on_failure: Whether to return failed_continue on error
         body_read: Called once the body has been read to its end
+        save_to: The checked path that the body is written to
+        hidden: Texts to mask in the URL
 
     Returns:
         TaskResult with response data or error
@@ -77,10 +81,10 @@ def process_response(
         content_length = 0  # malformed header must not crash response handling
 
     # Get final URL (after redirects)
-    final_url = redact_userinfo(response_obj.geturl() if hasattr(response_obj, "geturl") else url)
+    reached = response_obj.geturl() if hasattr(response_obj, "geturl") else url
+    final_url = redact_userinfo(masked(reached, hidden or []))
 
     # Download to file or read body
-    download_to = context.get("download_to")
     max_size = context.get("max_response_size", DEFAULT_MAX_RESPONSE_SIZE)
     parse_json = context.get("parse_json", False)
 
@@ -88,12 +92,9 @@ def process_response(
     body_json: dict[str, Any] | list[Any] | None = None
 
     try:
-        if download_to:
-            if ".." in download_to:
-                raise ValueError(f"Path traversal blocked in download_to: {download_to}")
-            resolved = os.path.realpath(download_to)
+        if save_to:
             bytes_written = 0
-            with Path(resolved).open("wb") as f:
+            with Path(save_to).open("wb") as f:
                 while chunk := response_obj.read(CHUNK_SIZE):
                     bytes_written += len(chunk)
                     if bytes_written > max_size:
@@ -102,7 +103,7 @@ def process_response(
             require_complete(response_obj, bytes_written)
             if body_read is not None:
                 body_read()
-            body = download_to
+            body = context.get("download_to") or save_to
             content_length = bytes_written
         else:
             body_bytes = response_obj.read(max_size + 1)

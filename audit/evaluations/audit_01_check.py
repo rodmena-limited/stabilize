@@ -6,6 +6,7 @@ Usage:
 
 Register: expect/audit_01*.register, one line for each result id:
   id|result on published 0.41.0|result on this checkout|text the FAIL line on 0.41.0 has to contain
+A result of RACE stands for PASS or FAIL: the probe races threads, and the order is not the same in each run.
 
 Exit code 0 when every id prints the registered result and no unregistered id appears.
 """
@@ -64,7 +65,7 @@ def main() -> int:
     for fid, (published, checkout, marker) in register.items():
         want = published if column == "published" else checkout
         got, detail = seen.pop(fid, ("ABSENT", ""))
-        if got != want:
+        if got != want and not (want == "RACE" and got in {"PASS", "FAIL"}):
             bad.append(f"{fid}: registered {want}, printed {got} {detail}")
         elif column == "published" and got == "FAIL" and marker not in detail:
             bad.append(f"{fid}: FAIL without the registered text {marker!r}: {detail}")

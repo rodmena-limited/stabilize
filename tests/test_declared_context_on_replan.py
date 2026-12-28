@@ -123,6 +123,7 @@ def test_a_restarted_ssh_stage_connects_to_the_host_and_user_it_declared(
         return subprocess.CompletedProcess(cmd, 1 if len(targets) == 1 else 0, stdout="", stderr="")
 
     monkeypatch.setattr(ssh_module.subprocess, "run", fake_run)
+    monkeypatch.setenv("STABILIZE_TASK_PRIVATE_HOSTS", "own.example")
     Upstream.outputs = {"host": "upstream.example", "user": "upstream"}
 
     finished = _fail_then_restart(

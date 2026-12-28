@@ -6,7 +6,14 @@ pipeline. The transaction is an explicit one: it ends at ``commit()`` or ``rollb
 connection out of autocommit mode again. ``read_together`` sends the arm and several SELECTs in one
 pipeline without a BEGIN; PostgreSQL runs the statements before one Sync as one implicit transaction.
 
-STABILIZE_PG_PIPELINE set to 0, false, no or off switches both off.
+Framing a transaction start saves a round trip and costs CPU time in the Python implementation of
+psycopg. ``measure_distance`` therefore times a round trip on each new connection of that implementation.
+On a connection whose round trip takes less than ``NEAR_SECONDS``, a transaction start without an arm is
+not framed. A start with an arm saves two round trips and is framed at any distance, and so is
+``read_together``.
+
+STABILIZE_PG_PIPELINE set to 0, false, no or off switches both off, and any other value except ``auto``
+frames at any distance. Unset and ``auto`` decide by the measured round trip.
 """
 
 from __future__ import annotations
@@ -14,6 +21,7 @@ from __future__ import annotations
 import functools
 import logging
 import os
+import time
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
@@ -39,6 +47,10 @@ logger = logging.getLogger(__name__)
 
 PIPELINE_ENV = "STABILIZE_PG_PIPELINE"
 OFF_VALUES = frozenset({"0", "false", "no", "off"})
+AUTO = "auto"
+NEAR_SECONDS = 0.0003
+FAR_SECONDS = 0.003
+MEASUREMENTS = 5
 BEGIN = b"BEGIN"
 
 _RAW_EXECUTE: Any = psycopg.Cursor.execute if psycopg is not None else None
@@ -55,12 +67,48 @@ def _pipeline_off(pgconn: Any) -> bool:
     return _PIPELINE_OFF is None or bool(pgconn.pipeline_status == _PIPELINE_OFF)
 
 
+def _setting() -> str:
+    return os.environ.get(PIPELINE_ENV, AUTO).strip().lower() or AUTO
+
+
 def pipeline_enabled() -> bool:
-    return os.environ.get(PIPELINE_ENV, "1").strip().lower() not in OFF_VALUES
+    return _setting() not in OFF_VALUES
+
+
+def measure_distance(conn: Any) -> None:
+    """Record on *conn*, a new connection, whether its server answers within ``NEAR_SECONDS``.
+
+    Sends ``SELECT 1`` until an answer arrives within that time, one takes longer than ``FAR_SECONDS``,
+    or ``MEASUREMENTS`` answers have arrived. Does nothing with psycopg's C implementation or with a
+    setting that decides without the distance.
+    """
+    if psycopg is None or psycopg.pq.__impl__ != "python" or _setting() != AUTO or not pipeline_supported():
+        return
+    autocommit = conn.autocommit
+    conn.autocommit = True
+    try:
+        with psycopg.Cursor(conn) as cursor:
+            for _ in range(MEASUREMENTS):
+                begun = time.perf_counter()
+                _RAW_EXECUTE(cursor, b"SELECT 1", prepare=False)
+                taken = time.perf_counter() - begun
+                conn._stabilize_near = taken < NEAR_SECONDS
+                if conn._stabilize_near or taken > FAR_SECONDS:
+                    return
+    finally:
+        if not conn.closed:
+            conn.autocommit = autocommit
+
+
+def start_pays(conn: Any) -> bool:
+    """Whether framing the next transaction start on *conn* saves more than it costs."""
+    if _setting() != AUTO or not getattr(conn, "_stabilize_near", False):
+        return True
+    return arm_statement(*conn._stabilize_parts) is not None
 
 
 def can_frame(conn: Any) -> bool:
-    """Whether the next statement on *conn* may start its transaction framed."""
+    """Whether the next statement on *conn* can be sent in a pipeline with its transaction start."""
     if getattr(conn, "_stabilize_parts", None) is None or not getattr(conn, "_stabilize_frames", False):
         return False
     if not (pipeline_enabled() and pipeline_supported()):
@@ -128,7 +176,8 @@ def _arm_outcome(conn: Any, arm_cursor: Any, parts: tuple[Any, Any, Any], exc: B
 def transaction_start(conn: Any) -> Iterator[None]:
     """Send BEGIN, the arm when due and the statement executed inside the block together.
 
-    The caller has checked ``can_frame``. The statement's results are on its cursor when the block ends.
+    The caller has checked ``can_frame`` and ``start_pays``. The statement's results are on its cursor
+    when the block ends.
     An arm that fails or refuses raises the engine's error after the transaction is rolled back, whatever
     the statement did.
     """

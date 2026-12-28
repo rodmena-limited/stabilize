@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from stabilize.models.failure import error_in
 from stabilize.models.status import WorkflowStatus
@@ -18,6 +18,7 @@ from stabilize.monitor.models import (
     format_duration,
 )
 from stabilize.persistence.columns import select_list
+from stabilize.persistence.tenancy import EVERY_TENANT, TenantContextError, bound_tenant
 
 _PG_PIPELINE = select_list("pipeline_executions", "postgres")
 _PG_STAGE = select_list("stage_executions", "postgres")
@@ -55,7 +56,16 @@ __all__ = [
 
 
 class MonitorDataFetcher:
-    """Fetches monitoring data from the database."""
+    """Fetches monitoring data from the database.
+
+    It reads the rows of one tenant: *tenant*, or the tenant of *store* when none is given. With
+    *every_tenant* it reads the rows of all tenants. That view needs a store without a tenant, or with
+    ``tenant="all-tenants"`` in tenancy mode.
+
+    Raises:
+        TenantContextError: The caller asks for another tenant than the one *store* is bound to, or for all
+        ValueError: The caller gives a tenant and asks for all of them
+    """
 
     def __init__(
         self,
@@ -63,11 +73,21 @@ class MonitorDataFetcher:
         queue: Queue | None = None,
         stuck_threshold_seconds: int = 300,
         tenant: str | None = None,
+        *,
+        every_tenant: bool = False,
     ) -> None:
+        if every_tenant and tenant is not None:
+            raise ValueError("tenant and every_tenant exclude each other")
+        bound = bound_tenant(store)
+        if bound and (every_tenant or tenant not in (None, bound)):
+            raise TenantContextError(
+                f"the store is bound to tenant {bound!r} and the monitor shows this tenant only; the view of all "
+                f"tenants needs a store without a tenant, or with tenant={EVERY_TENANT!r} in tenancy mode"
+            )
         self.store = store
         self.queue = queue
         self.stuck_threshold_seconds = stuck_threshold_seconds
-        self.tenant = tenant
+        self.tenant = None if every_tenant else (tenant if tenant is not None else str(getattr(store, "tenant", "")))
 
     def _pg_tenant(self) -> tuple[str, dict[str, Any]]:
         if self.tenant is None:
@@ -125,7 +145,7 @@ class MonitorDataFetcher:
 
         if hasattr(self.store, "_pool"):
             # PostgreSQL
-            with self.store._pool.connection() as conn, conn.cursor() as cur:
+            with cast("Any", self.store)._borrow() as conn, conn.cursor() as cur:
                 # Build Query
                 query, params = self._build_workflow_query(app_filter, limit, status_filter, dialect="postgres")
                 cur.execute(query, params)

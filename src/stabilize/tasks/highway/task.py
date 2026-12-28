@@ -20,11 +20,13 @@ import urllib.request
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
+from stabilize.models.stage.planned_digests import own_value
 from stabilize.models.status import WorkflowStatus
 from stabilize.tasks.highway.config import HighwayConfig
-from stabilize.tasks.http.request import own_value
 from stabilize.tasks.interface import RetryableTask
 from stabilize.tasks.result import TaskResult
+from stabilize.tasks.stage_endpoint import stage_opener
+from stabilize.tasks.worker_policy import GuardedTask, NotAllowedError
 
 if TYPE_CHECKING:
     from stabilize.models.stage import StageExecution
@@ -55,7 +57,7 @@ def is_retryable_status(code: int) -> bool:
     return code in (408, 429) or code >= 500
 
 
-class HighwayTask(RetryableTask):
+class HighwayTask(GuardedTask, RetryableTask):
     """Execute workflows on Highway Workflow Engine.
 
     This task implements Black Box execution with Glass Box observability:
@@ -72,7 +74,9 @@ class HighwayTask(RetryableTask):
     Stage Context Inputs:
         highway_workflow_definition: dict - Highway JSON workflow (required)
         highway_inputs: dict - Workflow inputs (optional)
-        highway_api_endpoint: str - Override API endpoint (optional)
+        highway_api_endpoint: str - Override API endpoint (optional). Another server than the worker's
+            needs a highway_api_key of the stage, and one with a private address has to be listed by the
+            worker in STABILIZE_TASK_PRIVATE_HOSTS
         highway_api_key: str - Override API key (optional)
 
     Stage Context Outputs (during execution):
@@ -129,7 +133,7 @@ class HighwayTask(RetryableTask):
         if not run_id:
             return None
         config = HighwayConfig.from_stage_context(stage.context)
-        if config.validate():
+        if config.validate() or self._endpoint_refusal(config):
             return None
         result = self._poll_workflow(run_id, stage, config)
         return None if result.status == WorkflowStatus.RUNNING else result
@@ -154,6 +158,10 @@ class HighwayTask(RetryableTask):
         if errors:
             return TaskResult.terminal(error="; ".join(errors))
 
+        refused = self._endpoint_refusal(config)
+        if refused:
+            return TaskResult.terminal(error=refused)
+
         # Log config for debugging (helps diagnose endpoint/key issues)
         logger.info(
             "Highway config: endpoint=%s, api_key=%s",
@@ -168,6 +176,25 @@ class HighwayTask(RetryableTask):
 
         # Phase 2: Poll status (Black Box - just check if done)
         return self._poll_workflow(run_id, stage, config)
+
+    def _endpoint_refusal(self, config: HighwayConfig) -> str | None:
+        """Why this worker does not connect to the endpoint of the stage, or None when it does."""
+        if not config.named_by_stage:
+            return None
+        try:
+            stage_opener(self.worker_policy(), "highway_api_endpoint", config.api_endpoint)
+        except NotAllowedError as error:
+            return str(error)
+        except urllib.error.URLError:
+            logger.warning("The host of the Highway endpoint %s cannot be resolved now", config.api_endpoint)
+        return None
+
+    def _open(self, request: urllib.request.Request, config: HighwayConfig) -> Any:
+        request.add_unredirected_header("Authorization", f"Bearer {config.api_key}")
+        if not config.named_by_stage:
+            return urllib.request.urlopen(request, timeout=30)
+        opener = stage_opener(self.worker_policy(), "highway_api_endpoint", config.api_endpoint)
+        return opener.open(request, timeout=30)
 
     def _submit_workflow(
         self,
@@ -226,14 +253,13 @@ class HighwayTask(RetryableTask):
                 url,
                 data=json.dumps(payload).encode("utf-8"),
                 headers={
-                    "Authorization": f"Bearer {config.api_key}",
                     "Content-Type": "application/json",
                     "X-Idempotency-Key": idempotency_key,
                 },
                 method="POST",
             )
 
-            with urllib.request.urlopen(req, timeout=30) as response:
+            with self._open(req, config) as response:
                 response_data = json.loads(response.read().decode("utf-8"))
 
             # Extract run_id from response
@@ -347,15 +373,9 @@ class HighwayTask(RetryableTask):
         url = f"{config.api_endpoint.rstrip('/')}/api/v1/workflows/{run_id}"
 
         try:
-            req = urllib.request.Request(
-                url,
-                headers={
-                    "Authorization": f"Bearer {config.api_key}",
-                },
-                method="GET",
-            )
+            req = urllib.request.Request(url, method="GET")
 
-            with urllib.request.urlopen(req, timeout=30) as response:
+            with self._open(req, config) as response:
                 response_data = json.loads(response.read().decode("utf-8"))
 
             # Extract status from response

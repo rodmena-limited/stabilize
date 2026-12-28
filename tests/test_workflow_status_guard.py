@@ -44,6 +44,7 @@ def _complete(stack: Stack, workflow_id: str, n: int) -> None:
 def test_handlers_completing_one_workflow_at_once_complete_it_once(stack: Stack, handlers: int) -> None:
     workflow = one_stage_workflow()
     workflow.pipeline_config_id = f"cfg-{workflow.id}"
+    workflow.start_time = 1
     set_statuses(workflow, WorkflowStatus.RUNNING, WorkflowStatus.SUCCEEDED)
     stack.store.store(workflow)
     method = "retrieve_to_complete" if hasattr(stack.store, "retrieve_to_complete") else "retrieve"

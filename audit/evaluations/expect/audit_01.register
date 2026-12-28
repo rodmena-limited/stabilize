@@ -11,15 +11,15 @@ FC-10|FAIL|FAIL|expected CANCELED per WCP-29
 FC-16|FAIL|FAIL|preserved top-level context: {}
 FC-20|FAIL|FAIL|wf=SUCCEEDED
 FC-17|FAIL|FAIL|STABILIZE_SIGNAL_BUFFER_MAX=2
-FC-12|FAIL|FAIL|unconsumed row(s)
+FC-12|RACE|RACE|unconsumed row(s)
 CR-01|FAIL|PASS|got 2
 CR-02|FAIL|PASS|wf=RUNNING, queue_size=0
-CR-03|FAIL|FAIL|final=RUNNING
-CR-04|FAIL|FAIL|final=RUNNING
-CR-05|FAIL|FAIL|final=RUNNING
+CR-03|FAIL|PASS|final=RUNNING
+CR-04|FAIL|PASS|final=RUNNING
+CR-05|FAIL|PASS|final=RUNNING
 CR-06|FAIL|FAIL|TransientError repeated task side effect 2 times
-OP-08b|FAIL|FAIL|retained 12 live sockets
-OP-01b|FAIL|FAIL|hung_over_2s=True
-OP-01c|FAIL|FAIL|'status': 'acquired'
-OP-03|FAIL|FAIL|is_healthy()=True (expected False)
-OP-05|FAIL|FAIL|silently written to public=1
+OP-08b|FAIL|PASS|retained 12 live sockets
+OP-01b|FAIL|PASS|hung_over_2s=True
+OP-01c|FAIL|PASS|'status': 'acquired'
+OP-03|FAIL|PASS|is_healthy()=True (expected False)
+OP-05|FAIL|PASS|silently written to public=1

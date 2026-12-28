@@ -30,6 +30,8 @@ class MultiInstanceConfig:
         instance_type: The stage type dynamic instances are created with; a
             StageDefinitionBuilder registered for it supplies their tasks.
         max_concurrency: How many instances hold a slot at once (0 means no limit).
+        instance_name_prefix: What the name of an instance created at run time starts with (WCP-14).
+        item_context_key: The key under which such an instance receives its item.
     """
 
     count: int = 0
@@ -41,6 +43,8 @@ class MultiInstanceConfig:
     cancel_remaining: bool = False
     instance_type: str = ""
     max_concurrency: int = 0
+    instance_name_prefix: str = ""
+    item_context_key: str = "item"
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to dictionary."""
@@ -54,6 +58,8 @@ class MultiInstanceConfig:
             "cancel_remaining": self.cancel_remaining,
             "instance_type": self.instance_type,
             "max_concurrency": self.max_concurrency,
+            "instance_name_prefix": self.instance_name_prefix,
+            "item_context_key": self.item_context_key,
         }
 
     @classmethod
@@ -69,4 +75,6 @@ class MultiInstanceConfig:
             cancel_remaining=data.get("cancel_remaining", False),
             instance_type=str(data.get("instance_type", "") or ""),
             max_concurrency=int(data.get("max_concurrency", 0) or 0),
+            instance_name_prefix=str(data.get("instance_name_prefix", "") or ""),
+            item_context_key=str(data.get("item_context_key", "") or "item"),
         )

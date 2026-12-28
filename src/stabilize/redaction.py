@@ -4,7 +4,21 @@ from __future__ import annotations
 
 import re
 
-_KV_SECRET_RE = re.compile(r"(?i)\b(password|passfile|sslpassword)\s*=\s*('(?:[^'\\]|\\.)*'|\S*)")
+_MASKED_KEYWORDS = "password|passfile|sslpassword|oauth_client_secret|scram_client_key|scram_server_key"
+_KEYWORDS = (
+    _MASKED_KEYWORDS + "|host|hostaddr|port|dbname|user|require_auth|channel_binding|connect_timeout|client_encoding"
+    "|options|application_name|fallback_application_name|keepalives|keepalives_idle|keepalives_interval"
+    "|keepalives_count|tcp_user_timeout|replication|gssencmode|sslmode|requiressl|sslnegotiation|sslcompression"
+    "|sslcert|sslkey|sslkeylogfile|sslcertmode|sslrootcert|sslcrl|sslcrldir|sslsni|requirepeer"
+    "|ssl_min_protocol_version|ssl_max_protocol_version|min_protocol_version|max_protocol_version|krbsrvname|gsslib"
+    "|gssdelegation|service|servicefile|target_session_attrs|load_balance_hosts|oauth_issuer|oauth_client_id"
+    "|oauth_scope"
+)
+_VALUE = r"(?:'(?:[^'\\]|\\.)*'|(?!')(?:\\.|[^\s\\])*)"
+_SECRET_RE = re.compile(rf"(?i)\b({_MASKED_KEYWORDS})\s*=\s*")
+_VALUE_RE = re.compile(rf"(?s){_VALUE}")
+_REST_RE = re.compile(rf"(?is)(?:\s+(?:{_KEYWORDS})\s*=\s*{_VALUE})*\s*\Z")
+_NEXT_PART_RE = re.compile(rf"(?i)\s+(?:{_KEYWORDS})\s*=|\n")
 
 _ECHO_LIMIT = 200
 
@@ -54,15 +68,36 @@ def _redact_bare_userinfo(url: str) -> str:
     return f"{prefix}{head}:***{slash}{tail}"
 
 
+def _mask_keyword_secrets(text: str, *, keep_message: bool) -> str:
+    """*text* with the value of each libpq secret replaced.
+
+    A value ends where libpq ends it, if only libpq keywords follow. Otherwise a part of the secret may
+    stand behind that place. All text after it is then masked, or with *keep_message* the text up to the
+    next libpq keyword or the end of the line.
+    """
+    kept: list[str] = []
+    position = 0
+    while (secret := _SECRET_RE.search(text, position)) is not None:
+        kept.append(f"{text[position : secret.start()]}{secret.group(1)}=***")
+        value = _VALUE_RE.match(text, secret.end())
+        position = value.end() if value is not None else secret.end()
+        if value is not None and _REST_RE.match(text, position):
+            continue
+        following = _NEXT_PART_RE.search(text, position) if keep_message else None
+        position = following.start() if following is not None else len(text)
+    return "".join([*kept, text[position:]])
+
+
 def redact_db_url(url: str) -> str:
     """Return *url* safe to echo in an error message.
 
     Covers every DSN form an operator may supply: ``postgres://`` userinfo,
     a host-less ``user:password``, and libpq keyword/value secrets. Control
     characters are escaped so a crafted value cannot forge a second log line,
-    and the result is length-capped.
+    and the result is length-capped. Where the end of a keyword's secret is
+    not clear, the rest of the text is masked too.
     """
-    redacted = _KV_SECRET_RE.sub(r"\1=***", _redact_bare_userinfo(redact_userinfo(url)))
+    redacted = _mask_keyword_secrets(_redact_bare_userinfo(redact_userinfo(url)), keep_message=False)
     redacted = redacted.encode("unicode_escape").decode("ascii")
     if len(redacted) > _ECHO_LIMIT:
         redacted = f"{redacted[:_ECHO_LIMIT]}... (truncated)"
@@ -81,13 +116,11 @@ def redact_text(text: str) -> str:
     escaped; the length is not capped.
     """
     redacted = _URL_TOKEN_RE.sub(lambda m: _redact_bare_userinfo(redact_userinfo(m.group(0))), text)
-    redacted = _KV_SECRET_RE.sub(r"\1=***", redacted)
+    redacted = _mask_keyword_secrets(redacted, keep_message=True)
     return redacted.encode("unicode_escape").decode("ascii")
 
 
-_KV_SECRET_VALUE_RE = re.compile(
-    r"(?i)\b(?:password|passfile|sslpassword)\s*=\s*('(?:[^'\\]|\\.)*'|.*?)(?=\s+[A-Za-z_]+\s*=|$)"
-)
+_KV_SECRET_VALUE_RE = re.compile(rf"(?i)\b(?:{_MASKED_KEYWORDS})\s*=\s*('(?:[^'\\]|\\.)*'|.*?)(?=\s+[A-Za-z_]+\s*=|$)")
 
 _MIN_BARE_FRAGMENT = 4
 

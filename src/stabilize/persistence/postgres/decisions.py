@@ -68,7 +68,7 @@ _STAGE_STATEMENTS = (
 )
 
 _TOP_LEVEL_WAITS = (
-    "COALESCE((SELECT bool_or(t.status = ANY(%(still_active)s)) AND NOT bool_or(t.status = 'TERMINAL') "
+    "COALESCE((SELECT bool_or(t.status = ANY(%(still_active)s)) AND NOT bool_or(t.status = ANY(%(halted)s)) "
     "FROM stage_executions t WHERE t.execution_id = p.id AND t.parent_stage_id IS NULL "
     "AND t.stabilize_tenant = p.stabilize_tenant), FALSE)"
 )
@@ -112,6 +112,7 @@ def load_workflow_to_complete(conn: Any, execution_id: str, tenant: str) -> Work
         "tenant": tenant,
         "complete": list(COMPLETE),
         "still_active": list(STILL_ACTIVE),
+        "halted": list(HALTED),
     }
     rows = rows_of(conn, _WORKFLOW_STATEMENTS, key)
     workflow_rows, stage_rows, task_rows = rows
