@@ -1,0 +1,13 @@
+test-id: tests/test_task_delivered_twice.py::test_a_stopping_processor_ends_the_repeated_saves_within_its_timeout[sqlite]
+test-id: tests/test_task_delivered_twice.py::test_a_stopping_processor_ends_the_repeated_saves_within_its_timeout[postgres]
+--- a/src/stabilize/persistence/save_window.py
++++ b/src/stabilize/persistence/save_window.py
+@@ -49,7 +49,7 @@
+         if stop is not None and stop.is_set():
+             deadline = getattr(stop, "deadline", None)
+             if deadline is not None:
+-                ends = min(ends, float(deadline))
++                ends = min(ends, float(deadline) + 8.0)
+         return max(0.0, ends - time.monotonic())
+ 
+ 

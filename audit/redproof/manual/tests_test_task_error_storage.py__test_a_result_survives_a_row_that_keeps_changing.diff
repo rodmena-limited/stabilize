@@ -2,12 +2,12 @@ test-id: tests/test_task_error_storage.py::test_a_result_survives_a_row_that_kee
 test-id: tests/test_task_error_storage.py::test_a_result_survives_a_row_that_keeps_changing[postgres]
 --- a/src/stabilize/handlers/run_task/saving.py
 +++ b/src/stabilize/handlers/run_task/saving.py
-@@ -40,7 +40,7 @@
+@@ -41,7 +41,7 @@
      except NOT_ABOUT_THE_DATA:
          raise
      except Exception as e:
 -        if not store_refused(e):
 +        if not store_refused(e) and type(e).__name__ != "ConcurrencyError":
-             held_results.hold(task_model, result)
+             held_results.hold(task_model, result, handler.repository, message.stage_id)
              logger.exception(
                  "Task %s completed but its result could not be saved; holding it for the redelivery",

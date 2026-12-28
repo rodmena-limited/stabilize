@@ -14,6 +14,7 @@ from stabilize.handlers.run_task.generation import same_generation
 from stabilize.handlers.run_task.result import get_backoff_period, process_result
 from stabilize.models.stage.displaced_request import DISPLACED_REQUEST, displaced_record
 from stabilize.models.status import WorkflowStatus
+from stabilize.persistence.save_window import keep_saving
 from stabilize.tasks.registry import TaskNotFoundError
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 
 def save_or_hold(handler: Any, task_model: TaskExecution, result: TaskResult, message: RunTask) -> None:
-    """Save result. If the store is unavailable, hold it and re-raise for the redelivery.
+    """Save result, for as long as the delivery may; then hold it and re-raise for the redelivery.
 
     If the store refuses the result itself, the task completes TERMINAL with the reason,
     because a redelivery would be refused the same way.
@@ -41,7 +42,7 @@ def save_or_hold(handler: Any, task_model: TaskExecution, result: TaskResult, me
         raise
     except Exception as e:
         if not store_refused(e):
-            held_results.hold(task_model, result)
+            held_results.hold(task_model, result, handler.repository, message.stage_id)
             logger.exception(
                 "Task %s completed but its result could not be saved; holding it for the redelivery",
                 task_model.id,
@@ -76,7 +77,8 @@ class RunTaskSavingMixin:
     def retry_error_save(self, func: Callable[[], None], context: str = "operation") -> None:
         """Save a task's failure under the ``error_handling_*`` settings, which allow more conflicts."""
         config = self.handler_config
-        retry_conflicts(func, context, config.error_handling_max_retries, config.get_error_handling_backoff_config())
+        retries, backoff = config.error_handling_max_retries, config.get_error_handling_backoff_config()
+        keep_saving(lambda: retry_conflicts(func, context, retries, backoff), context)
 
     def current_time_millis(self) -> int:
         raise NotImplementedError
@@ -178,7 +180,8 @@ class RunTaskSavingMixin:
                 self._get_backoff_period,
             )
 
-        self.retry_on_concurrency_error(do_process, f"processing result for task {task_id}")
+        what = f"processing result for task {task_id}"
+        keep_saving(lambda: self.retry_on_concurrency_error(do_process, what), what)
 
     def _get_backoff_period(
         self,

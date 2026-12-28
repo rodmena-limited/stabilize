@@ -13,13 +13,14 @@ import logging
 import os
 import threading
 import time
-from dataclasses import replace
 from datetime import timedelta
 from typing import TYPE_CHECKING, ClassVar
 
 from resilient_circuit import ExponentialDelay
 
 from stabilize.errors import (
+    DeliveryPostponedError,
+    DuplicateDeliveryError,
     TaskTimeoutError,
     TransientVerificationError,
     VerificationError,
@@ -43,6 +44,7 @@ from stabilize.handlers.run_task.guards import (
 )
 from stabilize.handlers.run_task.lease import build_task_lease
 from stabilize.handlers.run_task.saving import RunTaskSavingMixin
+from stabilize.handlers.run_task.turns import TurnDelays
 from stabilize.handlers.run_task.verification import verify_task_outputs
 from stabilize.metrics import Timer
 from stabilize.models.status import WorkflowStatus
@@ -50,6 +52,7 @@ from stabilize.persistence.tenancy import TenancyModeChanged, TenantContextError
 from stabilize.persistence.transaction import TransactionHelper
 from stabilize.queue.messages import CompleteTask, PauseTask, RunTask
 from stabilize.resilience.bulkheads import TaskBulkheadManager
+from stabilize.resilience.cancellation import register_token, unregister_token
 from stabilize.resilience.circuits import WorkflowCircuitFactory
 from stabilize.resilience.config import HandlerConfig, ResilienceConfig
 from stabilize.resilience.process_executor import ProcessIsolatedTaskExecutor
@@ -64,6 +67,7 @@ if TYPE_CHECKING:
     from stabilize.models.task import TaskExecution
     from stabilize.persistence.store import WorkflowStore
     from stabilize.queue import Queue
+    from stabilize.tasks.interface import Task
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +117,7 @@ class RunTaskHandler(StabilizeHandler[RunTask], RunTaskSavingMixin):
         self.process_executor = ProcessIsolatedTaskExecutor() if self.isolation_mode == "process" else None
 
         self.task_lease = build_task_lease(repository)
+        self.turns = TurnDelays(self.retry_delay)
 
         # Initialize resilience components with defaults if not provided
         if bulkhead_manager is None or circuit_factory is None:
@@ -284,170 +289,156 @@ class RunTaskHandler(StabilizeHandler[RunTask], RunTaskSavingMixin):
                     )
                     return
 
-            # CONCURRENT EXECUTION CHECK: Prevent duplicate execution of same task
-            stale_threshold_s = 3600
             execution_key = (task_model.id, task_model.generation)
-            with RunTaskHandler._executing_lock:
-                older = [k for k in RunTaskHandler._executing_tasks if k[0] == task_model.id and k != execution_key]
-                existing_start = RunTaskHandler._executing_tasks.get(execution_key)
-                if older and existing_start is None:
-                    RunTaskHandler._executing_tasks.setdefault(execution_key, float("-inf"))
-            if older and existing_start is None:
-                with RunTaskHandler._executing_lock:
-                    RunTaskHandler._executing_tasks.pop(execution_key, None)
-                logger.info(
-                    "Task %s generation %s is still executing; re-queuing generation %s",
-                    task_model.name,
-                    older[0][1],
-                    task_model.generation,
-                )
-                self.txn_helper.execute_atomic(
-                    source_message=message,
-                    messages_to_push=[
-                        (replace(message, message_id=None, retry_count=0), self.retry_delay.total_seconds())
-                    ],
-                    handler_name="RunTask",
-                )
-                return
-            with RunTaskHandler._executing_lock:
-                existing_start = RunTaskHandler._executing_tasks.get(execution_key)
-                if existing_start is not None:
-                    elapsed = time.monotonic() - existing_start
-                    if elapsed < stale_threshold_s:
-                        logger.debug(
-                            "Ignoring duplicate RunTask for %s - already executing (%.1fs)",
-                            task_model.name,
-                            elapsed,
-                        )
-                        return
-                    logger.warning(
-                        "Stale execution lock for task %s (%.1fs > %ds), allowing re-execution",
-                        task_model.name,
-                        elapsed,
-                        stale_threshold_s,
-                    )
-                RunTaskHandler._executing_tasks[execution_key] = time.monotonic()
-
-            # Register a cooperative cancellation token so a concurrent
-            # CancelStage (or a cooperative task) can signal this task to stop.
-            from stabilize.resilience.cancellation import register_token, unregister_token
-
+            self._take_turn(execution_key, task_model.name)
+            leased = False
             register_token(task_model.id)
-
-            # Opt-in distributed lease: across processes, only one worker runs a
-            # given task at a time. Disabled by default (self.task_lease is None).
-            # Acquired INSIDE the try so an acquire() failure (store hiccup)
-            # cannot leak the executing-tasks entry or the cancellation token
-            # and wedge this task until the staleness eviction.
-            lease_acquired = False
             try:
-                if self.task_lease is not None:
-                    lease_acquired = self.task_lease.acquire(task_model.id)
-                    if not lease_acquired:
-                        logger.info(
-                            "Not running task %s (%s): another worker holds its lease. That worker continues "
-                            "the task; if it has stopped, the lease expires within %d s and recovery "
-                            "re-queues the task",
-                            task_model.name,
-                            task_model.id,
-                            self.task_lease.ttl_ms // 1000,
-                        )
-                        return
-
-                result = ungated_skip(task, stage, task_model)
-                if result is None:
-                    timeout = self.timeout_manager.get_task_timeout(stage, task)
-                    with Timer(
-                        "task_duration_seconds",
-                        task_type=message.task_type,
-                        task_name=task_model.name,
-                    ):
-                        result = execute_with_timeout(
-                            task,
-                            stage,
-                            timeout,
-                            message,
-                            self.bulkhead_manager,
-                            self.circuit_factory,
-                            self.process_executor,
-                        )
-                    result = with_gate_record(result, task, stage, task_model)
-
-                verify_task_outputs(stage, result, self.task_registry)
-            except TaskTimeoutError as e:
-                logger.info("Task %s timed out: %s", task_model.name, e)
-                complete_timed_out(self, stage, task_model, task, message, str(e))
-            except TransientVerificationError as e:
-                logger.info(
-                    "Verification pending for task %s, will retry: %s",
-                    task_model.name,
-                    e,
-                )
-                handle_exception(
-                    stage,
-                    task_model,
-                    task,
-                    message,
-                    e,
-                    self.repository,
-                    self.txn_helper,
-                    self._get_backoff_period,
-                    self.retry_error_save,
-                )
-            except VerificationError as e:
-                logger.error("Verification failed for task %s: %s", task_model.name, e)
-                complete_with_error(
-                    stage,
-                    task_model,
-                    message,
-                    str(e),
-                    self.repository,
-                    self.txn_helper,
-                    self.retry_error_save,
-                )
-            except (TenancyModeChanged, TenantMismatchError, TenantContextError):
-                raise
-            except Exception as e:
-                if is_transient(e):
-                    logger.debug(
-                        "Transient error executing task %s: %s",
-                        task_model.name,
-                        e,
-                    )
-                else:
-                    logger.exception("Error executing task %s", task_model.name)
-                handle_exception(
-                    stage,
-                    task_model,
-                    task,
-                    message,
-                    e,
-                    self.repository,
-                    self.txn_helper,
-                    self._get_backoff_period,
-                    self.retry_error_save,
-                )
-            except CONVERTED_BASE_EXCEPTIONS as e:
-                logger.error("Task %s raised %s", task_model.name, type(e).__name__)
-                handle_exception(
-                    stage,
-                    task_model,
-                    task,
-                    message,
-                    as_task_error(e),
-                    self.repository,
-                    self.txn_helper,
-                    self._get_backoff_period,
-                    self.retry_error_save,
-                )
-            else:
-                self._save_result(task_model, result, message)
+                leased = self._take_lease(task_model)
+                self.turns.forget(task_model.id)
+                self._refuse_a_handled_redelivery(message)
+                self._run(stage, task_model, task, message)
             finally:
                 with RunTaskHandler._executing_lock:
                     RunTaskHandler._executing_tasks.pop(execution_key, None)
                 unregister_token(task_model.id)
-                if lease_acquired and self.task_lease is not None:
-                    self.task_lease.release(task_model.id)
+                if leased:
+                    self._release_lease(task_model)
 
         with bind_engine(self.repository, self.queue):
             self.with_task(message, on_task)
+
+    def _take_turn(self, execution_key: tuple[str, int], name: str) -> None:
+        """Record that this process executes the task, or postpone the delivery while an earlier run is active."""
+        task_id, generation = execution_key
+        with RunTaskHandler._executing_lock:
+            running = next((key for key in RunTaskHandler._executing_tasks if key[0] == task_id), None)
+            if running is None:
+                RunTaskHandler._executing_tasks[execution_key] = time.monotonic()
+                return
+        raise DeliveryPostponedError(
+            f"Task {name} generation {running[1]} is still executing in this process; generation {generation} waits",
+            self.turns.next(task_id),
+        )
+
+    def _take_lease(self, task_model: TaskExecution) -> bool:
+        """Acquire the task's lease when leases are on, or postpone the delivery while another worker holds it."""
+        if self.task_lease is None:
+            return False
+        if self.task_lease.acquire(task_model.id):
+            return True
+        raise DeliveryPostponedError(
+            f"Another worker holds the lease of task {task_model.name} ({task_model.id})",
+            self.turns.next(task_model.id, self.task_lease.seconds_left(task_model.id)),
+        )
+
+    def _refuse_a_handled_redelivery(self, message: RunTask) -> None:
+        """Raise when an earlier delivery of the message ended while this one waited for its turn."""
+        message_id = message.message_id
+        if message_id and message.attempts != 1 and self.repository.is_message_processed(message_id):
+            raise DuplicateDeliveryError(message_id)
+
+    def _release_lease(self, task_model: TaskExecution) -> None:
+        if self.task_lease is None:
+            return
+        try:
+            self.task_lease.release(task_model.id)
+        except Exception as error:
+            logger.warning(
+                "The lease of task %s could not be released and ends within %d s: %s",
+                task_model.name,
+                self.task_lease.ttl_ms // 1000,
+                error,
+            )
+
+    def _run(self, stage: StageExecution, task_model: TaskExecution, task: Task, message: RunTask) -> None:
+        """Execute the task and save how it ended."""
+        try:
+            result = ungated_skip(task, stage, task_model)
+            if result is None:
+                timeout = self.timeout_manager.get_task_timeout(stage, task)
+                with Timer(
+                    "task_duration_seconds",
+                    task_type=message.task_type,
+                    task_name=task_model.name,
+                ):
+                    result = execute_with_timeout(
+                        task,
+                        stage,
+                        timeout,
+                        message,
+                        self.bulkhead_manager,
+                        self.circuit_factory,
+                        self.process_executor,
+                    )
+                result = with_gate_record(result, task, stage, task_model)
+
+            verify_task_outputs(stage, result, self.task_registry)
+        except TaskTimeoutError as e:
+            logger.info("Task %s timed out: %s", task_model.name, e)
+            complete_timed_out(self, stage, task_model, task, message, str(e))
+        except TransientVerificationError as e:
+            logger.info(
+                "Verification pending for task %s, will retry: %s",
+                task_model.name,
+                e,
+            )
+            handle_exception(
+                stage,
+                task_model,
+                task,
+                message,
+                e,
+                self.repository,
+                self.txn_helper,
+                self._get_backoff_period,
+                self.retry_error_save,
+            )
+        except VerificationError as e:
+            logger.error("Verification failed for task %s: %s", task_model.name, e)
+            complete_with_error(
+                stage,
+                task_model,
+                message,
+                str(e),
+                self.repository,
+                self.txn_helper,
+                self.retry_error_save,
+            )
+        except (TenancyModeChanged, TenantMismatchError, TenantContextError):
+            raise
+        except Exception as e:
+            if is_transient(e):
+                logger.debug(
+                    "Transient error executing task %s: %s",
+                    task_model.name,
+                    e,
+                )
+            else:
+                logger.exception("Error executing task %s", task_model.name)
+            handle_exception(
+                stage,
+                task_model,
+                task,
+                message,
+                e,
+                self.repository,
+                self.txn_helper,
+                self._get_backoff_period,
+                self.retry_error_save,
+            )
+        except CONVERTED_BASE_EXCEPTIONS as e:
+            logger.error("Task %s raised %s", task_model.name, type(e).__name__)
+            handle_exception(
+                stage,
+                task_model,
+                task,
+                message,
+                as_task_error(e),
+                self.repository,
+                self.txn_helper,
+                self._get_backoff_period,
+                self.retry_error_save,
+            )
+        else:
+            self._save_result(task_model, result, message)

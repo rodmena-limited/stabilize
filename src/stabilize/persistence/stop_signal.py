@@ -2,19 +2,37 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    import threading
     from collections.abc import Callable, Iterator
     from contextlib import AbstractContextManager
 
 SLICE_SECONDS = 5.0
 STOPPING_WAIT_SECONDS = 1.0
 DEFAULT_POOL_TIMEOUT_SECONDS = 30.0
+
+
+class StopEvent(threading.Event):
+    """A processor's stop event, with the moment its running handlers have to end by once it is set."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.deadline: float | None = None
+
+    def stop_within(self, seconds: float | None) -> None:
+        """Set the event; handlers have *seconds* left, or no bound when it is None."""
+        self.deadline = None if seconds is None else time.monotonic() + seconds
+        self.set()
+
+    def clear(self) -> None:
+        self.deadline = None
+        super().clear()
+
 
 _stop: ContextVar[threading.Event | None] = ContextVar("stabilize_processor_stop", default=None)
 

@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from stabilize.threads import in_context
 
 if TYPE_CHECKING:
+    from stabilize.persistence.save_window import SaveWindow
     from stabilize.queue.interface import Queue
     from stabilize.queue.messages import Message
 
@@ -33,6 +35,11 @@ def lease_duration(queue: Queue | Any) -> timedelta | None:
     """The queue's message lease, when it exposes one."""
     duration = getattr(queue, "lock_duration", None)
     return duration if isinstance(duration, timedelta) else None
+
+
+def lock_seconds(queue: Queue | Any) -> float | None:
+    duration = lease_duration(queue)
+    return None if duration is None else duration.total_seconds()
 
 
 def check_sync_lease(
@@ -63,6 +70,7 @@ def start_lock_heartbeat(
     queue: Queue | Any,
     config: Any,
     message: Message,
+    window: SaveWindow | None = None,
 ) -> threading.Event | None:
     """Start a heartbeat renewing *message*'s queue lock while it is handled.
 
@@ -70,6 +78,10 @@ def start_lock_heartbeat(
     message become visible again and a second worker re-executes
     still-running, side-effecting work. Returns the stop event, or None when
     heartbeating is disabled or the queue cannot extend a lock.
+
+    A renewal that finds the message leased to another delivery is tried again:
+    that delivery hands the message back when it finds the task busy. Each
+    renewal that reaches the queue moves *window* on.
     """
     from stabilize.queue.messages import get_message_type_name
 
@@ -94,9 +106,10 @@ def start_lock_heartbeat(
     def beat() -> None:
         wait = interval
         while not stop.wait(wait):
+            asked_at = time.monotonic()
             try:
-                if not extend(message):
-                    return
+                if extend(message) and window is not None:
+                    window.renewed(asked_at)
             except ValueError as exc:
                 logger.error("Lock heartbeat for %s stopped: %s", get_message_type_name(message), exc)
                 return

@@ -43,11 +43,12 @@ CLAIMED_PUSH_SQL = (
 )
 
 RELEASE_SQL = (
-    "UPDATE {table} SET locked_until = NULL, attempts = GREATEST(attempts - 1, 0){unheld} "
+    "UPDATE {table} SET locked_until = NULL, attempts = GREATEST(attempts - 1, 0){unheld}{later} "
     "WHERE id = %(id)s AND (%(attempts)s::int IS NULL OR attempts = %(attempts)s::int) "
     "AND stabilize_tenant = %(tenant)s"
 )
 
+LATER_SQL = ", deliver_at = NOW() + %(delay)s * INTERVAL '1 second'"
 
 RECLAIM_SQL = (
     "UPDATE {table} SET locked_until = NULL, locked_by = NULL "
@@ -183,22 +184,40 @@ class PostgresClaimMixin:
 
     def release(self, message: Message) -> bool:
         """Hand back a claimed message that no handler received: visible at once, its attempt not spent."""
+        return self._hand_back(message, None)
+
+    def postpone(self, message: Message, delay: timedelta) -> bool:
+        """Hand back a claimed message whose task is busy: visible after *delay*, its attempt not spent."""
+        return self._hand_back(message, delay)
+
+    def _hand_back(self, message: Message, delay: timedelta | None) -> bool:
         if not message.message_id:
             return False
         msg_id = row_id(message.message_id)
+        params: dict[str, Any] = {
+            "id": msg_id,
+            "attempts": getattr(message, "attempts", None),
+            "tenant": self.tenant,
+        }
+        if delay is not None:
+            params["delay"] = delay.total_seconds()
         with self._borrow() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    RELEASE_SQL.format(table=self.table_name, unheld=", locked_by = NULL" if self.worker_id else ""),
-                    {"id": msg_id, "attempts": getattr(message, "attempts", None), "tenant": self.tenant},
+                    RELEASE_SQL.format(
+                        table=self.table_name,
+                        unheld=", locked_by = NULL" if self.worker_id else "",
+                        later="" if delay is None else LATER_SQL,
+                    ),
+                    params,
                 )
                 released = bool(cur.rowcount == 1)
-            if released:
+            if released and delay is None:
                 self.notify_in(conn)
             conn.commit()
         self._pending.pop(msg_id, None)
         if released:
-            self.announce_ready()
+            self.announce_ready(0.0 if delay is None else max(0.0, delay.total_seconds()))
         return released
 
     def require_locked_by(self, conn: Any) -> None:

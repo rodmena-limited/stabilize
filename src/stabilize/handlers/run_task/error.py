@@ -20,6 +20,7 @@ from stabilize.errors.delivery import DuplicateDeliveryError
 from stabilize.finalizers import get_finalizer_registry
 from stabilize.handlers.run_task.generation import same_generation
 from stabilize.models.status import WorkflowStatus
+from stabilize.persistence.save_window import keep_saving
 from stabilize.persistence.tenancy import TenancyModeChanged, TenantContextError, TenantMismatchError
 from stabilize.queue.messages import CompleteTask
 from stabilize.resilience.bulkhead_slots import CAPACITY_RETRY_SECONDS
@@ -318,13 +319,16 @@ def _handle_transient_retry(
             _mark_terminal(task_model, message, refused, repository, txn_helper, retry_on_concurrency_error)
             return
     else:
-        # Atomic: push retry message (no stage update needed)
-        txn_helper.execute_atomic(
-            source_message=message,
-            messages_to_push=[(retry_message, delay.total_seconds())],
-            handler_name="RunTask",
-            during_txn=_record_retry,
-        )
+
+        def do_push_retry() -> None:
+            txn_helper.execute_atomic(
+                source_message=message,
+                messages_to_push=[(retry_message, delay.total_seconds())],
+                handler_name="RunTask",
+                during_txn=_record_retry,
+            )
+
+        keep_saving(do_push_retry, f"queueing the retry of task {task_model.name}")
 
     logger.debug(
         "Task %s rescheduled for retry %d/%d with delay %s",

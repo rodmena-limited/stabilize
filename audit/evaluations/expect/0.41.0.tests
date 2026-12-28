@@ -1,0 +1,18 @@
+tests/test_task_delivered_twice.py::test_a_poll_that_arrives_before_the_last_one_has_ended_is_not_lost[sqlite]|a subscriber held the worker after its commit and the workflow stayed RUNNING
+tests/test_task_delivered_twice.py::test_a_poll_that_arrives_before_the_last_one_has_ended_is_not_lost[postgres]|a subscriber held the worker after its commit and the workflow stayed RUNNING
+tests/test_task_delivered_twice.py::test_a_task_runs_once_the_lease_of_a_killed_worker_has_ended[sqlite]|the lease ended and the workflow stayed RUNNING with 0 message(s) queued
+tests/test_task_delivered_twice.py::test_a_task_runs_once_the_lease_of_a_killed_worker_has_ended[postgres]|the lease ended and the workflow stayed RUNNING with 0 message(s) queued
+tests/test_task_delivered_twice.py::test_a_drain_leaves_a_leased_task_in_the_queue[sqlite]|the drain removed the RunTask of a task that another worker held
+tests/test_task_delivered_twice.py::test_a_drain_leaves_a_leased_task_in_the_queue[postgres]|the drain removed the RunTask of a task that another worker held
+tests/test_task_delivered_twice.py::test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result[sqlite-a_short_run]|the task ended and the workflow stayed RUNNING with 0 message(s) queued
+tests/test_task_delivered_twice.py::test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result[postgres-a_short_run]|the task ended and the workflow stayed RUNNING with 0 message(s) queued
+tests/test_task_delivered_twice.py::test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result[sqlite-a_run_of_an_hour]|times for two stages
+tests/test_task_delivered_twice.py::test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result[postgres-a_run_of_an_hour]|times for two stages
+tests/test_task_delivered_twice.py::test_a_heartbeat_takes_the_message_up_again_after_another_delivery_handed_it_back[sqlite]|was delivered again after it was handed back
+tests/test_task_delivered_twice.py::test_a_heartbeat_takes_the_message_up_again_after_another_delivery_handed_it_back[postgres]|was delivered again after it was handed back
+tests/test_task_delivered_twice.py::test_a_finished_task_stays_with_its_worker_while_the_store_is_away[sqlite-success]|another worker was given ['RunTask'] of a finished task
+tests/test_task_delivered_twice.py::test_a_finished_task_stays_with_its_worker_while_the_store_is_away[postgres-success]|another worker was given ['RunTask'] of a finished task
+tests/test_task_delivered_twice.py::test_a_finished_task_stays_with_its_worker_while_the_store_is_away[sqlite-failure]|another worker was given ['RunTask'] of a finished task
+tests/test_task_delivered_twice.py::test_a_finished_task_stays_with_its_worker_while_the_store_is_away[postgres-failure]|another worker was given ['RunTask'] of a finished task
+tests/test_task_delivered_twice.py::test_a_held_result_is_forgotten_once_no_task_waits_for_it[sqlite]|a result stayed in memory after its workflow was deleted
+tests/test_task_delivered_twice.py::test_a_held_result_is_forgotten_once_no_task_waits_for_it[postgres]|a result stayed in memory after its workflow was deleted

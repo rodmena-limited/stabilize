@@ -11,6 +11,8 @@ from stabilize.persistence.tenancy import TenancyModeChanged
 from stabilize.queue.processor.bulkhead_claim import saturated_types
 
 if TYPE_CHECKING:
+    from datetime import timedelta
+
     from stabilize.queue import Queue
     from stabilize.queue.messages import Message
 
@@ -86,6 +88,13 @@ def release(queue: Any, message: Message) -> None:
         queue.release(message)
     else:
         queue.reschedule(message, timedelta(0))
+
+
+def postpone(queue: Any, message: Message, delay: timedelta) -> None:
+    if offers(queue, "postpone"):
+        queue.postpone(message, delay)
+    else:
+        queue.reschedule(message, delay)
 
 
 class PollLoopMixin:

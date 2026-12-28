@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from stabilize.persistence.floors import refuse_free_threaded
+from stabilize.persistence.stop_signal import StopEvent
 from stabilize.persistence.tenancy import TenancyModeChanged, TenantError, require_same_tenant
 from stabilize.queue.dedup import BloomDeduplicator
 from stabilize.queue.messages import Message
@@ -132,14 +133,12 @@ class QueueProcessor(
         self._active_count = 0
         self._saturated = False
         self._wake = WakeState()
-        self._stop_event = threading.Event()
+        self._stop_event: StopEvent = StopEvent()
         self._wake_key: Any = None
         self._listener: Any = None
         self._guard_until = 0.0
         self._idle_timed_out = False
         self._stretched_wait = False
-        self._in_flight: set[str] = set()
-        self._in_flight_lock = threading.Lock()
         self._last_dlq_check = 0.0
         self.delivery_defects: list[DeliveryDefect] = []
         self.last_drain = DrainResult()
@@ -290,7 +289,8 @@ class QueueProcessor(
         """
         self._stopping = True
         self._running = False
-        self._stop_event.set()
+        limit = self.config.shutdown_timeout_seconds if timeout is None else timeout
+        self._stop_event.stop_within(limit if wait else 0.0)
         self._wake.signal()
         self._unsubscribe_wake()
         unwatch_bulkheads(self)
@@ -308,7 +308,6 @@ class QueueProcessor(
         if self._executor:
             self._executor.shutdown(wait=False)
             if wait:
-                limit = self.config.shutdown_timeout_seconds if timeout is None else timeout
                 deadline = None if limit is None else time.monotonic() + limit
                 while self.active_count > 0 and (deadline is None or time.monotonic() < deadline):
                     time.sleep(0.05)

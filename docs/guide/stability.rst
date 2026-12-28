@@ -47,6 +47,7 @@ The public API of stabilize, as of 0.34.0, is:
   ``STABILIZE_ERROR_MAX_DELAY_MS``, ``STABILIZE_ERROR_BACKOFF_FACTOR`` and ``STABILIZE_ERROR_JITTER``,
   which were documented before and had no effect, and ``stabilize.llm.LLMUnavailableError`` and
   ``LLMRequestError``, two kinds of ``LLMError``;
+* from 0.42.0, ``Queue.postpone`` and ``stabilize.errors.DeliveryPostponedError``;
 * tenancy mode, the ``stabilize_tenant`` column, ``Workflow.tenant``,
   ``stabilize.current_tenant()`` and the ``tenant`` argument of every store,
   queue and event store;
@@ -169,13 +170,24 @@ they are stated as measured, not as aspirations.
   redelivered message whose record exists is acknowledged without being
   handled again. Records older than ``processed_messages_max_age_hours`` are
   removed by the retention sweep.
-* **A task's side effects can repeat in these situations**, and only these:
-  none of a worker's lock renewals lands for a whole ``lock_duration``
-  (another worker then takes the message; enable the task lease to exclude
-  this); a worker dies after the task's side effect and before its result
-  commits; a task returns ``RUNNING`` and is polled again, by design; a task
-  result held because the store was unavailable is lost when the process
-  exits before the store returns, and the task runs again on redelivery.
+* **A task's side effects can repeat in these situations:**
+
+  * a worker dies after the task's side effect and before its result commits;
+  * none of a worker's lock renewals lands for a whole ``lock_duration``, and
+    another worker takes the message. The task lease narrows this;
+  * the store stays away for longer than the lock on the message holds when a
+    task ends. The process that ran the task still saves its result if it gets
+    the message back. Another process that gets it, or the same one after a
+    restart, executes the task again;
+  * a task raises ``TransientError``, or another error that the engine counts as
+    transient, after its side effect. The engine then runs it again, which is
+    what that exception asks for;
+  * a task returns ``RUNNING`` and is polled again;
+  * a jump, a restart or another firing of a multi-merge runs the stage again.
+* **A message whose task is busy waits.** A ``RunTask`` that is delivered while
+  another worker holds the task's lease, or while the same process executes the
+  task, returns to the queue with its attempt restored. The run that finished
+  saves its result.
 * **A store outage is not a workflow failure.** A handler that cannot reach
   the store re-raises, the message is redelivered with a growing delay, and
   it moves to the dead-letter queue only after ``store_retry_budget`` (30

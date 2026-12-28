@@ -1,0 +1,13 @@
+test-id: tests/test_task_delivered_twice.py::test_a_drain_ends_the_repeated_saves_with_its_budget_and_the_next_one_saves_the_result[sqlite]
+test-id: tests/test_task_delivered_twice.py::test_a_drain_ends_the_repeated_saves_with_its_budget_and_the_next_one_saves_the_result[postgres]
+--- a/src/stabilize/persistence/save_window.py
++++ b/src/stabilize/persistence/save_window.py
+@@ -44,7 +44,7 @@
+         """Seconds that a save whose first failure was at *failed_at* may go on being repeated."""
+         ends = min(self._lock_ends, failed_at + self._lock_seconds)
+         if self._ends_at is not None:
+-            ends = min(ends, self._ends_at)
++            ends = min(ends, self._ends_at + 8.0)
+         stop = current_stop()
+         if stop is not None and stop.is_set():
+             deadline = getattr(stop, "deadline", None)

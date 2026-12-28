@@ -640,8 +640,11 @@ task at a time. It is **disabled by default**:
     export STABILIZE_TASK_LEASE_TTL_SECONDS=300   # how long a lease outlives a worker that stopped
 
 When enabled, ``RunTaskHandler`` acquires a lease before executing a task and
-releases it afterward; a worker that cannot acquire the lease skips the duplicate
-and logs it at INFO.
+releases it afterward. A worker that cannot acquire the lease returns the message to
+the queue without spending one of its attempts, and logs it at INFO. The message comes
+back after 0.25 s, then after twice as long each time up to the handler's retry delay,
+and no later than the lease ends. Up to 0.41.0 the message was removed. When the holder
+had been killed, the workflow then stayed ``RUNNING`` until a recovery sweep.
 
 The worker that holds a lease extends it every third of the TTL while the task
 runs, from 0.38.0. A lease lasts as long as its task while those extensions reach
@@ -651,8 +654,8 @@ logs an ERROR that names the task and counts ``stabilize.task_lease.lost``, and 
 task keeps running. Set the TTL to several times the longest pause you expect
 between a worker and its database.
 The TTL is how long a lease stays valid after a worker stops without releasing
-it. During that time a re-queued ``RunTask`` for the task is skipped. The task
-runs again within the TTL plus one recovery interval after the worker stopped.
+it. The task runs again as soon as a worker finds that the lease has ended. No recovery
+sweep is needed.
 The default TTL is 300 seconds. It was 3600 up to 0.37.0, where a lease was not
 extended and a task that ran longer than the TTL lost its lease while running.
 From 0.38.0 the database's clock times a lease, and the TTL is counted from the
@@ -667,7 +670,7 @@ table is created on demand.
 
    The lease *narrows* the cross-process duplicate-execution window; it is not an
    exactly-once guarantee. A worker can crash after performing a side effect but
-   before releasing the lease (the lease then expires and recovery re-queues), so
+   before releasing the lease (another worker then runs the task again), so
    tasks with external side effects should still be **idempotent**.
 
 DAG Readiness Evaluation

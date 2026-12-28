@@ -9,7 +9,7 @@ This module adds an opt-in, DB-backed lease so that across processes only one
 worker executes a given task at a time. It is **disabled by default** — when off,
 behavior is identical to before. It is a *window-narrowing* mechanism, not a
 correctness guarantee: a worker can still crash after committing a side effect
-but before releasing the lease (the lease then expires and recovery re-queues),
+but before releasing the lease (another worker then runs the task once the lease has expired),
 so tasks with external side effects should still be idempotent.
 
 A holder extends its leases every third of the TTL while their tasks run. A
@@ -221,6 +221,34 @@ class TaskLeaseManager:
         # dict_row factory -> dict; be tolerant of tuple rows too.
         owner = row["owner"] if isinstance(row, dict) else row[0]
         return bool(owner == self.owner)
+
+    def seconds_left(self, task_id: str) -> float:
+        """Seconds until the lease on the task ends if nobody extends it; 0 when there is none."""
+        if self._backend == "sqlite":
+            row = (
+                self._sqlite_connection()
+                .execute(
+                    f"SELECT expires_at - {SQLITE_NOW_MS} AS left_ms FROM task_leases "
+                    "WHERE task_id = ? AND stabilize_tenant = ?",
+                    (task_id, self._tenant),
+                )
+                .fetchone()
+            )
+        else:
+            pool = self._pool()
+            with pool.connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        f"SELECT expires_at - {POSTGRES_NOW_MS} AS left_ms FROM task_leases "
+                        "WHERE task_id = %(task_id)s AND stabilize_tenant = %(tenant)s",
+                        {"task_id": task_id, "tenant": pool.tenant},
+                    )
+                    row = cur.fetchone()
+                conn.commit()
+        if row is None:
+            return 0.0
+        left_ms = row["left_ms"] if isinstance(row, (dict, sqlite3.Row)) else row[0]
+        return max(0.0, float(left_ms) / 1000.0)
 
     def release(self, task_id: str) -> None:
         """Release the lease for a task if this worker holds it."""

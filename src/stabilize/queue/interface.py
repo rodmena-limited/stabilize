@@ -99,6 +99,15 @@ class Queue(ABC):
         self.reschedule(message, timedelta(0))
         return True
 
+    def postpone(self, message: Message, delay: timedelta) -> bool:
+        """Hand back a claimed message whose task is busy: visible after *delay*, its attempt not spent.
+
+        Returns False when the lease was taken by another delivery since the claim. The default implementation
+        reschedules the message, which spends the attempt.
+        """
+        self.reschedule(message, delay)
+        return True
+
     def settle(self, message: Message) -> None:
         """Forget a claimed message whose row a committed transaction already removed."""
         return
