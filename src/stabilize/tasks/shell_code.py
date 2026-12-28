@@ -22,6 +22,8 @@ if TYPE_CHECKING:
 
 _NO_PLACEHOLDER = re.compile(r"(?!)")
 _LONGEST_CODE = 1_000_000
+_MOST_CODES, _MOST_SEEN = 32, 3_000
+_SYNTAX = re.compile(r"[\s$`()\[;=&|<>{\"'\\]")
 
 
 class Codes(Builtins):
@@ -64,33 +66,48 @@ class Codes(Builtins):
                 self.expose(held)
             self.mark("loaded own" if self.seen else "loaded")
             return either(OPEN, self.run_texts(held), edited(held))
-        return self.read(self.template(parts))
+        codes, mixed = self.templates(parts)
+        if mixed:
+            raise UnreadableError("code in parts")
+        return either(*(self.read(code) for code in codes))
 
-    def template(self, parts: Sequence[Part]) -> str:
-        """The text of *parts*, with a mark for each part that is not a text."""
-        text = ""
+    def templates(self, parts: Sequence[Part]) -> tuple[list[str], bool]:
+        """The texts of *parts*, with a mark for each part that is not a text.
+
+        A part that is a mark can also be one of several texts. Each text with shell syntax gives one more result. The
+        second result says that some syntax stands in a text that is not known as a whole, or that there are too many.
+        """
+        found, mixed = [""], False
         for part in parts:
             if part.kind == TEXT:
-                text += part.text
-                continue
-            if part.kind == CODE:
-                text += f"\ue000{self.codes.index(part)}\ue001"
-                continue
-            texts = self.spell_part(part)
-            held = self.held((part,))
-            if len(texts) == 1 and not held.keys and ANY not in (only := next(iter(texts))):
-                text += only
-                if len(text) > _LONGEST_CODE:
-                    raise EndlessError("code that is too long")
-                continue
-            at = self.names.setdefault(repr(part), len(self.codes))
-            name = f"code {at}"
-            self.grow(self.pieces, name, held)
-            if at == len(self.codes):
-                self.codes.append(Part(CODE, name, True))
-            text += f"\ue000{at}\ue001"
-        self.step(len(text))
-        return text
+                options = [part.text]
+            elif part.kind == CODE:
+                options = [f"\ue000{self.codes.index(part)}\ue001"]
+            else:
+                texts = self.spell_part(part)
+                held = self.held((part,))
+                known = sorted(text for text in texts if ANY not in text)
+                if len(texts) == 1 and not held.keys and known:
+                    options = known
+                else:
+                    options = [self.marked(part, held), *(text for text in known if _SYNTAX.search(text))]
+                    mixed = mixed or any(ANY in text and _SYNTAX.search(text) for text in texts)
+                    mixed = mixed or (len(known) < len(texts) and bool(held.keys) and not is_value(held))
+            if len(found) * len(options) > _MOST_CODES:
+                options, mixed = options[:1], True
+            found = [text + option for text in found for option in options]
+            if len(found[-1]) > _LONGEST_CODE:
+                raise EndlessError("code that is too long")
+        self.step(sum(map(len, found)))
+        return found, mixed
+
+    def marked(self, part: Part, held: Held) -> str:
+        at = self.names.setdefault(repr(part), len(self.codes))
+        name = f"code {at}"
+        self.grow(self.pieces, name, held)
+        if at == len(self.codes):
+            self.codes.append(Part(CODE, name, True))
+        return f"\ue000{at}\ue001"
 
     def read(self, text: str) -> Held:
         """Run *text* as commands."""
@@ -113,7 +130,9 @@ class Codes(Builtins):
     def remember(self, word: Word) -> None:
         """Keep the text of *word*, which can be code when the command writes it into a file or a pipe."""
         if any(part.kind == TEXT and re.search(r"[\s$`(\[;=]", part.text) for part in word):
-            text = self.template(word)
-            if text not in self.seen:
-                self.seen[text] = None
-                self.changed = True
+            for text in self.templates(word)[0]:
+                if text not in self.seen:
+                    self.seen[text] = None
+                    self.changed = True
+            if len(self.seen) > _MOST_SEEN:
+                raise EndlessError("too many texts")

@@ -77,4 +77,4 @@ def test_a_usual_command_takes_its_value(command: str, value: str, environment: 
 
 
 def test_the_lists_are_not_empty() -> None:
-    assert [len(_cases(name)) for name in ("evaluated", "evaluated_with_more_programs", "usual")] >= [660, 50, 175]
+    assert [len(_cases(name)) for name in ("evaluated", "evaluated_with_more_programs", "usual")] >= [715, 50, 175]

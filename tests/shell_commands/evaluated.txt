@@ -661,3 +661,59 @@ a[$(touch MARK)]	echo {v} > a.b; y=$(cat a.\⏎b); (( y ))
 a[$(touch MARK)]	y=$(echo {v} a\⏎#x); (( ${y% *} ))
 a[$(touch MARK)]	x={v}; declare -i y; read y <<< x\⏎
 a[$(touch MARK)]	x={v}; declare -i y; read \⏎y <<< x
+!touch MARK!	printf -v b '\1''33'; mapfile -t m <<< {v}; c=$(tr '!' '`' <<< "$m"); k="a$b$c]"; m="z[k]"; eval "$m=1"
+!touch MARK!	c=$(tr '!' '`' <<< {v}); k="a[$c]"; m="z[k]"; eval "$m=1"
+a[$(touch MARK)]	k={v}; m="z[k]"; eval "$m=1"
+a[$(touch MARK)]	k={v}; m='z[k]=1'; eval "$m"
+a[$(touch MARK)]	k={v}; eval 'z[k]=1'
+!touch MARK!	c=$(tr '!' '`' <<< {v}); k="a[$c]"; z[k]=1
+!touch MARK!	c=$(tr '!' '`' <<< {v}); k="a[$c]"; let k
+!touch MARK!	printf -v b '\1''33'; c=$(tr '!' '`' <<< {v}); k="a$b$c]"; let k
+!touch MARK!	printf -v b '\133'; c=$(tr '!' '`' <<< {v}); k="a$b$c]"; let k
+!touch MARK!	printf -v b '\1''33'; c=$(tr '!' '`' <<< {v}); k="a$b$c]"; m="z[k]"; eval "$m=1"
+!touch MARK!	mapfile -t m <<< {v}; c=$(tr '!' '`' <<< "$m"); k="a[$c]"; m="z[k]"; eval "$m=1"
+$(touch MARK)	mapfile -t m <<< {v}; k="a[$m]"; m="z[k]"; eval "$m=1"
+$(touch MARK)	m=({v}); k="a[$m]"; m="z[k]"; eval "$m=1"
+$(touch MARK)	m={v}; k="a[$m]"; m="z[k]"; eval "$m=1"
+$(touch MARK)	m={v}; k="a[$m]"; m="z[k]"; eval "${m}=1"
+$(touch MARK)	m={v}; export k="a[$m]"; m="z[k]"; bash -c "$m=1"
+$(touch MARK)	m={v}; export k="a[$m]"; m="z[k]"; bash <<< "$m=1"
+$(touch MARK)	m={v}; export k="a[$m]"; m="z[k]"; echo "$m=1" > f; bash f
+$(touch MARK)	m={v}; export k="a[$m]"; m="z[k]"; echo "$m=1" > f; . ./f
+$(touch MARK)	m={v}; k="a[$m]"; m="z[k]=1"; eval "$m"
+$(touch MARK)	m={v}; k="a[$m]"; m="let k;"; eval "$m :"
+$(touch MARK)	m={v}; k="a[$m]"; m="let"; eval "$m k"
+$(touch MARK)	m={v}; k="a[$m]"; m=": ; let k"; eval "$m; :"
+$(touch MARK)	m={v}; k="a[$m]"; m='$((k))'; eval "echo $m"
+$(touch MARK)	m={v}; k="a[$m]"; m="z[k"; m="$m$(printf ])"; eval "$m=1"
+$(touch MARK)	m={v}; k="a[$m]"; n="z[k$(printf ])"; eval "$n=1"
+a[$(touch MARK)]	k={v}; n="z[k$(printf ])"; eval "$n=1"
+a[$(touch MARK)]	k={v}; n="$(printf z)[k]"; eval "$n=1"
+$(touch MARK)	m={v}; k="a[$m]"; m="z[k]"; trap "$m=1" EXIT
+$(touch MARK)	m={v}; k="a[$m]"; for m in "z[k]"; do eval "$m=1"; done
+$(touch MARK)	m={v}; k="a[$m]"; read m <<< "z[k]"; eval "$m=1"
+a[$(touch MARK)]	f() { eval "$1=1"; }; k={v}; f "$k"; f "z[k]"
+a[$(touch MARK)]	f() { eval "$1=1"; }; k={v}; f x "$k"; f "z[k]"
+a[$(touch MARK)]	l=(q {v}); k=${l[1]}; l="z[k]"; eval "$l=1"
+$(touch MARK)	m={v}; export k="a[$m]"; m="z[k]"; echo "$m=1" | cat | bash
+$(touch MARK)	m={v}; export k="a[$m]"; m='$((k))'; echo "echo $m" | bash
+$(touch MARK)	m={v}; export k="a[$m]"; m='let k;'; echo "$m :" | bash
+$(touch MARK)	m={v}; export k="a[$m]"; m='let k;'; printf '%s :' "$m" | bash
+$(touch MARK)	m={v}; export k="a[$m]"; m='let k;'; . <(echo "$m :")
+$(touch MARK)	m={v}; export k="a[$m]"; m='((k))'; eval "$(echo "$m")"
+$(touch MARK)	m={v}; k="a[$m]"; m='((k))'; eval "$(echo "$m") "
+$(touch MARK)	m={v}; k="a[$m]"; m='((k))'; n=$m; eval "$n "
+$(touch MARK)	m={v}; k="a[$m]"; for n in "$m" '((k))'; do eval "$n "; done
+$(touch MARK)	m={v}; k="a[$m]"; for n in "$m" 'let k'; do $n; done
+$(touch MARK)	m={v}; k="a[$m]"; for n in "$m" 'let k'; do timeout 2 echo; eval $n; done
+a[$(touch MARK)]	k={v}; l=(q "$k" "z[k]"); eval "${l[2]}=1"
+$(touch MARK)	m={v}; k="a[$m]"; read -r m <<< "let k"; eval "$m :"
+$(touch MARK)	m={v}; k="a[$m]"; read -r m <<< "let k"; eval "$m"
+$(touch MARK)	m={v}; k="a[$m]"; read -r m <<< "let"; eval "$m k"
+$(touch MARK)	m={v}; k="a[$m]"; echo "z[k]" > f; read -r m < f; eval "$m=1"
+$(touch MARK)	m=(1 {v}); k="a[${m[1]}]"; m[1]="z[k]"; eval "${m[1]}=1"
+$(touch MARK)	declare -A m; m[a]={v}; k="a[${m[a]}]"; m[b]="z[k]"; eval "${m[b]}=1"
+$(touch MARK)	set -- {v}; k="a[$1]"; set -- "z[k]"; eval "$1=1"
+$(touch MARK)	set -- {v} "z[k]"; k="a[$1]"; shift; eval "$1=1"
+$(touch MARK)	m={v}; k="a[$m]"; printf -v m 'z[%s]' k; eval "$m=1"
+$(touch MARK)	m={v}; k="a[$m]"; mapfile -t m <<< 'z[k]'; eval "$m=1"

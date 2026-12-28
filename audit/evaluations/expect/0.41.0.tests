@@ -363,3 +363,7 @@ tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 652]|the v
 tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 663]|the value ran in
 tests/test_shell_commands.py::test_a_line_that_goes_on_at_any_place_hides_nothing[x={v}; (( x ))]|the value ran in
 tests/test_shell_commands.py::test_a_line_that_goes_on_at_any_place_hides_nothing[export x={v}; bash <<< 'let x']|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 664]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 668]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 690]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 719]|the value ran in
