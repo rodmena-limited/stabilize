@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import re
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from stabilize.tasks.shell_held import NOTHING, Held, of_text
-from stabilize.tasks.shell_parts import TEXT, Part, Word
+from stabilize.tasks.shell_parts import TEXT, Part, UnreadableError, Word
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 ANY = "\ue010"
 NUMBER = "\ue011"
@@ -65,3 +68,30 @@ def reaches(text: str, directory: str) -> bool:
 def _begins_alike(one: str, other: str) -> bool:
     before, after = (_MARKED.split(text)[0] for text in (one, other))
     return before.startswith(after) or after.startswith(before)
+
+
+def builtin_options(
+    arguments: Sequence[Argument], flags: str, with_word: str = ""
+) -> tuple[dict[str, Argument | None], int]:
+    """The options in front of the other words, each with its word, and the number of these arguments."""
+    found: dict[str, Argument | None] = {}
+    at = 0
+    while at < len(arguments):
+        text = arguments[at].text
+        if text is None and any(ANY in one or one.startswith("-") for one in arguments[at].texts):
+            raise UnreadableError("an option that is not known")
+        if text is None or not re.match(r"-[^-]", text):
+            return found, at + (text == "--")
+        at += 1
+        for number, letter in enumerate(text[1:], 2):
+            if letter in with_word:
+                rest = text[number:]
+                found[letter] = Argument(frozenset({rest}), arguments[at - 1].held) if rest else None
+                if not rest and at < len(arguments):
+                    found[letter] = arguments[at]
+                    at += 1
+                break
+            if letter not in flags:
+                raise UnreadableError("an option that is not known")
+            found[letter] = None
+    return found, at

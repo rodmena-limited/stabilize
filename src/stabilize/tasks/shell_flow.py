@@ -73,8 +73,8 @@ class Flow(Codes):
             errors.append(error)
             if script is self.main:
                 self.settle(pipeline)
-        opened = self.opened()
-        return either(side_by_side(outputs), opened), either(side_by_side(errors), opened)
+        others = [self.opened(), self.pieces.get("trapped", NOTHING)]
+        return side_by_side([side_by_side(outputs), *others]), side_by_side([side_by_side(errors), *others])
 
     def settle(self, pipeline: Pipeline) -> None:
         """Remember the variables that the command has surely set, as long as it is sure to go on."""
@@ -120,7 +120,7 @@ class Flow(Codes):
         files = [self.held(one.word) for one in command.redirects if not one.operator.startswith("<<")]
         files += [self.pieces.get(one, NOTHING) for one in ("own name", "message")]
         files.append(self.variables.get("TIMEFORMAT", NOTHING))
-        refused = edited(together(*files))
+        refused = either(edited(together(*files)), OPEN)
         output, error = self.redirected_output(command, output, either(error, refused))
         self.input = outer
         return output, either(error, refused)
@@ -150,7 +150,7 @@ class Flow(Codes):
             outputs.append(edited(output) if kind in _LOOPS else output)
             errors.append(error)
         self.fixed = fixed
-        return together(*outputs), together(*errors)
+        return side_by_side(outputs), side_by_side(errors)
 
     def test(self, words: Sequence[Word]) -> None:
         """The words between ``[[`` and ``]]``."""
@@ -231,13 +231,16 @@ class Flow(Codes):
             self.mark("descriptors")
         if self.is_exec(command):
             self.redirect_all(places)
+            self.mark(*(f"prints to {one}" for one in files))
         found: dict[str, list[Held]] = {"output": [extra], "error": [], "file": [], "opened": [], "nothing": []}
         for descriptor, held in (("1", output), ("2", error)):
             found[places[descriptor]].append(held)
         self.store(together(*found["file"]), files or (ANY,))
         self.store(together(*found["opened"]), (OPENED, *files))
-        if "all stored" in self.marks and (output.keys or error.keys):
-            self.store(either(output, error), (ANY, OPENED))
+        if "all stored" in self.marks:
+            printed = either(output, error)
+            self.store(printed, [one.partition(" to ")[2] for one in self.marks if one.startswith("prints to ")])
+            self.store(printed if printed.keys else NOTHING, (ANY, OPENED))
         output, error = together(*found["output"]), together(*found["error"])
         return (together(output, error),) * 2 if "one output" in self.marks else (output, error)
 

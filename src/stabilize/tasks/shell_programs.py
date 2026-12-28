@@ -19,6 +19,7 @@ from stabilize.tasks.shell_held import (
     decoded,
     edited,
     either,
+    repeated,
     together,
 )
 from stabilize.tasks.shell_names import ANY, LOADED, Argument, can_be, can_be_file, is_known, reaches
@@ -73,6 +74,8 @@ _WHOLE = ("cat", "tee", "tac", "head", "tail", "sort", "uniq", "nl", "sponge", "
           "column", "cut")  # fmt: skip
 _EDITORS = ("sed", "gsed", "tr", "awk", "gawk", "mawk", "nawk", "rev", "fold", "fmt", "paste", "expand", "unexpand",
             "join", "comm", "strings", "jq", "wc")  # fmt: skip
+_CUTS = re.compile(rf"env|printenv|dd|split|csplit|od|xxd|hexdump|hd|cmp|dc|bc|numfmt|busybox|toybox|{CODES.pattern}")
+_PRINTS_MORE = ("awk", "gawk", "mawk", "nawk", "jq", "strings")
 _INSERTS = {"nl": "sd", "column": "o", "cut": "O"}
 _OF_WORDS = frozenset((
     "basename", "dirname", "realpath", "expr", "seq", "date", "hostname", "whoami", "uname", "mktemp", "nproc", "id",
@@ -89,6 +92,7 @@ _SHOWS_PROCESSES = frozenset((
     "pmap", "pidstat", "systemd-cgls", "strace", "ltrace", "gdb", "smem", "iotop", "ss", "netstat", "journalctl",
     "loginctl", "ausearch", "lastcomm", "jps", "jcmd",
 ))  # fmt: skip
+_PLACE = re.compile(r"(?:-[^/]*)?(/[\s\S]*)")
 _ONE_LINE = ("cat", "tee", "tac", "sort", "uniq", "sponge", "zcat")
 _LISTED = sorted({*_WRAPPERS, *_WHOLE, *_EDITORS, *_OF_WORDS, *_COPIES, "git", "curl", "xargs", "find"} - {"["})
 _NAMES_LISTED = re.compile(rf"(?:(?<![\w./-])|(?<=-\w))(?:[\w.-]*/)*(?:{'|'.join(_LISTED)})(?![\w.-])")
@@ -165,8 +169,10 @@ class Programs(Starters):
         made = [one for one in used if can_be_file(name, one)]
         if not places:
             made = [one for one in made if is_known(one.rpartition("/")[2]) or one.startswith(begins)]
+        if made and (places or any(f"{place.rstrip('/')}/" not in _PLACES for place in given)):
+            return True
         used += [mark.removeprefix("enters ") for mark in self.marks if mark.startswith("enters ")]
-        return bool(made) and (bool(places) or any(reaches(one, place) for one in used for place in given))
+        return bool(made) and any(reaches(one, place) for one in used for place in given)
 
     def loads_own(self, name: str, files: Sequence[str]) -> bool:
         """Whether the program *name* can load code or settings that the command gives it."""
@@ -198,8 +204,8 @@ class Programs(Starters):
         if name in ("mkdir", "mktemp"):
             self.name_file(held)
         if name in _NO_OUTPUT:
-            tells = any(re.match(r"-[a-zA-Z]*[vc]|--|" + ANY, text) for one in arguments for text in one.texts)
-            return edited(either(held, self.file_names())) if tells else NOTHING
+            tells = any(re.match(r"-[a-zA-Z]*[vclL]|--|" + ANY, text) for one in arguments for text in one.texts)
+            return edited(either(held, self.file_names(), OPEN)) if tells else NOTHING
         if name in _OF_WORDS:
             if name == "pgrep" and not prints_digits(name, self.shown(arguments)):
                 return self.anything()
@@ -209,7 +215,7 @@ class Programs(Starters):
             if name in ("realpath", "stat"):
                 held = either(held, self.variable("PWD"), self.file_names())
             if name in ("basename", "dirname", "realpath", "which", "stat", "uname", "hostname", "mktemp"):
-                return either(edited(held), NOTHING if held.keys else OPEN)
+                return either(edited(held), OPEN)
             return either(decoded(edited(held)), OPEN)
         if name in _WHOLE:
             found = options(name, self.shown(arguments))
@@ -263,13 +269,13 @@ class Programs(Starters):
             or (name == "uniq" and (found.others[1:] or not found.certain))
         ):
             self.write(edited(held), arguments)
-        if name == "tac" and "s" in letters:
+        if name == "tac":
             held = edited(held)
         own = [arguments[at].held for letter, at, _ in found.given if letter in _INSERTS.get(name, "")]
         if own:
             held = side_by_side([edited(held), *map(edited, own)])
         if name == "cat" and letters - set("nbsu"):
-            return edited(held)._replace(signs=ANY_SIGN)
+            return edited(held)._replace(signs=ANY_SIGN, open=True, names=ALL_NAMES)
         if name == "cut" and not prints_field(name, self.shown(arguments)):
             return edited(held)
         cuts = (
@@ -311,7 +317,7 @@ class Programs(Starters):
         own = self.inserted(name, arguments)
         if name == "tr":
             by_words = NOTHING if len(found.others) < 2 else by_words
-            own = own._replace(names=ALL_NAMES if own.names else own.names)
+        own = repeated(own)
         if name in ("rev", "wc", "comm"):
             own = NOTHING
         if prints_field(name, self.shown(arguments)):
@@ -320,7 +326,7 @@ class Programs(Starters):
         if (name in ("sed", "gsed") and not is_simple_sed(code)) or (
             _REACHES_MORE.search(code) or ("awk" in name and "@" in code)
         ):
-            held = either(held, self.unknown(name, arguments, words, given))
+            held = either(held, self.unknown(name, arguments, words, given), Held(open=True, names=ALL_NAMES))
         simple = name == "jq" and re.fullmatch(r"[\w.\[\]\s|\"?-]*", code)
         text = decoded(held) if name == "jq" else held
         text = text if simple else edited(text)
@@ -330,7 +336,7 @@ class Programs(Starters):
         result = text._replace(
             signs=text.signs | signs,
             names=text.names | own.names,
-            open=text.open or own.open,
+            open=text.open or own.open or name in _PRINTS_MORE,
             hidden=text.hidden or own.hidden,
             made=text.made or bool(own.names),
         )
@@ -354,8 +360,12 @@ class Programs(Starters):
             self.mark(*(f"file {text}" for text in texts))
         texts = [text for one in arguments for text in one.texts]
         self.mark(*(f"made {listed}" for text in texts for listed in _NAMES_LISTED.findall(text)))
-        self.mark(*(f"enters {text}" for text in texts if text[:1] == "/" and is_known(text)))
-        names = held.names | extra.names | self.file_names().names if given == OPEN or not given.names else ALL_NAMES
+        places = [match[1] for text in texts if is_known(text) and (match := _PLACE.match(text))]
+        self.mark(*(f"enters {place}" for place in places))
+        names = held.names | extra.names | self.file_names().names
+        if _CUTS.fullmatch(name.rpartition("/")[2]) or (given != OPEN and given.names):
+            names = ALL_NAMES
+            self.store(Held(open=True, names=ALL_NAMES))
         made = bool(given.names) or CODES.fullmatch(name) is not None
         made = made or any(word and " " in word and evaluates(word) for word in words)
         if not held.keys:
@@ -384,7 +394,8 @@ class Programs(Starters):
     def write(self, held: Held, arguments: Sequence[Argument]) -> None:
         """A program that writes *held* into a file that one of its words names."""
         self.copy(arguments)
-        files = {_IN_OPTION.sub("", text) for one in arguments for text in one.texts}
+        words = {text for one in arguments for text in one.texts}
+        files = words | {_IN_OPTION.sub("", text) for text in words}
         self.mark(*(f"file {file}" for file in files))
         self.name_file(together(*(one.held for one in arguments)))
         self.store(held, files)

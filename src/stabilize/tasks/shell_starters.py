@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, OPEN, Held, edited, either, is_value, together
+from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, OPEN, Held, edited, either, is_value, repeated, together
 from stabilize.tasks.shell_names import ANY, Argument, can_be
 from stabilize.tasks.shell_options import MANY, options
 from stabilize.tasks.shell_outputs import writes_files
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 SHELLS = ("sh", "bash", "dash", "ash", "rbash", "zsh", "ksh", "mksh", "busybox")
 _ASSIGNS = re.compile(r"(\w+)=")
+_BEFORE_PLACE = re.compile(r"\A(?:--chdir=|-\w*?[CD](?=.))")
 _ONE_WORD = re.compile(r"[\w./:@,+%=-]+")
 
 
@@ -72,6 +73,9 @@ class Starters(Shells):
         if name == "env" and not {"S", "a"}.isdisjoint(found.letters):
             raise UnreadableError("words in one text, or another name for a program")
         others = [arguments[at] for at in found.others]
+        changes = {"env": "C", "sudo": "D"}.get(name, "")
+        entered = [arguments[at].texts for letter, at, _ in found.given if letter == changes]
+        self.mark(*(f"enters {_BEFORE_PLACE.sub('', text)}" for texts in entered for text in texts))
         if name == "timeout":
             others = others[1:]
         while others and any(_ASSIGNS.match(text) or (ANY in text and name == "env") for text in others[0].texts):
@@ -128,7 +132,7 @@ class Starters(Shells):
         if appends or "shifts all" in self.marks:
             rest.append(Argument(frozenset({ANY}), extra, True))
         result = either(*(self.program(text, rest[1:], NOTHING) for text in sorted(rest[0].texts)))
-        return result if name == "xargs" else either(result, output)
+        return repeated(result) if name == "xargs" else either(repeated(result), output)
 
     @staticmethod
     def filled(one: Argument, marks: Sequence[str], extra: Held) -> Argument:

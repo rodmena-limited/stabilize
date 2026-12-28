@@ -23,6 +23,7 @@ from stabilize.tasks.shell_held import (
     edited,
     either,
     of_text,
+    repeated,
     risky_names,
     together,
 )
@@ -49,6 +50,7 @@ from stabilize.tasks.shell_spelled import (
     NUMBERS,
     PATH,
     POSITIONAL,
+    SET_BY_SHELL,
     SHOWS_ALL,
     WILDCARD,
     Spelled,
@@ -75,6 +77,11 @@ def side_by_side(held: Sequence[Held]) -> Held:
     return result._replace(names=ALL_NAMES) if sum(bool(one.names) for one in held) > 1 else result
 
 
+def goes_on(name: str, begins: Iterable[str]) -> bool:
+    """Whether a digit stands in *name* behind one of the names *begins*."""
+    return any(name.startswith(one) and name[len(one) : len(one) + 1].isdigit() for one in begins)
+
+
 class Texts(Spelled):
     def anything(self) -> Held:
         """What a text can hold that shows the command itself."""
@@ -90,22 +97,20 @@ class Texts(Spelled):
         if POSITIONAL.fullmatch(name):
             return self.positional(name)
         if name == "_":
-            return either(*self.last)
+            return either(OPEN, *self.last)
         if name in SHOWS_ALL:
             return self.anything()
-        if name in self.variables:
-            return either(self.variables[name], of_text(self.environment.get(name, "")))
-        if name in NUMBERS:
+        if name in NUMBERS and name not in self.variables:
             return NOTHING
-        if name in self.environment:
-            return of_text(self.environment[name])
-        return OPEN if "loaded" in self.marks or name == "-" or name.startswith(("BASH", "PWD", "OLD")) else NOTHING
+        is_open = "loaded" in self.marks and name not in self.variables and name not in self.environment
+        found = OPEN if is_open or SET_BY_SHELL.fullmatch(name) else NOTHING
+        return either(found, self.variables.get(name, NOTHING), of_text(self.environment.get(name, "")))
 
     def positional(self, name: str) -> Held:
         """What ``$1`` and so on hold, and ``$@``."""
         held = self.pieces.get(f"arguments {self.function}", NOTHING)
         if name == "0":
-            return either(held, self.pieces.get("own name", NOTHING))
+            return either(held, self.pieces.get("own name", NOTHING), OPEN)
         calls = self.calls.get(self.function, [])
         if name in "@*" or self.shifts() or any(one.splits for call in calls for one in call):
             return edited(held) if name in "@*" else held
@@ -120,10 +125,14 @@ class Texts(Spelled):
             if one.keys:
                 self.exposed.append(one)
             names: Iterable[str] = one.names
+            if one.loose or one is not held:
+                names = [*names, *(name for name in self.variables if goes_on(name, one.names))]
             if one.keys or EVERY in one.names:
                 names = [*self.variables, "@", "_"]
+            elif one.open:
+                names = [*self.variables, *one.names]
             elif not one.signs.isdisjoint("$`"):
-                names = [*one.names, "@"]
+                names = [*names, "@"]
             self.mark(*(f"counted {name}" for name in one.names))
             for name in names:
                 if name not in seen:
@@ -159,8 +168,9 @@ class Texts(Spelled):
         for file in files:
             place = file, -1 if self.anytime or "unordered" in self.marks else self.time
             old = self.stores.get(place, NOTHING)
-            again = held.keys and (self.fixed or old not in (NOTHING, held))
-            new = either(old, held._replace(edited=True) if again else held)
+            again = bool(held.keys) and old not in (NOTHING, held)
+            many = self.fixed or not old.names <= held.names
+            new = either(old, repeated(held) if many else held._replace(edited=held.edited or again))
             if new != old:
                 self.stores[place] = new
                 self.changed = True
@@ -307,6 +317,7 @@ class Texts(Spelled):
         found = []
         for part in word:
             held = self.part(part)
+            held = held._replace(loose=part.kind != TEXT and bool(held.names))
             found.append(self.taken_apart(held) if splits and not part.quoted and part.kind != TEXT else held)
         result = together(*found)
         plain = "".join(part.text if part.kind == TEXT and not part.quoted else "x" for part in word)
@@ -320,7 +331,7 @@ class Texts(Spelled):
             result = edited(result)._replace(open=True, names=ALL_NAMES)
             result = result._replace(signs=ANY_SIGN if ".." in plain else result.signs)
         if plain.startswith("~"):
-            result = either(result, *(self.variable(name) for name in ("HOME", "PWD", "OLDPWD")))
+            result = either(result, OPEN, *(self.variable(name) for name in ("HOME", "PWD", "OLDPWD")))
         return result
 
     def separators(self) -> list[str]:
@@ -380,7 +391,7 @@ class Texts(Spelled):
         if operator == ":":
             self.expose(self.held(part.word))
             self.expose(self.held(part.other))
-            return edited(held)
+            return edited(either(held, self.positional("0")) if part.text in ("@", "*") else held)
         if operator.startswith("@"):
             return self.transformed(operator[1], held, self.spell_variable(part.text))
         word = self.held(part.word)
@@ -437,7 +448,7 @@ class Texts(Spelled):
         return not is_own and re.fullmatch("[1-9]", constant(part.key or ()) or "") is not None
 
     def indirect(self, name: str, held: Held) -> Held:
-        if name not in ("@", "*", "#", "0"):
+        if re.fullmatch(r"[1-9_A-Za-z]\w*", name):
             named = Argument(self.spell_variable(name), held)
             if all(is_known(text) for text in named.texts):
                 return either(*(self.variable(text) for text in self.expose_name(named)))
@@ -449,4 +460,4 @@ class Texts(Spelled):
             self.prompt(held, texts)
         if how in "PE":
             return decoded(held)
-        return edited(either(held, Held(signs=ANY_SIGN) if how in "QAKk" else NOTHING))
+        return edited(either(held, OPEN if how == "a" else NOTHING, Held(signs=ANY_SIGN) if how in "QAKk" else NOTHING))

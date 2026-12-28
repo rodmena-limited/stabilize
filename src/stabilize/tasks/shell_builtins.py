@@ -17,9 +17,11 @@ from stabilize.tasks.shell_held import (
     edited,
     either,
     of_text,
+    repeated,
     together,
 )
-from stabilize.tasks.shell_names import ANY, Argument, can_be, is_known
+from stabilize.tasks.shell_names import ANY, Argument, builtin_options, can_be, is_known
+from stabilize.tasks.shell_outputs import NOT_NUMBERS
 from stabilize.tasks.shell_parts import LIST, TEXT, Part, UnreadableError, Word, joined
 from stabilize.tasks.shell_programs import Programs
 from stabilize.tasks.shell_syntax import DECLARING
@@ -41,31 +43,6 @@ _SETTINGS = frozenset((
     "errexit", "nounset", "pipefail", "xtrace", "noglob", "noclobber", "verbose", "posix", "allexport", "errtrace",
     "functrace", "noexec", "physical", "monitor", "igncr",
 ))  # fmt: skip
-
-
-def _options(arguments: Sequence[Argument], flags: str, with_word: str = "") -> tuple[dict[str, Argument | None], int]:
-    """The options in front of the other words, each with its word, and the number of these arguments."""
-    found: dict[str, Argument | None] = {}
-    at = 0
-    while at < len(arguments):
-        text = arguments[at].text
-        if text is None and any(ANY in one or one.startswith("-") for one in arguments[at].texts):
-            raise UnreadableError("an option that is not known")
-        if text is None or not re.match(r"-[^-]", text):
-            return found, at + (text == "--")
-        at += 1
-        for number, letter in enumerate(text[1:], 2):
-            if letter in with_word:
-                rest = text[number:]
-                found[letter] = Argument(frozenset({rest}), arguments[at - 1].held) if rest else None
-                if not rest and at < len(arguments):
-                    found[letter] = arguments[at]
-                    at += 1
-                break
-            if letter not in flags:
-                raise UnreadableError("an option that is not known")
-            found[letter] = None
-    return found, at
 
 
 def split_assignment(text: str) -> tuple[str, str, str]:
@@ -259,13 +236,26 @@ class Builtins(Programs):
         if form is None or arguments[0].held.keys:
             return self.with_codes(edited(together(*(one.held for one in arguments))), arguments)
         kinds = [match["kind"] for match in _DIRECTIVE.finditer(form)]
-        rest = _DIRECTIVE.sub("", form) if "T" not in kinds else form
-        around = either(*(of_text(text) for text in decoded_once(rest) or [rest]))
+        many = bool(kinds) and len(words) > len(kinds)
+        plain = _DIRECTIVE.sub("%", form) * (1 + many)
+        rests = decoded_once(plain) or [plain]
+        joins = any(re.search(r"%[\w%]|\w%", rest) for rest in rests)
+        around = either(*map(of_text, rests))
+        around = around._replace(signs=around.signs - {"%"} if "%" not in kinds else around.signs)
+        if "T" in kinds:
+            around = Held(signs=ANY_SIGN, open=True, names=ALL_NAMES)
+        elif set(kinds) & set("xXeEgGaA"):
+            around = either(around, OPEN)
+        elif set(kinds) & set("fF"):
+            around = either(around, Held(names=NOT_NUMBERS))
+        around = repeated(around) if joins else around
         if set(kinds) <= set("diouxXeEfFgGaA%"):
-            return around._replace(signs=around.signs | {DIGIT}) if around.names or around.signs - {DIGIT} else NOTHING
+            return around._replace(signs=around.signs | {DIGIT}) if around != NOTHING else NOTHING
         held = together(*words, *(words if len(kinds) > max(len(words), 1) else ()))
         if sum(bool(one.names) for one in words) > 1:
             held = held._replace(names=ALL_NAMES, made=True)
+        if joins and held.names:
+            held = held._replace(names=ALL_NAMES)
         if "b" in kinds:
             held = self.with_codes(held, arguments[1:])
         if any(re.search(r"[.*]", match["form"]) for match in _DIRECTIVE.finditer(form)) or not set(kinds) <= set(
@@ -278,7 +268,7 @@ class Builtins(Programs):
         return either(held, around)._replace(names=names)
 
     def read_variables(self, arguments: Sequence[Argument], given: Held) -> Held:
-        options, at = _options(arguments, "ersE", "adinNptu")
+        options, at = builtin_options(arguments, "ersE", "adinNptu")
         held = edited(either(given, self.descriptor()) if "u" in options else given)
         names = list(arguments[at:])
         if options.get("a") is not None:
@@ -293,7 +283,7 @@ class Builtins(Programs):
         return NOTHING
 
     def read_lines(self, arguments: Sequence[Argument], given: Held) -> Held:
-        options, at = _options(arguments, "t", "dnOsuCc")
+        options, at = builtin_options(arguments, "t", "dnOsuCc")
         if "C" in options:
             raise UnreadableError("code for each line")
         held = edited(either(given, self.descriptor()) if "u" in options else given)
@@ -303,7 +293,7 @@ class Builtins(Programs):
         return NOTHING
 
     def getopts(self, arguments: Sequence[Argument], given: Held) -> Held:
-        arguments = arguments[_options(arguments, "")[1] :]
+        arguments = arguments[builtin_options(arguments, "")[1] :]
         words = edited(together(*(one.held for one in arguments[2:])) if len(arguments) > 2 else self.variable("@"))
         self.assign("OPTARG", words, frozenset({ANY}))
         for name in self.expose_name(arguments[1], words) if len(arguments) > 1 else []:
@@ -338,7 +328,7 @@ class Builtins(Programs):
         return NOTHING
 
     def wait(self, arguments: Sequence[Argument], given: Held) -> Held:
-        options, _ = _options(arguments, "fn", "p")
+        options, _ = builtin_options(arguments, "fn", "p")
         target = options.get("p")
         for name in self.expose_name(target) if target is not None else []:
             self.assign(name, NOTHING, frozenset({ANY}))
@@ -371,6 +361,8 @@ class Builtins(Programs):
                 at += 1
         if not arguments:
             return self.printed_variables()
+        if at == len(arguments) and arguments[-1].text in ("-o", "+o"):
+            return OPEN
         if at < len(arguments):
             ends = arguments[at].text in ("--", "-", "+")
             self.pass_arguments(self.function, tuple(arguments[at + ends :]))
@@ -384,7 +376,7 @@ class Builtins(Programs):
                 raise UnreadableError("an option that is not known")
             if one.text == "xpg_echo":
                 self.mark("echo reads codes")
-        return NOTHING
+        return OPEN
 
     def shift(self, arguments: Sequence[Argument], given: Held) -> Held:
         self.mark(f"shifts {self.function}")
@@ -414,10 +406,14 @@ class Builtins(Programs):
     def remember_program(self, arguments: Sequence[Argument], given: Held) -> Held:
         if any(one.text is None or one.text.startswith("-") for one in arguments[:1]):
             raise UnreadableError("another program for a name")
-        return NOTHING
+        return OPEN
 
     def nothing(self, arguments: Sequence[Argument], given: Held) -> Held:
         return NOTHING
+
+    def own_texts(self, arguments: Sequence[Argument], given: Held) -> Held:
+        """A builtin that prints texts of the shell itself, such as ``unlimited`` or the name of a signal."""
+        return OPEN
 
     def show(self, arguments: Sequence[Argument], given: Held) -> Held:
         return self.printed_variables()
@@ -432,7 +428,7 @@ class Builtins(Programs):
             return self.printed_variables()
         if (len(words) > 1 or words[0].splits) and words[0].text not in ("-", ""):
             self.mark("unordered")
-            self.code(words[:1])
+            self.grow(self.pieces, "trapped", repeated(self.code(words[:1])))
         return NOTHING
 
     def source(self, arguments: Sequence[Argument], given: Held) -> Held:
@@ -442,7 +438,7 @@ class Builtins(Programs):
         return self.run_file(arguments) if arguments else NOTHING
 
     def execute(self, arguments: Sequence[Argument], given: Held) -> Held:
-        options, at = _options(arguments, "cl", "a") if arguments and arguments[0].text is not None else ({}, 0)
+        options, at = builtin_options(arguments, "cl", "a") if arguments and arguments[0].text is not None else ({}, 0)
         if "a" in options:
             raise UnreadableError("another name for a program")
         output, _ = self.call(tuple(arguments[at:]), given)
@@ -451,7 +447,7 @@ class Builtins(Programs):
     def command_word(self, arguments: Sequence[Argument], given: Held) -> Held:
         if arguments and arguments[0].text is None:
             return self.execute(arguments, given)
-        options, at = _options(arguments, "pvV")
+        options, at = builtin_options(arguments, "pvV")
         if "v" in options or "V" in options:
             return together(OPEN, *(one.held for one in arguments[at:]))
         return self.execute(arguments[at:], given)
@@ -462,7 +458,7 @@ class Builtins(Programs):
         return self.printed_variables() if self.values else OPEN
 
     def show_type(self, arguments: Sequence[Argument], given: Held) -> Held:
-        options, at = _options(arguments, "afptP")
+        options, at = builtin_options(arguments, "afptP")
         if not {"p", "P", "t"}.isdisjoint(options):
             return together(OPEN, *(one.held for one in arguments[at:]))
         return self.printed_variables()
@@ -482,10 +478,11 @@ BUILTINS: dict[str, _Builtin] = {
     "pwd": Builtins.show_directory, "eval": Builtins.evaluate, "trap": Builtins.trap, "source": Builtins.source,
     ".": Builtins.source, "exec": Builtins.execute, "command": Builtins.command_word, "builtin": Builtins.command_word,
     "jobs": Builtins.jobs, "type": Builtins.show_type, "history": Builtins.show, "fc": Builtins.show,
-    "caller": Builtins.show, "hash": Builtins.remember_program, "times": Builtins.nothing,
+    "caller": Builtins.show, "hash": Builtins.remember_program, "times": Builtins.own_texts,
     "bg": Builtins.show, "fg": Builtins.show,
-    **dict.fromkeys((":", "true", "false", "exit", "return", "break", "continue", "umask", "ulimit", "kill",
-                     "disown", "suspend", "logout", "help"), Builtins.nothing),
+    **dict.fromkeys((":", "true", "false", "exit", "return", "break", "continue", "disown", "suspend", "logout"),
+                    Builtins.nothing),
+    **dict.fromkeys(("umask", "ulimit", "kill", "help"), Builtins.own_texts),
 }  # fmt: skip
 SPECIAL = (
     *DECLARING, *UNKNOWN, *FOREIGN, "read", "mapfile", "readarray", "getopts", "let", "unset", "printf", "test", "[",

@@ -95,6 +95,13 @@ text and can become a command there. That is the case for a value with one of th
 * any text except a number of up to six digits, when a program turns it into other characters, as ``base64 -d``,
   ``gunzip``, ``openssl`` or ``chr()`` in Python do
 
+A text that comes from outside the command can be the name of any variable. This is true of a file, of the output of a
+program such as ``uname``, ``jq`` or ``cat``, and of a variable that the shell sets, such as ``$HOSTTYPE``. When the
+shell evaluates such a text, the task counts each variable of the command as evaluated. The command
+``msg={value}; n=$(cat count.txt); echo $((n + 1)) "$msg"`` therefore refuses a value with a command substitution, and
+``env`` is the way to pass it. Without a variable, as in ``n=$(cat count.txt); echo $((n + 1)) {value}``, any value
+passes. The output of a program that prints only digits, such as ``wc -l < file`` or ``date +%s``, names nothing.
+
 Words, sentences and dates pass. A value that stays out of evaluated text may hold
 anything: ``n=$((n + 1)); echo "$n: {value}"`` takes any text, and so do ``bash -c 'echo "$1"' _ {value}`` and a
 function ``run() { "$@"; }`` that is called with ``run git commit -m {value}``. The error names the key and the

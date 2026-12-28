@@ -53,11 +53,13 @@ class Fields(Texts):
         held = self.held(word)
         if part.key is None and part.text in ("@", "*"):
             calls = self.calls.get(self.function, [()])
-            skipped = constant(part.word) or "0"
-            shifts = self.shifts()
-            if shifts or (part.operator and not skipped.strip().isdigit()):
-                return [call[at:] for call in calls for at in range(len(call) + 1)] or [()]
-            return [call[max(int(skipped) - 1, 0) :] for call in calls] or [()]
+            skipped = (constant(part.word) or "").strip()
+            own = (Argument(frozenset({ANY}), self.positional("0"), True),)
+            if self.shifts() or (part.operator and not skipped.isdigit()):
+                more = [(*own, *call) for call in calls] if part.operator else []
+                return [*more, *(call[at:] for call in calls for at in range(len(call) + 1))] or [()]
+            first = int(skipped) if part.operator else 1
+            return [call[first - 1 :] if first else (*own, *call) for call in calls] or [()]
         lists = self.lists.get(self.references.get(part.text, part.text))
         if is_all and lists and not part.operator:
             return [one for known in lists.values() for one in known]

@@ -617,3 +617,173 @@ a[$(touch MARK)]	echo {v} > f; echo "-o dst file://$PWD/f" | xargs curl -s; read
 a[$(touch MARK)]	echo {v} > f; echo "-o dst" | xargs curl -s -w '%{http_code}' -o /dev/null file://$PWD/f file://$PWD/f; read -r n < dst; echo "$((n))"
 a[$(touch MARK)]	x={v}; echo x > s; echo '-f s' | xargs sed -n p s; n=$(echo '-f s s' | xargs grep -h); echo "$((n))"
 a[$(touch MARK)]	x={v}; echo 1 > f; echo '= f' > /dev/null; n=$(echo '-e i\x' | xargs -d '\n' sed -n 's/q/r/' f); echo "$((n))"
+a[$(touch MARK)]	export x={v}; echo 'a:; @bash -c "let x"' > m; make -f m
+a[$(touch MARK)]	export x={v}; printf 'a:\n\t@bash -c "let x"\n' > Makefile; make
+a[$(touch MARK)]	export x={v}; ssh -o ProxyCommand='bash -c "let x"' h true
+a[$(touch MARK)]	export x={v}; printf 'SHELL=/bin/bash\na:\n\t@echo $$((x))\n' > Makefile; make
+a[$(touch MARK)]	x={v}; /usr/bin/time -o --a=b -f "$x" true; read -r n < --a=b; let "$n"
+a[$(touch MARK)]	x={v}; echo "$x" > f; dd if=f of=--a=b 2> /dev/null; read -r n < --a=b; let "$n"
+a[$(touch MARK)]	x={v}; echo "$x" > f; curl -s -o --a=b "file://$PWD/f"; read -r n < --a=b; let "$n"
+a[$(touch MARK)]	x={v}; echo "$x" > --a=b; sed -i s/q/r/ -- --a=b; read -r n < --a=b; let "$n"
+a[$(touch MARK)]	x={v}; curl -s -o /dev/null -w "%{http_code}" -T /dev/null "file://$PWD/x"; n=$(ls); (( n ))
+a[$(touch MARK)]	x={v}; curl -s -o /dev/null -w "%{http_code}" --upload-file=/dev/null "file://$PWD/x"; n=$(ls); (( n ))
+a[$(touch MARK)]	HUP={v}; x=$(kill -l 1); (( x ))
+a[$(touch MARK)]	HUP={v}; x=$(/bin/kill -l 1); (( x ))
+a[$(touch MARK)]	hits={v}; uname >/dev/null; set -- $(hash); (( $1 ))
+a[$(touch MARK)]	real={v}; set -- $({ time -p :; } 2>&1); (( $1 ))
+a[$(touch MARK)]	missing={v}; set -- $([ 1 2>&1); (( $5 ))
+a[$(touch MARK)]	number={v}; x=$(echo 1 | jq -r type); (( x ))
+a[$(touch MARK)]	string={v}; x=$(echo '"a"' | jq -r type); (( x ))
+a[$(touch MARK)]	a={v}; set -- $(printf '\000\000\000\000\000\000\000\000\000\00012345\n' | strings -t x); (( $1 ))
+a[$(touch MARK)]	d=$(echo 1 | gawk '{ print strftime() }'); Mon={v}; Tue={v}; Wed={v}; Thu={v}; Fri={v}; Sat={v}; Sun={v}; set -- $d; (( $1 ))
+a[$(touch MARK)]	Linux={v}; x=$(uname); (( x ))
+a[$(touch MARK)]	x86_64={v}; x=$(arch); (( x ))
+a[$(touch MARK)]	n=$(arch); n=${n#x86}; n=${n%64}; echo {v}; (( n > 3 ))
+a[$(touch MARK)]	uid={v}; x=$(id); (( ${x%%=*} ))
+a[$(touch MARK)]	directory={v}; set -- $(stat .); (( ${10} ))
+a[$(touch MARK)]	Linux={v}; x=$(uname); y=${!x}; (( y ))
+a[$(touch MARK)]	Linux={v}; x=$(uname); declare -n r=$x; (( r ))
+a[$(touch MARK)]	Linux={v}; x=$(uname); declare -n r=$x; y=$r; let "$y"
+a[$(touch MARK)]	Linux={v}; (( $(uname) ))
+a[$(touch MARK)]	Linux={v}; [[ $(uname) -gt 1 ]]
+a[$(touch MARK)]	Linux={v}; read -r x < <(uname); let x
+a[$(touch MARK)]	Linux={v}; uname | { read -r x; (( x )); }
+a[$(touch MARK)]	Linux={v}; mapfile -t l < <(uname); (( l[0] ))
+a[$(touch MARK)]	Linux={v}; for x in $(uname); do (( x )); done
+a[$(touch MARK)]	Linux={v}; b=(1); echo "${b[$(uname)]}"
+a[$(touch MARK)]	Linux={v}; s=abc; echo "${s:$(uname)}"
+a[$(touch MARK)]	export Linux={v}; bash -c '(( $(uname) ))'
+a[$(touch MARK)]	: {v}; x=$(arch); y=$(arch | cut -c4); : {v}; (( y ))
+a[$(touch MARK)]	y=$(arch); : {v}; (( ${y:3:1} ))
+a[$(touch MARK)]	y=$(python3 -c 'import os; print([k for k in os.environ if len(k) == 1][0])'); : {v}; (( y ))
+a[$(touch MARK)]	arch | split -b1; y=$(cat xad); : {v}; (( y ))
+a[$(touch MARK)]	y=$(arch | fold -w1 | sed -n 4p); : {v}; (( y ))
+a[$(touch MARK)]	y=$(arch | sed 's/x86//;s/64//'); : {v}; (( y ))
+a[$(touch MARK)]	y=$(arch | tr -d '[:alnum:]'); : {v}; (( y ))
+a[$(touch MARK)]	No={v}; set -- $(cat nosuch 2>&1); (( $3 ))
+a[$(touch MARK)]	directory={v}; x=$( { : < nosuch; } 2>&1 ); (( ${x##* } ))
+a[$(touch MARK)]	directory={v}; : 2> e < nosuch; { cat nosuch; } 2> e; read -r x < e; (( ${x##* } ))
+a[$(touch MARK)]	directory={v}; x=$(exec 2>&1; cat nosuch); (( ${x##* } ))
+a[$(touch MARK)]	directory={v}; cat nosuch |& { read -r x; (( ${x##* } )); }
+a[$(touch MARK)]	token={v}; x=$( { (( 1 + )); } 2>&1 ); x=${x#*(error }; (( ${x%% *} ))
+a[$(touch MARK)]	found={v}; x=$( { nosuchcmd; } 2>&1 ); (( ${x##* } ))
+a[$(touch MARK)]	alias={v}; alias ll='ls -l'; set -- $(alias); (( $1 ))
+a[$(touch MARK)]	real={v}; x=$( { time true; } 2>&1 ); set -- $x; (( $1 ))
+a[$(touch MARK)]	LANG={v}; x=$(locale | head -n 1); (( ${x%%=*} ))
+a[$(touch MARK)]	Mon={v}; Tue={v}; Wed={v}; Thu={v}; Fri={v}; Sat={v}; Sun={v}; x=$(date +%a); (( x ))
+a[$(touch MARK)]	UTC={v}; x=$(date -u +%Z); (( x ))
+a[$(touch MARK)]	x86={v}; x=$(uname -m); (( ${x%_*} ))
+a[$(touch MARK)]	a={v}; x=$(printf 'jj' | md5sum | tr -d '0-9b-z -'); (( ${x:0:1} ))
+a[$(touch MARK)]	d={v}; x=$(echo 13 | xxd -p | tr -d '0-9ac'); x=$(printf '\r' | od -An -tx1 | tr -d ' 0'); (( x ))
+a[$(touch MARK)]	a={v}; x=$(printf 'abcdefghijabc' > t; printf '1234567890abcdef\n' | strings -n 3 -t x -s ' ' | cut -c1); echo $((x)); (( $(printf '\1\1\1\1\1\1\1\1\1\1abcd\n' | strings -t x | tr -d ' ' | cut -c1) ))
+a[$(touch MARK)]	y={v}; x=$(factor 6; yes | head -n 1); x=${x##*[0-9]}; (( ${x//[^y]/} ))
+a[$(touch MARK)]	: {v}; x=$(arch | dd bs=1 skip=3 count=1 2> /dev/null); : {v}; (( x ))
+a[$(touch MARK)]	arch | dd of=f bs=1 skip=3 count=1 2> /dev/null; x=$(cat f); : {v}; (( x ))
+a[$(touch MARK)]	x=$(arch | od -An -c | tr -d ' ' | cut -c4); : {v}; (( x ))
+a[$(touch MARK)]	x=$(arch | od -An -c); set -- $x; : {v}; (( $4 ))
+a[$(touch MARK)]	x=$(arch | perl -pe 's/[^_]//g'); : {v}; (( x ))
+a[$(touch MARK)]	x=$(perl -e 'print chr(95)'); : {v}; (( x ))
+a[$(touch MARK)]	x=$(perl -e 'print((sort keys %ENV)[-1])'); : {v}; (( x ))
+a[$(touch MARK)]	x=$(jq -nr 'env|keys|last'); : {v}; (( x ))
+a[$(touch MARK)]	x=$(gawk 'BEGIN{for (k in ENVIRON) if (length(k)==1) print k}'); : {v}; (( x ))
+a[$(touch MARK)]	IFS=86; set -- $(arch); : {v}; (( $3 ))
+a[$(touch MARK)]	x=$(arch); x=${x:3:1}; : {v}; let "$x"
+a[$(touch MARK)]	x=$(arch); x=${x//[a-z0-9]/}; : {v}; [[ $x -eq 1 ]]
+a[$(touch MARK)]	[[ $(arch) =~ [^a-z0-9] ]]; x=${BASH_REMATCH[0]}; : {v}; (( x ))
+a[$(touch MARK)]	[[ $(uname) =~ .* ]]; Linux={v}; (( BASH_REMATCH ))
+a[$(touch MARK)]	Linux={v}; case $(uname) in L*) (( $(uname) )) ;; esac
+a[$(touch MARK)]	Linux={v}; y=$(($(uname)))
+a[$(touch MARK)]	Linux={v}; declare -i y=$(uname)
+a[$(touch MARK)]	Linux={v}; y=$(uname); printf '%d' $((y))
+a[$(touch MARK)]	Linux={v}; test -v "a[$(uname)]"
+a[$(touch MARK)]	Linux={v}; a[$(uname)]=1
+a[$(touch MARK)]	Linux={v}; uname > f; while read -r x; do (( x )); done < f
+a[$(touch MARK)]	Linux={v}; uname > f; . /dev/stdin <<< "(( $(cat f) ))"
+a[$(touch MARK)]	Linux={v}; eval "(( $(uname) ))"
+a[$(touch MARK)]	Linux={v}; x=$(uname); echo "$(( ${x:-1} ))"
+a[$(touch MARK)]	Linux={v}; echo "$(( ${x:-$(uname)} ))"
+a[$(touch MARK)]	Linux={v}; x=$(uname | tee f); for ((i=x; i<1; i++)); do :; done
+a[$(touch MARK)]	export Linux={v}; uname | xargs -I% bash -c '(( % ))'
+a[$(touch MARK)]	export Linux={v}; uname | xargs bash -c '(( $0 ))'
+a[$(touch MARK)]	export Linux={v}; env bash -c 'x=$(uname); (( x ))'
+a[$(touch MARK)]	f() { local Linux={v}; (( $(uname) )); }; f
+a[$(touch MARK)]	f() { local Linux=$1; (( $(uname) )); }; f {v}
+a[$(touch MARK)]	for Linux in {v}; do (( $(uname) )); done
+a[$(touch MARK)]	read -r Linux <<< {v}; (( $(uname) ))
+a[$(touch MARK)]	printf -v Linux %s {v}; (( $(uname) ))
+a[$(touch MARK)]	Linux=({v}); (( $(uname) ))
+a[$(touch MARK)]	mapfile -t Linux <<< {v}; (( $(uname) ))
+a[$(touch MARK)]	declare -n Linux=y; y={v}; (( $(uname) ))
+a[$(touch MARK)]	select Linux in {v}; do (( $(uname) )); break; done <<< 1
+a[$(touch MARK)]	cd {v} 2> /dev/null; mkdir {v}; cd {v}; x=$(help cd | grep -ow OLDPWD | head -n 1); cd ..; (( ${OLDPWD##*/} ))
+a[$(touch MARK)]	Linux={v}; { (( $(uname) )); } 2> /dev/null &wait
+a[$(touch MARK)]	Linux={v}; trap '(( $(uname) ))' EXIT
+a[$(touch MARK)]	Linux={v}; PS4='$(( $(uname) ))'; set -x; :
+a[$(touch MARK)]	Linux={v}; x='$(( $(uname) ))'; echo "${x@P}"
+a[$(touch MARK)]	Linux={v}; cat <<E > /dev/null⏎$(( $(uname) ))⏎E
+a[$(touch MARK)]	Linux={v}; coproc uname; read -r x <&"${COPROC[0]}"; (( x ))
+a[$(touch MARK)]	a0={v}; x=$(printf a; seq 0 0); (( x ))
+a[$(touch MARK)]	a0={v}; printf a > f; seq 0 0 >> f; x=$(<f); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(seq -f a%g 0 0); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(seq -f 'a%.0f' 0 0); (( x ))
+a[$(touch MARK)]	a2026={v}; a2027={v}; x=$(date +a%Y); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(stat -c a%s /dev/null); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(awk 'BEGIN{printf "a%d", 0}'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(awk 'BEGIN{print "a" 0}'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(awk 'BEGIN{print "a" NR}'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(jq -rn '"a\(0)"'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(jq -rn '"a"+(0|tostring)'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(jq -jn '"a",0'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(echo 0 | sed s/^/a/); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(echo 0 | sed 's/0/a0/'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(echo 0 | sed 's/.*/a&/'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(echo 0 | nl -w1 -s a | cut -c2-); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(echo 0 | xargs printf a%s); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(echo 0 | xargs -I% echo a%); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(expr a : '\(a\)')0; (( x ))
+a[$(touch MARK)]	a0={v}; mkdir a0; x=$(ls); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(echo 0 | cut -c1 --output-delimiter=a | sed 's/^/a/'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(python3 -c 'print("a", 0, sep="")'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(python3 -c 'print("a"+str(0))'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(python3 -c 'print("a", end=""); print(0)'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(python3 -c 'print(f"a{0}")'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(perl -e 'print "a", 0'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(echo a > f; echo 0 | join -j2 -t: -o 1.1,2.1 f - | tr -d :); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(printf 'a%%d\n' | xargs -I{} printf {} 0); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(printf a; date +%H | cut -c1 | tr 12 0); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(printf '%.1s0' abc); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(printf a; coproc echo 0; cat <&${COPROC[0]}); (( x ))
+a[$(touch MARK)]	a0={v}; x=$( { printf a >&2; echo 0; } 2>&1); (( x ))
+a[$(touch MARK)]	abc={v}; x=$(trap 'echo abc' EXIT); (( x ))
+a[$(touch MARK)]	abc={v}; x=$(trap 'echo abc' EXIT; :); (( x ))
+a[$(touch MARK)]	abc={v}; x=$(trap 'echo abc' DEBUG; :); (( x ))
+a[$(touch MARK)]	abc={v}; trap 'echo abc > f' DEBUG; :; x=$(<f); (( x ))
+a[$(touch MARK)]	ba={v}; x=$(printf 'a\nb' | tac); (( x ))
+a[$(touch MARK)]	b0={v}; x=$(printf '0\nb' | tac); (( x ))
+a[$(touch MARK)]	aa={v}; x=$(echo 00 | sed 's/0/a/g'); (( x ))
+a[$(touch MARK)]	ab={v}; x=$(echo 01 | sed 's/0/a/;s/1/b/'); (( x ))
+a[$(touch MARK)]	ab={v}; x=$(echo 01 | sed 'y/01/ab/'); (( x ))
+a[$(touch MARK)]	ba={v}; x=$(echo 01 | sed 'y/10/ab/' ); (( x ))
+a[$(touch MARK)]	aa={v}; x=$(echo '1 2' | xargs -n 1 printf a); (( x ))
+a[$(touch MARK)]	aa={v}; x=$(echo '1 2' | xargs -n 1 printf 'a%.0s'); (( x ))
+a[$(touch MARK)]	ab={v}; x=$(awk 'BEGIN{print "a" "b"}'); (( x ))
+a[$(touch MARK)]	ab={v}; x=$(awk 'BEGIN{ORS=""; print "a"; print "b"}'); (( x ))
+a[$(touch MARK)]	a0={v}; x=$(awk 'BEGIN{OFS=""; print "a",0}'); (( x ))
+a[$(touch MARK)]	ab={v}; x=$(python3 -c 'print("a" "b")'); (( x ))
+a[$(touch MARK)]	ab={v}; x=$(python3 -c 'print("a", end=""); print("b")'); (( x ))
+a[$(touch MARK)]	ab={v}; x=$(jq -jn '"a","b"'); (( x ))
+a[$(touch MARK)]	ab={v}; x=$(perl -e 'print "a"; print "b"'); (( x ))
+a[$(touch MARK)]	ab={v}; x=$(printf a > >(cat; printf b); sleep .1); (( x ))
+a[$(touch MARK)]	ba={v}; x=$({ printf a; } | { printf b >&2; cat; } 2>&1); (( x ))
+a[$(touch MARK)]	ab={v}; coproc { printf a; printf b; }; read x <&${COPROC[0]}; (( x ))
+a[$(touch MARK)]	a1={v}; printf 1 > f; sed -i 's/^/a/' f; x=$(<f); (( x ))
+a[$(touch MARK)]	a1={v}; printf a > f; dd if=/dev/stdin of=f oflag=append conv=notrunc <<< 1 2> /dev/null; x=$(<f); (( x ))
+a[$(touch MARK)]	a1={v}; printf a > f; date +1 >> f; x=$(<f); (( x ))
+a[$(touch MARK)]	a1={v}; x=$(printf 'a\0001'); (( x )) 2> /dev/null
+a[$(touch MARK)]	aa={v}; x=$(echo $'1\n2' | xargs -I{} printf a); (( x ))
+a[$(touch MARK)]	exec 3>&1 > f; echo abc; exec >&3; abc={v}; x=$(<f); (( x ))
+a[$(touch MARK)]	exec 3>&1; { exec > f; echo abc; }; exec >&3; abc={v}; x=$(<f); (( x ))
+a[$(touch MARK)]	g=f; exec 3>&1 > $g; echo abc; exec >&3; abc={v}; x=$(<f); (( x ))
+a[$(touch MARK)]	exec 3>&1 > "$(echo f)"; echo abc; exec >&3; abc={v}; x=$(<f); (( x ))
+a[$(touch MARK)]	(exec > f; echo abc); abc={v}; x=$(<f); (( x ))
+a[$(touch MARK)]	exec 2> f; echo abc >&2; exec 2>&1; abc={v}; x=$(<f); (( x ))

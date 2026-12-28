@@ -297,3 +297,45 @@ costs $5 (net) `x` a[1] $(y)	if [ "$(ps aux | grep -c app)" -gt 1 ]; then echo {
 costs $5 (net) `x` a[1] $(y)	bash -c 'echo "$0: $1"' tool {v}; n=$((1+1))
 costs $5 (net) `x` a[1] $(y)	bash deploy.sh {v} 2> deploy.err; n=$(wc -l < deploy.err); echo $((n))
 costs $5 (net) `x` a[1] $(y)	bash deploy.sh {v} 2>&1 | tee deploy.log; echo "exit $((PIPESTATUS[0]))"
+run `make all` for $(cost)	msg={v}; start=$(date +%s); true; echo "$(( $(date +%s) - start )) s: $msg"
+run `make all` for $(cost)	msg={v}; cores=$(nproc); echo "-j$((cores * 2)) $msg"
+run `make all` for $(cost)	msg={v}; for ((i = 0; i < 3; i++)); do echo "$i $msg"; done
+run `make all` for $(cost)	msg={v}; n=${#msg}; (( n > 72 )) && echo long; echo "$msg"
+run `make all` for $(cost)	msg={v}; files=(*); (( ${#files[@]} > 3 )) && echo many; echo "$msg"
+run `make all` for $(cost)	msg={v}; if (( $# > 0 )); then echo args; fi; echo "$msg"
+run `make all` for $(cost)	msg={v}; tries=0; until false; do (( ++tries )); [ $tries -gt 3 ] && break; echo $((tries * 2)); done; echo "$msg"
+run `make all` for $(cost)	msg={v}; true & wait $!; rc=$?; (( rc == 0 )) || echo "$msg"
+run `make all` for $(cost)	msg={v}; size=$(stat -c %s /etc/hostname); (( size > 1000 )) || echo "$msg"
+run `make all` for $(cost)	msg={v}; used=$(df --output=pcent / | tail -n 1 | tr -dc 0-9); (( used > 80 )) && echo "$msg"
+run `make all` for $(cost)	msg={v}; n=$(grep -c root /etc/passwd); (( n )) && echo "$msg"
+run `make all` for $(cost)	title={v}; port=${PORT:-8080}; echo "$((port + 1)) $title"
+run `make all` for $(cost)	ref={v}; count=$(git rev-list --count HEAD); echo "$((count + 1)) $ref"
+run `make all` for $(cost)	msg={v}; year=$(date +%Y); echo "$((year + 1)) $msg"
+run `make all` for $(cost)	msg={v}; n=$(ls | wc -l); echo "$((n - 1)) files, $msg"
+run `make all` for $(cost)	msg={v}; n=$(find . -name '*.py' | wc -l); echo "$((n * 2)) $msg"
+run `make all` for $(cost)	msg={v}; total=0; for f in *; do s=$(wc -c < "$f"); total=$((total + s)); done; echo "$total $msg"
+run `make all` for $(cost)	msg={v}; while read -r line; do echo "$msg: $line"; done < /etc/hostname
+run `make all` for $(cost)	msg={v}; i=0; while read -r line; do i=$((i + 1)); echo "$i $msg: $line"; done < /etc/hostname
+run `make all` for $(cost)	msg={v}; n=$(seq 1 5 | awk '{s+=$1} END {print s}'); echo "$((n)) $msg"
+run `make all` for $(cost)	name={v}; declare -i n=0; n+=1; echo "$n $name"
+run `make all` for $(cost)	name={v}; printf '%05.1f %s\n' 1.5 "$name"
+run `make all` for $(cost)	name={v}; printf '%s: %d%%\n' "$name" $((3 * 20))
+run `make all` for $(cost)	name={v}; now=$(date '+%Y-%m-%d %H:%M:%S'); echo "$now $name"
+run `make all` for $(cost)	name={v}; id=$(printf '%03d' $((7 + 1))); echo "$id $name"
+run `make all` for $(cost)	name={v}; IFS=, read -r a b <<< "1,2"; echo "$a $b $name"
+run `make all` for $(cost)	name={v}; set -- a b c; echo "${@:2} $name"; echo $(( $# - 1 ))
+run `make all` for $(cost)	name={v}; arr=(1 2 3); echo "${arr[$(( ${#arr[@]} - 1 ))]} $name"
+run `make all` for $(cost)	name={v}; host=$(hostname); echo "$host $name"
+run `make all` for $(cost)	name={v}; test "$(id -u)" -eq 0 && echo root; echo "$name"
+run `make all` for $(cost)	name={v}; if [ "$(cat /etc/hostname | wc -l)" -gt 0 ]; then echo "$name"; fi
+run `make all` for $(cost)	name={v}; [[ $(uname) == Linux ]] && echo "$name"
+run `make all` for $(cost)	name={v}; [[ -n $name && $name != x* ]] && echo ok
+run `make all` for $(cost)	name={v}; trap 'rm -f tmp.txt' EXIT; echo "$name" > tmp.txt; cat tmp.txt
+run `make all` for $(cost)	name={v}; exec > out.log 2>&1; echo "$name"; date
+run `make all` for $(cost)	name={v}; { echo "$name"; date; } | tee -a out.log
+run `make all` for $(cost)	name={v}; out=$(printf '%s\n' "$name" | head -c 72); echo "$out"
+run `make all` for $(cost)	name={v}; end=$((SECONDS + 5)); while (( SECONDS < end )); do echo "$name"; break; done
+run `make all` for $(cost)	name={v}; echo "$name" | sed 's/^/  /'; echo $((1 + 2))
+run `make all` for $(cost)	name={v}; mapfile -t lines < /etc/hostname; echo "${#lines[@]} $name"
+run `make all` for $(cost)	n=$(cat count.txt 2> /dev/null || echo 0); n=$((n + 1)); echo $n > count.txt; echo {v} >> log.md
+run `make all` for $(cost)	n=$(jq .count < data.json 2> /dev/null); echo $((n + 1)) {v}

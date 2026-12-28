@@ -48,7 +48,7 @@ class Held(NamedTuple):
     characters that come from the command, *names* the names in its texts, or ``EVERY`` for names that it puts
     together, and *open* stands for a text from elsewhere. *hidden* says that a value was read as another writing, such
     as ``base64`` or the numbers of characters, so that the text can be any text. *made* says that a program changed a
-    text of the command, which is not known then.
+    text of the command, which is not known then, and *loose* that a number can stand behind a name.
     """
 
     keys: frozenset[str] = frozenset()
@@ -59,6 +59,7 @@ class Held(NamedTuple):
     names: frozenset[str] = frozenset()
     hidden: bool = False
     made: bool = False
+    loose: bool = False
 
 
 NOTHING = Held()
@@ -88,6 +89,7 @@ def either(*held: Held) -> Held:
         frozenset().union(*(one.names for one in found)),
         any(one.hidden for one in found),
         any(one.made for one in found),
+        any(one.loose for one in found),
     )
 
 
@@ -97,9 +99,14 @@ def together(*held: Held) -> Held:
     return result._replace(edited=True) if sum(bool(one.keys) for one in held) > 1 else result
 
 
+def repeated(held: Held) -> Held:
+    """Several texts behind each other that each hold *held*. Two names can become one."""
+    return held._replace(edited=bool(held.keys), names=ALL_NAMES if held.names else held.names)
+
+
 def edited(held: Held) -> Held:
     """*held* when a command takes parts out of it or puts parts together."""
-    is_own = bool(held.names)
+    is_own = bool(held.names) or held.open
     return held._replace(edited=bool(held.keys), names=ALL_NAMES if is_own else held.names, made=held.made or is_own)
 
 

@@ -13,12 +13,14 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
 CODES = re.compile(r"python[\d.]*|perl|ruby|node|nodejs|deno|bun|php|lua[\w.]*|tclsh|Rscript|julia|guile|emacs")
+NOT_NUMBERS = frozenset(("nan", "inf", "NAN", "INF"))
 _DIGITS_ONLY = re.compile(r"(?:0-9|\[:digit:\]|\\n|[0-9.,\n ])+-?")
 _KEEPS_DIGITS = re.compile(r"s([/|,#])\[\^(?:0-9|\[:digit:\])[.,-]?\]\1\1g;?")
 _DIGIT_PATTERN = re.compile(r"\^?(?:(?:\[0-9\]|\[\[:digit:\]\]|\\\.|\[[.,:-]\])(?:\\?[+*?]|\\?\{\d*,?\d*\\?\})?)+\$?")
 _STAT = re.compile(r"(?:%[sYXZihugabW]|[\d\s.,:-])+")
 _DATE = re.compile(r"\+(?:%-?[sYymdeHMSjuwNFTRGVI]|[\d\s.,:/-])+")
 _CURL_FORMAT = re.compile(r"(?:%\{(?:http_code|response_code|time_\w+|size_\w+|num_\w+)\}|\\n|[\d\s.,:-])+")
+_COUNTS_CORES = re.compile(r"--all|--ignore=\d+")
 _FILE = re.compile(r"/dev/null|(?!-\Z|/dev/|/proc|.*[" + ANY + NUMBER + r"]|.*/(?:fd|std))[\s\S]+")
 _GIT_COUNTS = re.compile(
     r"--(?:all|branches|tags|remotes|merges|no-merges|first-parent|left-only|right-only|left-right|cherry-pick)?"
@@ -150,7 +152,7 @@ _NUMERIC: dict[str, Callable[[Options, Words], bool]] = {
     "pgrep": _with_letters("cfinoxuUGgPts"), "pidof": _with_letters("sxcqo"),
 }  # fmt: skip
 _BY_WORDS: dict[str, Callable[[Words], bool]] = {
-    "expr": _expr, "nproc": lambda words: True, "git": _git,
+    "expr": _expr, "nproc": lambda words: all(_matches(_COUNTS_CORES, word) for word in words), "git": _git,
     "id": lambda words: words[:1] in (["-u"], ["-g"]) and not any(one is None or one[:1] == "-" for one in words[1:]),
 }  # fmt: skip
 
@@ -167,14 +169,17 @@ def prints_digits(name: str, words: Words) -> bool:
 
 def writes_files(name: str, words: Words) -> bool:
     """Whether an option of ``curl`` or ``time`` names a file that the program writes."""
-    letters = {"curl": "oDT", "time": "o"}.get(name, "")
-    return any(letter in letters and text != "/dev/null" for letter, _, text in options(name, words).given)
+    letters = {"curl": "oD", "time": "o"}.get(name, "")
+    given = options(name, words).given
+    return any(letter in letters and text != "/dev/null" for letter, _, text in given) or any(
+        name == "curl" and letter == "T" for letter, _, _ in given
+    )
 
 
 def own_names(name: str, words: Words) -> frozenset[str]:
     """The names in the texts that the program *name* prints by itself, such as ``nan`` for a number."""
     if name in ("awk", "gawk", "mawk", "nawk", "seq"):
-        return frozenset(("nan", "inf"))
+        return NOT_NUMBERS
     if name == "jq":
         return frozenset(("null", "true", "false"))
     found = options(name, words)

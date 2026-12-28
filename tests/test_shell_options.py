@@ -110,7 +110,7 @@ def test_a_program_that_writes_a_file_by_an_option_is_known(name: str, words: li
         ("head", ["-v", "f"], {"standard", "input"}),
         ("grep", ["-c", "x", "f"], set()),
         ("grep", ["-H", "x"], {"standard", "input"}),
-        ("seq", ["1", "3"], {"nan", "inf"}),
+        ("seq", ["1", "3"], {"nan", "inf", "NAN", "INF"}),
         ("jq", [".x"], {"null", "true", "false"}),
     ],
 )

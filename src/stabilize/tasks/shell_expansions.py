@@ -32,7 +32,7 @@ _PARAMETER = re.compile(r"[A-Za-z_]\w*|\d+|[@*#?$!-]", re.ASCII)
 _LENGTH = re.compile(r"#(\w+|[@*])(?:\[[@*]\])?\}", re.ASCII)
 _ELEMENT_LENGTH = re.compile(r"#([A-Za-z_]\w*)\[", re.ASCII)
 _NAMES = re.compile(r"!([A-Za-z_]\w*)(?:\[[@*]\]|[@*])\}", re.ASCII)
-_INDIRECT = re.compile(r"!([A-Za-z_]\w*|\d+|#)\}", re.ASCII)
+_INDIRECT = re.compile(r"!([A-Za-z_]\w*|\d+|[#?])\}", re.ASCII)
 _OPERATOR = re.compile(r":[-=+?]|[-=+?]|:|##?|%%?|//?|\^\^?|,,?|~~?|@[A-Za-z]")
 _NUMBER_START = re.compile(r"\s*\(?\s*[-+]?[0-9]")
 _BEHIND_OPERATOR = re.compile(r"[\w./\"'$-]")
@@ -345,7 +345,7 @@ class Expansions:
             self.pos += 1
             return Part(VARIABLE, name.group(), quoted, key=key)
         found = _OPERATOR.match(self.text, self.pos)
-        if found is None:
+        if found is None or (name.group() == "!" and found.group()[0] in "#?"):
             raise UnreadableError("an unknown expansion")
         operator = found.group()
         self.pos = found.end()
