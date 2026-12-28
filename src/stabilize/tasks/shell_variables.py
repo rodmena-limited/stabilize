@@ -22,28 +22,34 @@ MASKED = "\x01"
 PARENTHESIS = "\x03"
 COMPUTED = "\x04"
 
-NAME, END, VALUE, OUTPUT, LITERAL, SCOPE, TEST = (chr(0xE000 + number) for number in range(7))
+NAME, END, VALUE, OUTPUT, LITERAL, SCOPE, TEST, DERIVED, DOCUMENT = (chr(0xE000 + number) for number in range(9))
 PRIVATE = re.compile("[\x01-\x04\ue000-\ue00f]")
 
 NAMING = "declare|typeset|local|export|readonly|unset|read|mapfile|readarray|getopts|vared"
 BUILTINS = f"{NAMING}|let|integer|nameref|float|printf|test|wait|compgen|complete"
 RUNNERS = ("eval", "trap", "source", "su", "flock", "script", "parallel", "watch", "at", "batch", "chmod")
+PROMPTS = ("PS0", "PS1", "PS2", "PS3", "PS4", "BASH_ENV", "ENV", "MAILPATH")
 _WORDS = (*BUILTINS.split("|"), *RUNNERS, "command", "builtin", "alias", "[", "[[", ".")
 _SHELL = re.compile(r"(?:\S*/)?(?:\w*sh|busybox)[-.\d]*")
+_NAMES_ELEMENT = re.compile(rf"(?:^|\s)\w+[\[{TEST}]")
 _OPTION = re.compile(r"-{0,2}|-[A-Za-z]{1,6}|[A-Za-z]{1,3}")
-_ORDINARY = "Q"
+ORDINARY = "Q"
 LONGEST, _LIMIT, _DEPTH, _CALLS = 200, 128, 8, 500
 _SEPARATORS = ",:;.+=@%_/|"
 
 VARIABLE = re.compile(rf"{NAME}(?:(?P<name>[A-Za-z_]\w*|[0-9@*])|{MASKED}|[?$!#-])?{END}?")
-_TOKEN = re.compile(rf"{VARIABLE.pattern}|(?P<kind>[{VALUE}{OUTPUT}{LITERAL}{SCOPE}])(?P<index>[0-9]+){END}|{END}")
+TOKEN = re.compile(
+    rf"{VARIABLE.pattern}|(?P<kind>[{VALUE}{OUTPUT}{LITERAL}{SCOPE}{DERIVED}{DOCUMENT}])(?P<index>[0-9]+){END}|{END}"
+)
 _INNER = re.compile(rf"[{OUTPUT}{SCOPE}]([0-9]+){END}")
 _BEFORE = rf"(?:^|[\s;&|({{}}!{END}])"
 _ASSIGNMENT = re.compile(
-    rf"{_BEFORE}(?P<name>[A-Za-z_]\w*)(?:\[[^\]\s]*\])?(?P<more>\+?)="
+    rf"{_BEFORE}(?P<name>[A-Za-z_]\w*)(?:\[[^\]\s]*\]|{TEST}[^\s=]*(?:=[^\s=]+)*[\]{MASKED}]{END}*)?(?P<more>\+?)="
     rf"(?P<value>\({SCOPE}[0-9]+{END}\)|[^\s;&|()<>]*)",
     re.MULTILINE,
 )
+_DECLARED = re.compile(r"(?:\A|[({}!]|(?<![\w-])(?:then|do|else)(?=\s))\s*(?:declare|typeset|local|export|readonly)\s")
+_SETS_NAME = re.compile(r"\s[A-Za-z_]\w*\+?=[^\s]*\Z")
 _NAMED_BY_PARTS = re.compile(rf"{END}[^\s;&|=]*=")
 _SURE = re.compile(
     rf"(?:\A|(?<=[;\n]))\s*(?:[A-Za-z_]\w*=(?:\({SCOPE}[0-9]+{END}\)|[^\s;&|()<>]*)[ \t]*)+(?=[;\n]|&&|\Z)"
@@ -57,6 +63,7 @@ _FORGETS = re.compile(r"(?<![\w-])(?:unset|local|declare|typeset|nameref|vared)(
 _LOOP = re.compile(
     rf"{_BEFORE}(?:for|select)\s+(?P<name>[A-Za-z_]\w*)(?:\s+in\s(?P<words>[^;\n]*)|\s*(?=;|\n|do\b))", re.MULTILINE
 )
+_GLOB = re.compile(r"[*?]")
 _SET = re.compile(rf"{_BEFORE}set\s(?P<words>[^;&|\n]*)", re.MULTILINE)
 _FUNCTION = re.compile(
     rf"(?P<name>[^\s;&|(){{}}={END}]+){END}?\s*\({SCOPE}(?P<inside>[0-9]+){END}\)"
@@ -66,7 +73,7 @@ _REDIRECTION = re.compile(r"[0-9]*(?:<<<|<<-?|<>|>>|>\||[<>])&?[ \t]*\S*")
 _ALL_ARGUMENTS = re.compile(rf"(?:{END}*{NAME}[@*]{END}*\s*)+")
 _SHIFT = re.compile(r"(?<![\w-])shift(?![\w-])(?:[ \t]+(?P<count>[^\s;&|]+))?")
 _LOOP_BODY = re.compile(r"(?:^|[;&|(\n]|\})[ \t]*(?P<close>done)(?![\w-])|(?<![\w-])do(?![\w-])")
-_FILLED = re.compile(
+FILLED = re.compile(
     rf"(?:^|[\s;&|({{}}!]){END}*(?:(?:read|mapfile|readarray|getopts|wait)\s|printf\s+(?:--\s+)?{END}*-v)(?P<words>[^;&|\n<]*)",
     re.MULTILINE,
 )
@@ -74,17 +81,22 @@ _COMMAND = re.compile(r"[^;&|\n]+")
 _PRINTS_NAME = re.compile(
     r"\s*(?:command\s+-v|which|type\s+-p|(?P<echo>echo))\s+(?P<name>[\w./+][\w./+-]*)\s*(?:2>\s*/dev/null\s*)?"
 )
-_CHANGING = ("_", "REPLY", "OPTARG", "MAPFILE", "COPROC", "BASHPID", "RANDOM", "OLDPWD", "PWD", "DIRSTACK")
+CHANGING = ("_", "REPLY", "OPTARG", "MAPFILE", "COPROC", "BASHPID", "RANDOM", "OLDPWD", "PWD", "DIRSTACK")
 _POSITIONAL = "0123456789@*"
 _UNKNOWN = re.compile(f"[{DYNAMIC}{COMPUTED}]")
-_UNSEEN = re.compile(f"[{DYNAMIC}{COMPUTED}{_ORDINARY}]")
+_UNSEEN = re.compile(f"[{DYNAMIC}{COMPUTED}{ORDINARY}]")
 
 
 def _matters(text: str) -> bool:
     """Whether *text* can be a part of a word that makes a shell evaluate a variable."""
     words = _UNKNOWN.sub("", text).split()
-    return not words or any(
-        _OPTION.fullmatch(word) or _SHELL.fullmatch(word) or any(word in known for known in _WORDS) for word in words
+    return (
+        not words
+        or _NAMES_ELEMENT.search(text) is not None
+        or any(
+            _OPTION.fullmatch(word) or _SHELL.fullmatch(word) or any(word in known for known in (*_WORDS, *PROMPTS))
+            for word in words
+        )
     )
 
 
@@ -101,7 +113,7 @@ def _distinct(texts: Iterable[str]) -> Sequence[str]:
         elif any(not _UNKNOWN.sub("", word) for word in text.split()):
             kept["".join(mark for mark in (COMPUTED, DYNAMIC) if mark in text)] = None
         else:
-            kept[_ORDINARY + (DYNAMIC if _UNKNOWN.search(text) else "")] = None
+            kept[ORDINARY + (DYNAMIC if _UNKNOWN.search(text) else "")] = None
     return list(kept)
 
 
@@ -159,31 +171,34 @@ class Variables:
         defaults: Iterable[tuple[str, str]],
         env: Mapping[str, str],
     ) -> None:
-        self._closed = closed
-        self._texts = [*closed, opened]
+        self.closed = closed
+        self.texts = [*closed, opened]
         self._values = values
-        self._literals = literals
+        self.literals = literals
+        self.functions: dict[str, str] = {}
+        self.segments: dict[str, list[str]] = {}
         self._sure: dict[str, int] = {}
         self._shown = ""
         self._nameless = True
         self._separators: dict[int, str] = {}
         self._seen: dict[tuple[str, int, int, bool, bool], Sequence[str]] = {}
-        self._holds: dict[str, list[str]] = {"0": ["sh"]}
-        self._assign("\n".join(self._texts), defaults)
-        self._env = {name: PRIVATE.sub(MASKED, str(value)) for name, value in env.items() if name not in _CHANGING}
+        self.holds: dict[str, list[str]] = {"0": ["sh"]}
+        self.globs: set[str] = set()
+        self._assign("\n".join(self.texts), defaults)
+        self._env = {name: PRIVATE.sub(MASKED, str(value)) for name, value in env.items() if name not in CHANGING}
         for name, value in self._env.items():
             self._hold(name, value)
 
     def _hold(self, name: str, *texts: str) -> None:
-        self._holds.setdefault(name, []).extend(texts)
+        self.holds.setdefault(name, []).extend(texts)
 
     def lines(self) -> str:
         """The commands with the texts of their variables, one spelling in each line."""
         first = self._lines()
-        if any(_NAMED_BY_PARTS.search(text) for text in self._texts):
+        if any(_NAMED_BY_PARTS.search(text) for text in self.texts):
             for match in _ASSIGNMENT.finditer(first):
                 self._hold(match["name"], match["value"])
-        self._shown = "\n".join([*self._texts, *self._literals])
+        self._shown = "\n".join([*self.texts, *self.literals])
         self._nameless = re.search(rf"{_UNKNOWN.pattern}\+?=", first) is not None
         self._fill(f"{self._shown}\n{first}")
         self._follow_arguments()
@@ -194,60 +209,71 @@ class Variables:
 
     def _lines(self) -> str:
         self._seen = {}
+        self.segments = {}
         lines: dict[str, None] = {}
         places = self._places()
-        for number, text in enumerate(self._texts):
+        for number, text in enumerate(self.texts):
             for match in _COMMAND.finditer(text):
-                place = places[number] if number < len(self._closed) else match.start()
-                for empty in (True, False):
-                    lines.update(dict.fromkeys(self._spellings(match.group(), place, empty=empty)))
+                place = places[number] if number < len(self.closed) else match.start()
+                spelled = [
+                    text for empty in (True, False) for text in self._spellings(match.group(), place, empty=empty)
+                ]
+                self.segments.setdefault(match.group(), []).extend(spelled)
+                lines.update(dict.fromkeys(spelled))
         return "\n".join(lines)
 
     def _places(self) -> list[int]:
         """Where each inner text stands in the outermost one, or -1 when that is not known."""
-        places = [-1] * len(self._closed)
-        last = len(self._closed)
+        places = [-1] * len(self.closed)
+        last = len(self.closed)
         for number in range(last, -1, -1):
-            for match in _INNER.finditer(self._texts[number]):
+            for match in _INNER.finditer(self.texts[number]):
                 if int(match[1]) < number:
                     places[int(match[1])] = match.start() if number == last else places[number]
         return places
 
     def _assign(self, text: str, defaults: Iterable[tuple[str, str]]) -> None:
         for match in _ASSIGNMENT.finditer(text):
-            earlier, value = self._holds.setdefault(match["name"], []), match["value"]
+            earlier, value = self.holds.setdefault(match["name"], []), match["value"]
             scope = re.match(rf"\({SCOPE}([0-9]+){END}", value)
-            value = self._closed[int(scope[1])] if scope else value
+            value = self.closed[int(scope[1])] if scope else value
             earlier.append(earlier[-1] + (" " if scope else "") + value if match["more"] and earlier else value)
             earlier.extend(value.split() if scope else ())
+            if scope and _GLOB.search(value):
+                self.globs.add(match["name"])
         for name, default in defaults:
             self._hold(name, default)
         for match in _LOOP.finditer(text):
+            if _GLOB.search(match["words"] or ""):
+                self.globs.add(match["name"])
             self._hold(match["name"], *([f"{NAME}@{END}"] if match["words"] is None else match["words"].split()))
 
     def _fill(self, text: str) -> None:
         """Take the names that ``read`` and its relatives fill."""
-        for match in _FILLED.finditer(text):
+        for match in FILLED.finditer(text):
             for name in re.findall(r"[A-Za-z_]\w*", match["words"]):
                 self._hold(name, COMPUTED, "")
 
     def _follow_arguments(self) -> None:
         """Give ``$1`` and ``$@`` the words behind ``set`` and behind the functions of the command."""
-        shown = "\n".join(self._texts)
+        shown = "\n".join(self.texts)
         text = f"{shown}\n{self._lines()}"
         calls = [match["words"] for match in _SET.finditer(text)]
         bodies: dict[str, str] = {}
         for match in _FUNCTION.finditer(text):
-            if match["inside"] is not None and self._closed[int(match["inside"])].strip():
+            if match["inside"] is not None and self.closed[int(match["inside"])].strip():
                 continue
             name = match["name"] or match["other"].replace(END, "")
             bodies[name] = bodies.get(name, "") + text[match.end() : _block_end(text, match.end())]
+        self.functions = bodies
         for name in bodies:
             found = [used["words"] or "" for used in _calls_of(name).finditer(text)]
             calls.extend(found or [f"{COMPUTED} {COMPUTED}"])
         calls = [_REDIRECTION.sub("", words) for words in dict.fromkeys(calls)]
         calls = [words for words in dict.fromkeys(calls) if _ALL_ARGUMENTS.fullmatch(words.strip()) is None]
         dropped = _dropped_words(shown, bodies)
+        if any(_GLOB.search(words) for words in calls):
+            self.globs.update(_POSITIONAL)
         for words in calls if len(calls) <= _CALLS else [*calls[:_CALLS], f"{COMPUTED} {COMPUTED}"]:
             given = words.split()
             given = given[1:] if given[:1] == ["--"] else given
@@ -258,20 +284,20 @@ class Variables:
                     self._hold("@", " ".join(given[start:]))
                     self._hold("*", " ".join(given[start:]))
         for name in _POSITIONAL:
-            self._holds[name] = list(dict.fromkeys(self._holds.get(name, [""])))
+            self.holds[name] = list(dict.fromkeys(self.holds.get(name, [""])))
 
     def _find_separators(self) -> None:
         """Note the characters that the command puts into ``IFS``."""
-        for held in self._holds.get("IFS", ()):
+        for held in self.holds.get("IFS", ()):
             for text in self._spellings(held, -1, empty=False, depth=1):
                 separators = PRIVATE.sub("", text) + (_SEPARATORS if _UNSEEN.search(text) else "")
                 self._separators.update((ord(char), " ") for char in separators if not char.isspace())
 
     def _find_sure(self) -> None:
         """Note the variables that hold one of their texts for sure, with the place where that begins."""
-        filled = {name for name, texts in self._holds.items() if COMPUTED in texts}
+        filled = {name for name, texts in self.holds.items() if COMPUTED in texts}
         self._sure = {name: -1 for name, value in self._env.items() if value and name not in filled}
-        text = self._texts[-1]
+        text = self.texts[-1]
         for run in _SURE.finditer(text):
             if _open_blocks(text[: run.end()], _NESTED):
                 continue
@@ -289,9 +315,13 @@ class Variables:
     def _spellings(self, text: str, place: int, *, empty: bool, depth: int = 0) -> Sequence[str]:
         parts: list[Sequence[str]] = []
         last = 0
-        for match in _TOKEN.finditer(text):
+        declared = _DECLARED.search(text) if depth == 0 else None
+        for match in TOKEN.finditer(text):
             parts.append((text[last : match.start()],))
-            parts.append(self._options(match, place, depth, empty=empty))
+            options = self._options(match, place, depth, empty=empty)
+            if declared and _SETS_NAME.search(text, declared.end() - 1, match.start()):
+                options = [option.replace(" ", MASKED) for option in options]
+            parts.append(options)
             last = match.end()
         parts.append((text[last:],))
         spellings = [_shortened("".join(words)) for words in itertools.islice(itertools.product(*parts), _LIMIT)]
@@ -304,17 +334,17 @@ class Variables:
         if kind == VALUE:
             return (self._values[int(index)],)
         if kind == LITERAL:
-            return (self._literals[int(index)],) if depth else ("",)
+            return (self.literals[int(index)],) if depth else ("",)
         if kind == OUTPUT:
-            return self._printed(self._closed[int(index)], empty=empty)
-        if kind == SCOPE or not match.group().startswith(NAME):
+            return self._printed(self.closed[int(index)], empty=empty)
+        if kind in (SCOPE, DERIVED, DOCUMENT) or not match.group().startswith(NAME):
             return ("",)
         name = match["name"]
         if name is None:
             return (MASKED,)
-        if name not in self._holds and name in _POSITIONAL:
+        if name not in self.holds and name in _POSITIONAL:
             return (match.group(),)
-        if name not in self._holds:
+        if name not in self.holds:
             return ("" if empty or self._is_never_set(name) else COMPUTED,)
         return self._texts_of(name, place, depth, empty=empty)
 
@@ -329,7 +359,7 @@ class Variables:
         if key not in self._seen:
             texts = dict.fromkeys(
                 text
-                for held in self._holds[name]
+                for held in self.holds[name]
                 for text in self._spellings(held.replace(MASKED, " "), inside, empty=empty, depth=depth + 1)
             )
             if self._separators:

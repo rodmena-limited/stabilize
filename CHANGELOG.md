@@ -47,8 +47,12 @@ upgrade.
 - **Shell values.** `ShellTask` ran a command hidden in a value when the placeholder stood in `for((`, behind
   `declare -x -i` or `declare -n`, or when the command evaluated the variable later. Further forms turned up while this
   was fixed, such as `unset`, `read`, `printf -v`, `compgen`, `${name@P}` and arrays, also when these words stand in
-  quotes, on joined lines or in a variable. Such a value now ends the task before the command runs. With `zsh` or `ksh`
-  it is refused in every command, and a program that reads quotes in another way than `sh` takes plain values only.
+  quotes, on joined lines or in a variable. The task now follows a value through variables, function arguments, pipes
+  and files. If it can get into evaluated text or into `PS4`, `BASH_ENV` or `ENV`, the task ends before the command
+  runs. The same goes for a value that completes an escape or a `$` of the command, and for one that becomes a
+  command only when the command removes, replaces or joins characters. With `zsh` or `ksh` a value with
+  a command substitution is refused in every command, and a program that reads quotes in another way than `sh` takes
+  plain values only.
 - **A `#` that is no comment.** `ShellTask` left a value unquoted behind a `#` that follows `$(...)`, backquotes or an
   escaped space, as in `echo $(date)#{value}`, and the shell ran a command in the value. The same happened in a
   here-document with a line that ends in a backslash. The value now arrives as text in these places.

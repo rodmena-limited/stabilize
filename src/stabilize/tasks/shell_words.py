@@ -7,12 +7,15 @@ variables, so that ``c=let; $c x`` also reads as ``let x``.
 
 from __future__ import annotations
 
-import codecs
 import re
 from typing import TYPE_CHECKING
 
+from stabilize.tasks.shell_escapes import without_escapes
+from stabilize.tasks.shell_reach import Dangers, Evaluated, Reach
 from stabilize.tasks.shell_variables import (
     COMPUTED,
+    DERIVED,
+    DOCUMENT,
     DYNAMIC,
     END,
     LITERAL,
@@ -30,12 +33,16 @@ from stabilize.tasks.shell_variables import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
 _SYNTAX = frozenset(" \t\n;&|()<>[]{}#!")
 
 _PARAMETER = re.compile(r"\$\{(?P<name>[A-Za-z_]\w*|[0-9]|[@*])(?:\[[^\]]*\])?(?P<rest>\}|:?[-=+])")
-_REFERENCE = re.compile(rf"[{LITERAL}{SCOPE}][0-9]+{END}")
+_REFERENCE = re.compile(rf"[{LITERAL}{SCOPE}{DERIVED}{DOCUMENT}][0-9]+{END}")
+_LENGTH = re.compile(r"#(?:\w+|[@*])(?:\[[@*]\])?")
+_DIGITS_LEFT = re.compile(r"(?:\w+|[@*])//\[[!^](?:0-9|\[:digit:\])[.,-]?\]/")
+_LISTED = re.compile(r"!\w+(?:\[[@*]\]|[@*])")
+_SLICED = re.compile(rf"\A#?(?:\w+|[@*])(?=[\[{TEST}:])")
 _COMMAND = re.compile(r"[^;&|\n]+")
 _TEST_COMMAND = re.compile(rf"(?<![^\s;&|({{!{END}]){TEST}(?={END}*(?:[\s;&|)]|\Z))")
 _TEST_EXPRESSION = re.compile(
@@ -43,19 +50,25 @@ _TEST_EXPRESSION = re.compile(
     re.MULTILINE,
 )
 _SEPARATOR = re.compile(r"[;&|\n]")
+_ELEMENT = re.compile(rf"((?:(?<=[\s;&|({{}}=])|\A){END}*\w[\w{END}]*){TEST}")
+_KEPT_ELEMENT = "\ue00f"
 _GROUP = re.compile(rf"{SCOPE}([0-9]+){END}")
 _BRACES = re.compile(r"[^\s;&|()<>]*\{[^\s{}]*(?:,|\.\.)[^\s{}]*\}[^\s;&|()<>]*")
-_UNMASKED = str.maketrans({END: None, MASKED: " ", PARENTHESIS: "("})
+_UNMASKED = str.maketrans({END: None, MASKED: " ", PARENTHESIS: "(", TEST: "["})
 _STARTS_WITH_EXPANSION = re.compile(f"{END}{END}{DYNAMIC}")
 _WRITTEN_SPACE = re.compile(r"\\+[ntrvf]")
 _QUOTES = re.compile(r"\\+\n?|['\"]")
 _EXPANSION = re.compile(r"\$(?:\w+|[@*#?!$-]|\{[^}]*\}|\([^()]*\))")
 _READABLE = re.compile(r"[\w\[-]")
-_TEST_WORD = re.compile(r"(?:^|(?<=[\s;&|({!]))\[\[?(?=\s|\Z)", re.MULTILINE)
+_TEST_WORD = re.compile(
+    r"((?:^|[;&|({!]|(?<![\w-])(?:if|elif|while|until|then|do|else|time|command|builtin)(?=\s))[ \t]*)\[\[?(?=\s|\Z)",
+    re.MULTILINE,
+)
 _PRINTED = re.compile(
     r"\s*(?:(?:then|do|else|if|while|!|\{)\s+)*"
     rf"(?:echo|:|jq|e?grep|printf(?=\s+[^-\s{{{DYNAMIC}{COMPUTED}{NAME}{VALUE}{OUTPUT}]))\s"
 )
+_ESCAPE_BEGINS = re.compile(r"\\(?:[0-7xuU\\]|\Z)")
 _COMES_BACK = re.compile(
     r"(?<!\|)\|(?!\|)|>(?!\s*(?:&\s*[0-9-]|/dev/null(?![\w/])))|\w\s*\(|\b(?:function|exec|coproc|alias)\b"
 )
@@ -64,13 +77,6 @@ _COMES_BACK = re.compile(
 def _hidden(texts: str) -> str:
     """*texts* with a mark for each variable, and without the references to other texts."""
     return VARIABLE.sub(DYNAMIC, _REFERENCE.sub("", texts))
-
-
-def _without_escapes(text: str) -> str:
-    try:
-        return codecs.decode(text.encode("latin-1", "backslashreplace"), "unicode_escape")
-    except ValueError:
-        return DYNAMIC
 
 
 class Reading:
@@ -89,8 +95,14 @@ class Reading:
         self._closed: list[str] = outer._closed if outer else []
         self._literals: list[str] = outer._literals if outer else []
         self._values: list[str] = outer._values if outer else []
+        self.given: list[str] = outer.given if outer else []
+        self._derived: list[str] = outer._derived if outer else []
+        self.evaluated: list[Evaluated] = outer.evaluated if outer else []
+        self.single_quoted: list[str] = outer.single_quoted if outer else []
+        self._documents: list[str] = outer._documents if outer else []
+        self._variables = Variables((), "", (), (), (), {})
         self._defaults: list[tuple[str, str]] = outer._defaults if outer else []
-        self._parameters: list[str | None] = []
+        self._parameters: list[tuple[str | None, int, bool]] = []
         self._bodies: list[str] = outer._bodies if outer else []
 
     def _add(self, text: str) -> None:
@@ -127,14 +139,19 @@ class Reading:
         known = PRIVATE.sub(MASKED, text[:LONGEST])
         known = "".join(DYNAMIC if char in "$`" else char if _READABLE.match(char) else MASKED for char in known)
         self._values.append(known + DYNAMIC if len(text) > LONGEST else known)
+        self.given.append(text)
         self._add(f"{VALUE}{len(self._values) - 1}{END}")
 
     def literal(self, text: str, placeholder: re.Pattern[str], values: Mapping[str, str], *, escapes: bool) -> None:
         """A text between single quotes, or between ``$'`` and ``'`` with *escapes*."""
         self.boundary()
         pieces = placeholder.split(text)
-        texts = [_without_escapes(piece) if escapes else piece for piece in pieces[::2]]
-        if any(char.isspace() for char in "".join(texts)):
+        texts = [PRIVATE.sub(MASKED, without_escapes(piece)) if escapes else piece for piece in pieces[::2]]
+        self.single_quoted.append(DYNAMIC.join(texts))
+        is_element = self._names_element("".join(texts))
+        if is_element:
+            self._bodies.append(DYNAMIC.join(texts))
+        elif any(char.isspace() for char in "".join(texts)):
             self._add(PARENTHESIS if texts[0].lstrip().startswith("(") else MASKED)
             self._literals.append(DYNAMIC.join(texts))
             self._add(f"{LITERAL}{len(self._literals) - 1}{END}")
@@ -147,17 +164,27 @@ class Reading:
             for char in piece:
                 self._add(DYNAMIC) if char in "$`" + DYNAMIC else self.quoted(char)
 
+    def _names_element(self, text: str) -> bool:
+        """Whether the quoted *text* is a name with a subscript, or the subscript of the name in front of it."""
+        before = "".join(self._open[-1][-8:]).rstrip(END)[-1:]
+        return re.match(r"\w*\[" if before.isidentifier() or before.isdigit() else r"[A-Za-z_]\w*\[", text) is not None
+
     def parameter(self, text: str, *, evaluates: bool, prompts: bool) -> None:
         """The start of ``${...}``, which *text* begins with."""
         match = _PARAMETER.match(text)
-        self._add(f"{NAME}{match['name']}{END}" if match else COMPUTED)
-        self._parameters.append(match["name"] if match and match["rest"] != "}" else None)
+        self._derived.append("")
+        self._add(f"{NAME}{match['name']}{END}" if match else f"{COMPUTED}{DERIVED}{len(self._derived) - 1}{END}")
+        name = match["name"] if match and match["rest"] != "}" else None
+        self._parameters.append((name, len(self._derived) - 1, evaluates))
         self.evaluates = self.evaluates or evaluates
         self.prompts = self.prompts or prompts
 
     def end_parameter(self) -> None:
-        name, text = self._parameters.pop(), "".join(self._open.pop())
+        (name, index, evaluates), text = self._parameters.pop(), "".join(self._open.pop())
         self.note_brackets(text)
+        self._derived[index] = "" if _LENGTH.fullmatch(text) or _DIGITS_LEFT.fullmatch(text) else text
+        if evaluates and _LISTED.fullmatch(text) is None:
+            self.evaluated.append(Evaluated(_SLICED.sub("", text), True))
         if name is not None:
             self._defaults.append((name, re.sub(r"\A[^-=+]*[-=+]", "", text)))
 
@@ -176,16 +203,31 @@ class Reading:
             self._add(f"{OUTPUT if output else SCOPE}{len(self._closed) - 1}{END}")
         else:
             self.note_brackets(text)
+            self.evaluated.append(Evaluated(text, True))
 
-    def include(self, other: Reading) -> None:
-        """Add the flags of a here-document that was read with this reading as its *outer* one."""
+    def here_document(self) -> int:
+        """The place of a here-document, whose lines come later. The result is its number."""
+        self._documents.append("")
+        self._add(f"{DOCUMENT}{len(self._documents) - 1}{END}")
+        return len(self._documents) - 1
+
+    def include(self, other: Reading, number: int) -> None:
+        """Add the here-document *number*, which was read with this reading as its *outer* one."""
         self.evaluates = self.evaluates or other.evaluates
         self.prompts = self.prompts or other.prompts
         self._brackets = self._brackets or other.brackets
+        self._documents[number] = "".join(char for scope in other._open for char in scope)
 
     def body(self, text: str) -> None:
         """The lines of a here-document."""
         self._bodies.append(text)
+
+    def document(self, texts: Sequence[str], number: int) -> None:
+        """The values *texts* that the here-document *number* takes as they are."""
+        for text in texts:
+            self.given.append(text)
+            self._values.append(DYNAMIC)
+            self._documents[number] += f"{VALUE}{len(self._values) - 1}{END}"
 
     def note_brackets(self, text: str) -> None:
         self._brackets = self._brackets or "[" in text
@@ -206,14 +248,15 @@ class Reading:
         )
 
     def _has_bracket(self, text: str) -> bool:
-        if TEST in text or "[" in _TEST_WORD.sub("", text):
+        if TEST in text or "[" in _TEST_WORD.sub(r"\1", text):
             return True
         return any("[" in self._literals[int(index)] for index in re.findall(rf"{LITERAL}([0-9]+){END}", text))
 
     def _texts(self) -> list[str]:
         opened = "\n".join("".join(scope) for scope in self._open)
         texts = [_BRACES.sub(f" {COMPUTED} {COMPUTED} ", text) for text in (*self._closed, opened)]
-        texts = [_TEST_COMMAND.sub("[", text).replace(TEST, MASKED) for text in texts]
+        texts = [_ELEMENT.sub(rf"\1{_KEPT_ELEMENT}", _TEST_COMMAND.sub("[", text)) for text in texts]
+        texts = [text.replace(TEST, MASKED).replace(_KEPT_ELEMENT, TEST) for text in texts]
         for number in range(len(texts) - 1, -1, -1):
             for test in _TEST_EXPRESSION.findall(texts[number]):
                 texts[number] = texts[number].replace(test, _SEPARATOR.sub(MASKED, test))
@@ -245,4 +288,47 @@ class Reading:
         command does not show.
         """
         *closed, opened = self._texts()
-        return Variables(closed, opened, self._values, self._literals, self._defaults, env).lines()
+        self._variables = Variables(closed, opened, self._values, self._literals, self._defaults, env)
+        return self._variables.lines()
+
+    @property
+    def commands(self) -> Mapping[str, Sequence[str]]:
+        """Each command as it was read, with the spellings that ``variants`` has found for it."""
+        return self._variables.segments
+
+    @property
+    def quoted_code(self) -> Sequence[str]:
+        """The texts in quotes and the here-documents, which can be code for a shell."""
+        return [*self._literals, *self._bodies]
+
+    def holds_value(self, evaluated: Sequence[Evaluated], dangers: Dangers, *, bracket: bool) -> bool:
+        """Whether a value can bring a command into *evaluated*, or into the arithmetic of the command.
+
+        *bracket* says that the command shows a ``[``.
+        """
+        words = [*self.evaluated, *evaluated]
+        if any(dangers.commands) and self._reach(dangers.commands).holds_value(words, bracket=dangers.opens):
+            return True
+        return self._completes(words, dangers, bracket=bracket or dangers.opens)
+
+    def expands_value(self, evaluated: Sequence[Evaluated], dangers: Dangers) -> bool:
+        """Whether a value can bring a command into *evaluated*, which a shell expands without any ``[``."""
+        if any(dangers.commands) and self._reach(dangers.commands).holds_value(evaluated, bracket=True):
+            return True
+        return self._completes(evaluated, dangers, bracket=True)
+
+    def _completes(self, words: Sequence[Evaluated], dangers: Dangers, *, bracket: bool) -> bool:
+        if any(dangers.rests) and self._reach(dangers.rests).completes_command(words, bracket=bracket):
+            return True
+        parts = dangers.parts
+        return any(parts) and self._reach(parts).completes_command(words, bracket=bracket, inserted=True)
+
+    def _reach(self, marked: Sequence[bool]) -> Reach:
+        return Reach(self._variables, marked, self._derived, self._documents, self._joins())
+
+    def _joins(self) -> tuple[bool, bool]:
+        """Whether two values side by side can make a ``[``, and whether they can make a ``$``."""
+        if len(self.given) < 2:
+            return False, False
+        escapes = any(_ESCAPE_BEGINS.search(value) or ("\\" in value and any(self._derived)) for value in self.given)
+        return escapes, escapes or any("$" in value for value in self.given)

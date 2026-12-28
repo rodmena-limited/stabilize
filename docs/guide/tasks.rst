@@ -71,12 +71,32 @@ The key of an associative array and the name in ``[[ -v name ]]`` may be any tex
 backquotes. An argument of ``declare -n`` has to be the name of a variable. An argument of ``declare -a``
 or ``declare -A`` may be any text without a command substitution.
 
-From 0.42.0 the task also looks at what the command does with a variable later on. If the command holds
-shell arithmetic, an array, a name reference, ``${name@P}`` or a word such as ``read``, ``unset``,
-``printf -v`` or ``compgen``, it takes no value with a command substitution (``$(...)``, ``${...}`` or
-backquotes) once there is a ``[`` in a value or in the command. The task then ends before the command runs.
-``x={value}; echo $((x))`` is one such command. The plain test commands ``[ ... ]`` and ``[[ ... ]]`` do not
-count as a ``[``.
+From 0.42.0 the task also looks at what the command does with a variable later on. This matters for a value
+with a command substitution (``$(...)``, ``${...}`` or backquotes), and only if the command holds shell
+arithmetic, an array, a name reference, ``${name@P}`` or a word such as ``read``, ``unset``, ``printf -v`` or
+``compgen``. The task then ends before the command runs in two cases:
+
+* The value can get into the text that the shell evaluates. The task follows it through variables, function
+  arguments, pipes, here-documents, files and exported variables. ``x={value}; echo $((x))`` is one such
+  command. The subscript in ``read 'a[x]'``, ``unset 'a[x]'`` or ``declare 'a[x]=1'`` is evaluated too, with or
+  without quotes.
+* There is a ``[`` in the value or in the command. The plain test commands ``[ ... ]`` and ``[[ ... ]]`` do
+  not count, and neither does a ``[`` that the command only prints.
+
+``n=$((n + 1)); echo "$n: {value}"`` takes any text, because the value stays out of the arithmetic.
+
+Bash also expands ``PS4`` under ``set -x``, and ``BASH_ENV`` or ``ENV`` when another shell starts. A value with
+a command substitution cannot get into these variables, whichever way the command sets them.
+
+Escapes such as ``\x24(`` count as the character that they stand for. A value that begins with ``(`` or ``{``,
+or with the rest of an escape such as ``24(``, counts when the command or a second value can supply the
+characters in front of it.
+
+A value can also turn into a command on its way. ``a[$-(id)]`` is harmless until the command takes the ``-`` out.
+If the command removes, replaces or joins characters, for example with ``${x//-/}``, ``tr``, ``sed``, ``xargs`` or
+``"$a$b"``, a value with a ``$`` and a later bracket or quote counts like one with a command substitution. So does
+a value that needs only a backslash or a quote removed. The task knows the usual programs that change text. Any
+other program counts as one that passes its input on unchanged.
 
 The task recognises these words in quotes, as in ``r'e'ad`` or ``printf "-v"``, on lines joined with a
 backslash, and in a variable that the command, the ``env`` of the stage or the environment of the worker
@@ -84,7 +104,8 @@ sets, as in ``c=read; $c x``. It also follows the arguments of a function in the
 ``run() { "$@"; }`` with the call ``run git commit -m {value}`` takes any text. When the command hands code to
 ``eval``, ``trap``, ``bash -c`` or another shell, in quotes or in a here-document, the task checks that code
 too. ``bash -c 'echo "$1"' _ {value}`` takes any text. ``bash -c 'echo $(( $1 ))' _ {value}`` counts as
-shell arithmetic.
+shell arithmetic. If the code has arithmetic anywhere, the task counts all of its variables. The task does not
+read a script file: ``bash deploy.sh {value}`` takes any text, and the script has to be careful with it.
 
 A command name that it cannot work out, as in ``${tool,,} {value}`` or ``$(choose-tool) {value}``, counts
 as such a word unless its fixed letters rule that out. ``$dir/bin/tool`` is an ordinary command. A variable
@@ -101,11 +122,16 @@ characters only.
    Quoting does not protect a value that stands inside code for another program, as in
    ``sh -c "echo {value}"``, ``eval``, ``ssh``, ``trap``, ``mapfile -C`` or a here-document for ``bash`` or
    ``python3``. That program reads the value as a part of its code. Give the value as an argument, as in
-   ``sh -c 'echo "$1"' _ {value}``, or through ``env``.
+   ``sh -c 'echo "$1"' _ {value}``, or through ``env``. A variable that a program runs as a command, such as
+   ``PROMPT_COMMAND``, ``PAGER`` or ``GIT_SSH_COMMAND``, is code as well.
 
    The same is true of a command that takes its name from the value (``$x`` or ```echo $x``` at the start of
    a command) or that splits the output of a program into options, as in ``[ $(echo "-v $x") ]``. Pass such a
    value through ``env`` and check it in the script.
+
+   The task cannot see the text that a program makes from a value, for example by decoding it with
+   ``base64 -d`` or by downloading it. Do not put such output into ``$((...))`` or ``[[ $n -gt 3 ]]``. The
+   plain test ``[ "$n" -gt 3 ]`` compares it without evaluating it.
 
 Up to 0.40.0 a placeholder inside single quotes left its value unquoted, and a value with shell syntax
 in it ran as a command. Up to 0.41.0 some forms were not covered, among them ``((...))`` directly after

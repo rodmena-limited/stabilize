@@ -127,8 +127,6 @@ tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_s
 tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_says_why[sqlite-given1]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
 tests/test_counted_instances.py::test_an_instance_type_without_a_builder_fails_the_stage[sqlite]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
 tests/test_counted_instances.py::test_a_restarted_stage_keeps_its_instances_and_a_loop_makes_new_ones[sqlite]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'judge' requires nonexistent stage(s) ['mi_mi_join'
-tests/test_engine_context_keys.py::test_the_scanner_can_see_a_known_positive|the scanner found no _completed_branches reference, so it cannot be trusted to report the absence of any other engine ke
-tests/test_engine_context_keys.py::test_registered_keys_that_no_longer_exist_are_removed|registered in engine_keys.py but referenced nowhere in src/, so the published inventory overstates what the engine write
 tests/test_joins_choices_milestones.py::test_a_gated_stage_follows_a_milestone_that_joins_a_halted_branch[sqlite-N_OF_M-False]|SUCCEEDED behind=NOT_STARTED gated=SKIPPED halts=STOPPED other=SUCCEEDED ticket=NOT_STARTED ran=['other'] errors=[]
 tests/test_monitor_tenant.py::test_the_monitor_shows_only_the_named_tenant_or_every_tenant_on_request|assert [WorkflowView
 tests/test_resilience_integration.py::TestWorkflowCircuitFactory::test_factory_clear_workflow_circuits|assert ('workflow_2', 'http', '') in OrderedDict({('workflow_2', 'http'): <resilient_circuit.circuit_breaker.CircuitProt
@@ -144,7 +142,7 @@ tests/test_shell_evaluation.py::test_a_word_in_the_environment_of_the_worker_cou
 tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[sqlite-unpaused]|assert (WorkflowStat
 tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[sqlite-canceled]|assert (WorkflowStat
 tests/test_slots_and_signal_limits.py::test_canceling_a_waiting_workflow_leaves_the_others_in_the_line[sqlite]|assert [WorkflowStat
-tests/test_slots_and_signal_limits.py::test_signals_that_arrive_at_once_stay_within_the_limit[sqlite]|+  where 4 = pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_signals_that_arrive_at_once_stay_within_the_limit[sqlite]|= pending_signal_count('
 tests/test_slots_and_signal_limits.py::test_a_signal_for_a_stage_that_ends_meanwhile_leaves_no_row[sqlite]|+  where 1 = pending_signal_count('
 tests/test_slots_and_signal_limits.py::test_a_launcher_definition_passes_its_context_on[sqlite]|assert {} == {'_max_jumps'
 tests/test_slots_and_signal_limits.py::test_the_lower_recursion_limit_applies[sqlite-1-99-TERMINAL]|SUCCEEDED s=SUCCEEDED ran=['c'] errors=[]
@@ -211,7 +209,7 @@ tests/test_runs_that_do_not_finish.py::test_a_later_run_that_does_not_finish_lea
 tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[postgres-unpaused]|assert (WorkflowStat
 tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[postgres-canceled]|assert (WorkflowStat
 tests/test_slots_and_signal_limits.py::test_canceling_a_waiting_workflow_leaves_the_others_in_the_line[postgres]|assert [WorkflowStat
-tests/test_slots_and_signal_limits.py::test_signals_that_arrive_at_once_stay_within_the_limit[postgres]|+  where 7 = pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_signals_that_arrive_at_once_stay_within_the_limit[postgres]|= pending_signal_count('
 tests/test_slots_and_signal_limits.py::test_a_signal_for_a_stage_that_ends_meanwhile_leaves_no_row[postgres]|+  where 1 = pending_signal_count('
 tests/test_slots_and_signal_limits.py::test_a_launcher_definition_passes_its_context_on[postgres]|assert {} == {'_max_jumps'
 tests/test_slots_and_signal_limits.py::test_the_lower_recursion_limit_applies[postgres-1-99-TERMINAL]|SUCCEEDED s=SUCCEEDED ran=['c'] errors=[]
@@ -228,3 +226,57 @@ tests/test_worker_files_and_keys.py::test_docker_fetches_no_address_that_an_earl
 tests/test_worker_files_and_keys.py::test_docker_fetches_no_address_that_an_earlier_stage_names[sqlite-dockerfile]|docker was asked for the address of an earlier stage
 tests/test_shell_placeholders.py::test_a_value_arrives_as_text_or_the_command_is_not_run[hash_behind_a_substitution-sh]|'two words' arrived as '[a#two][words]'
 tests/test_shell_placeholders.py::test_a_value_arrives_as_text_or_the_command_is_not_run[hash_behind_a_substitution-bash]|'two words' arrived as '[a#two][words]'
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from the last word, by its name]|'$(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from an argument of set]|'$(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from a match]|'$(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from an escape that echo reads]|'$(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from a word that read has filled]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[a word that a control character ends]|'a[$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[a value with escapes]|'a[\\x24(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[a prompt with escapes]|'\\044(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[dollar from an escape]|'(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a file]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a file by a pattern]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a file on another descriptor]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a link]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a pipe]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through an option]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[a script from a pipe]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[PS4 from read]|'$(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[PS4 from mapfile]|'$(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[PS4 by a reference]|'$(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[BASH_ENV by a name in two parts]|'$(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[PS4 behind a dollar]|'(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[BASH_ENV behind a dollar]|'(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[a reference]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[a here-document]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[the argument by its number]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[a character from awk]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[a character from python]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[split at the middle of a long escape]|'4(touch MARK)]' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of read]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of read, without quotes]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of read, by a name in a variable]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[a[$(touch MARK)]-subscript of unset, with a calculation]|'a[$(touch MARK)]' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of unset, with a comparison in double quotes]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of unset, by the subscript in a variable]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of declare]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[a[$(touch MARK)]-subscript of declare, with an assignment inside]|'a[$(touch MARK)]' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of code, by a name in a variable]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of code of a trap]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-element set by printf]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[a[$(touch MARK)]-element set by a reference]|'a[$(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[read]|'a[$\\(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[read in a function]|'a[$\\(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[a replacement]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[two parts]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[tr]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[sed]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[xargs]|'a[$\\(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[a dollar in the place of a letter]|'a[Q(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[the codes of a web address]|'a%5B%24%28touch MARK%29%5D' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[the codes of a web page]|'a[&#36;(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[single characters]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[a file in two steps]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[into a prompt]|'$-(touch MARK)' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[into another shell]|'a[$-(touch MARK)]' ran in

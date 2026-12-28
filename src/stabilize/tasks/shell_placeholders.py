@@ -121,7 +121,7 @@ class _Filler:
         self.stack = [base]
         self.opened = [0]
         self.starts_word = [True]
-        self.pending: list[tuple[str, bool, bool, int]] = []
+        self.pending: list[tuple[str, bool, bool, int, int]] = []
         self.out: list[str] = []
         self.pos = 0
         self.joined = 0
@@ -285,7 +285,7 @@ class _Filler:
         elif two == "<<" and shell_syntax:
             self._heredoc_operator()
         elif char == "\n" and self.pending:
-            self.unknown = self.unknown or any(depth != len(self.stack) for *_, depth in self.pending)
+            self.unknown = self.unknown or any(depth != len(self.stack) for *_, depth, _ in self.pending)
             self.reading.plain(char)
             self._take(1)
             self._heredoc_bodies()
@@ -369,11 +369,11 @@ class _Filler:
             return
         name = next(match.group(g) for g in ("single", "double", "escaped", "bare") if match.group(g) is not None)
         expands = match.group("bare") is not None
-        self.pending.append((name, bool(match.group("tabs")), expands, len(self.stack)))
+        self.pending.append((name, bool(match.group("tabs")), expands, len(self.stack), self.reading.here_document()))
         self._take(len(match.group()))
 
     def _heredoc_bodies(self) -> None:
-        for name, strips_tabs, expands, _ in self.pending:
+        for name, strips_tabs, expands, _, number in self.pending:
             end, behind = self._heredoc_end(name, strips_tabs, expands)
             body = self.text[self.pos : end]
             self.reading.body(body)
@@ -388,11 +388,12 @@ class _Filler:
                     outer=self.reading,
                 )
                 filled = inner.fill()
-                self.reading.include(inner.reading)
+                self.reading.include(inner.reading, number)
                 self.unknown = self.unknown or inner.unknown
             else:
                 filled = self.placeholder.sub(lambda m: self.values[m.group(1)], body)
                 self.reading.note_brackets(body)
+                self.reading.document([self.values[key] for key in self.placeholder.findall(body)], number)
             if self.checks and any(self._ends_heredoc(line, name, strips_tabs) for line in filled.split("\n")):
                 raise PlaceholderError(f"a placeholder value holds the line {name!r}, which ends the here-document")
             self.out.append(filled)

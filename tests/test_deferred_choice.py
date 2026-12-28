@@ -277,7 +277,7 @@ def test_a_loop_over_a_deferred_choice_is_decided_afresh(db: str) -> None:
     from stabilize.orchestrator import Orchestrator
 
     _reset()
-    _Slow.seconds["a"] = [0.2, 1.5]
+    _Slow.seconds["a"] = [0.2, 5.0]
     _Slow.seconds["b"] = [1.5, 0.2]
     store, queue = _parts(db)
     processor = _processor(store, queue, poll_frequency_ms=50, max_workers=4)
