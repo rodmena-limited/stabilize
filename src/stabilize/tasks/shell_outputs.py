@@ -20,6 +20,10 @@ _STAT = re.compile(r"(?:%[sYXZihugabW]|[\d\s.,:-])+")
 _DATE = re.compile(r"\+(?:%-?[sYymdeHMSjuwNFTRGVI]|[\d\s.,:/-])+")
 _CURL_FORMAT = re.compile(r"(?:%\{(?:http_code|response_code|time_\w+|size_\w+|num_\w+)\}|\\n|[\d\s.,:-])+")
 _FILE = re.compile(r"/dev/null|(?!-\Z|/dev/|/proc|.*[" + ANY + NUMBER + r"]|.*/(?:fd|std))[\s\S]+")
+_GIT_COUNTS = re.compile(
+    r"--(?:all|branches|tags|remotes|merges|no-merges|first-parent|left-only|right-only|left-right|cherry-pick)?"
+    r"|--(?:since|until|after|before|author|committer|grep|max-count|skip)=[\s\S]*|-n?\d+"
+)
 _JQ_COUNTS = re.compile(r"(?:[\w.\[\]\s\"?-]*\|)*\s*(?:length|tonumber)\s*|(?:\[[^\]\[,]*\]|[\w.\[\]]*)\s*\|\s*length")
 _PYTHON_COUNTS = re.compile(r"(?:import sys;?\s*)?print\(len\([\w.\[\]]*(?:\(\))?(?:\.split\(\))?\)\)")
 _AWK_TEXT = r"(?:/(?:[^/\\\n]|\\.)+/|\"[^\"\\\n]*\")"
@@ -103,7 +107,7 @@ def _date(found: Options, words: Words) -> bool:
 
 def _curl(found: Options, words: Words) -> bool:
     forms, files = found.texts("w"), found.texts("o")
-    is_silent = len(forms) == len(files) == 1 and _matches(_FILE, files[0])
+    is_silent = len(forms) == len(files) == 1 and all(_matches(_FILE, one) for one in (*files, *found.texts("D")))
     return is_silent and len(found.others) + found.letters.count("U") == 1 and _matches(_CURL_FORMAT, forms[0])
 
 
@@ -128,6 +132,13 @@ def _expr(words: Words) -> bool:
     )
 
 
+def _git(words: Words) -> bool:
+    return list(words[:2]) == ["rev-list", "--count"] and all(
+        word is not None and word != MANY and (word[:1] not in ("-", ANY) or _GIT_COUNTS.fullmatch(word))
+        for word in words[2:]
+    )
+
+
 def _with_letters(letters: str) -> Callable[[Options, Words], bool]:
     return lambda found, words: set(found.letters) <= set(letters)
 
@@ -139,7 +150,7 @@ _NUMERIC: dict[str, Callable[[Options, Words], bool]] = {
     "pgrep": _with_letters("cfinoxuUGgPts"), "pidof": _with_letters("sxcqo"),
 }  # fmt: skip
 _BY_WORDS: dict[str, Callable[[Words], bool]] = {
-    "expr": _expr, "nproc": lambda words: True, "git": lambda words: list(words[:2]) == ["rev-list", "--count"],
+    "expr": _expr, "nproc": lambda words: True, "git": _git,
     "id": lambda words: words[:1] in (["-u"], ["-g"]) and not any(one is None or one[:1] == "-" for one in words[1:]),
 }  # fmt: skip
 
@@ -152,6 +163,29 @@ def prints_digits(name: str, words: Words) -> bool:
         return _BY_WORDS[name](list(words))
     found = options(name, words)
     return name in _NUMERIC and found.known and _NUMERIC[name](found, words)
+
+
+def writes_files(name: str, words: Words) -> bool:
+    """Whether an option of ``curl`` or ``time`` names a file that the program writes."""
+    letters = {"curl": "oDT", "time": "o"}.get(name, "")
+    return any(letter in letters and text != "/dev/null" for letter, _, text in options(name, words).given)
+
+
+def own_names(name: str, words: Words) -> frozenset[str]:
+    """The names in the texts that the program *name* prints by itself, such as ``nan`` for a number."""
+    if name in ("awk", "gawk", "mawk", "nawk", "seq"):
+        return frozenset(("nan", "inf"))
+    if name == "jq":
+        return frozenset(("null", "true", "false"))
+    found = options(name, words)
+    shown = {"head": "v", "tail": "v", "strings": "f", "grep": "HlL", "egrep": "HlL", "fgrep": "HlL", "zgrep": "HlL"}
+    if name == "wc":
+        return frozenset(("total",)) if len(found.others) > 1 or not found.known else frozenset()
+    if name not in shown or (
+        found.known and set(found.letters).isdisjoint(shown[name]) and not (len(found.others) > 1 and "-" in words)
+    ):
+        return frozenset()
+    return frozenset(("standard", "input"))
 
 
 def reads_codes(name: str, words: Words) -> bool:

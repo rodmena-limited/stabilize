@@ -30,7 +30,7 @@ from stabilize.tasks.shell_parts import (
 )
 from stabilize.tasks.shell_spelled import LATEST
 from stabilize.tasks.shell_syntax import DECLARING
-from stabilize.tasks.shell_texts import NAMES, OPENED, OWN_FILES, side_by_side
+from stabilize.tasks.shell_texts import OPENED, OWN_FILES, side_by_side
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -222,7 +222,7 @@ class Flow(Codes):
             place = {"/dev/null": "nothing", "/dev/stderr": places["2"], "/dev/stdout": places["1"]}.get(text, "file")
             if place == "file":
                 self.mark(*(f"file {one}" for one in texts))
-                self.store(edited(held) if held.keys else NOTHING, (NAMES,))
+                self.name_file(held)
                 files |= texts
                 place = "opened" if operator == ">&" or OWN_FILES.search(text) else place
             for descriptor in ("1", "2") if operator in ("&>", "&>>", ">&") else (redirect.descriptor or "1",):

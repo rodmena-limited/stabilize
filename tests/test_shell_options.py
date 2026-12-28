@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from stabilize.tasks.shell_options import MANY, options
-from stabilize.tasks.shell_outputs import prints_digits
+from stabilize.tasks.shell_outputs import own_names, prints_digits, writes_files
 
 
 @pytest.mark.parametrize(
@@ -81,3 +81,38 @@ def test_only_known_forms_print_digits(name: str, good: list[str], bad: list[str
     assert prints_digits(name, good)
     assert not prints_digits(name, bad)
     assert not prints_digits(name, [*good, MANY])
+
+
+@pytest.mark.parametrize(
+    ("name", "words", "writes"),
+    [
+        ("curl", ["-o", "/dev/null", "u"], False),
+        ("curl", ["--output=/dev/null", "-A", "agent", "u"], False),
+        ("curl", ["-o", "f", "-A", "/dev/null", "u"], True),
+        ("curl", ["-so", "/dev/null", "-T", "f", "u"], True),
+        ("curl", ["-so", "/dev/null", "-D", "f", "u"], True),
+        ("time", ["-f", "x", "true"], False),
+        ("time", ["-ao", "f", "true"], True),
+        ("time", ["--output=f", "true"], True),
+    ],
+)
+def test_a_program_that_writes_a_file_by_an_option_is_known(name: str, words: list[str], writes: bool) -> None:
+    assert writes_files(name, words) is writes
+
+
+@pytest.mark.parametrize(
+    ("name", "words", "names"),
+    [
+        ("wc", ["-l", "f"], set()),
+        ("wc", ["-l", "f", "g"], {"total"}),
+        ("wc", ["-l", MANY], {"total"}),
+        ("head", ["-n", "1", "f"], set()),
+        ("head", ["-v", "f"], {"standard", "input"}),
+        ("grep", ["-c", "x", "f"], set()),
+        ("grep", ["-H", "x"], {"standard", "input"}),
+        ("seq", ["1", "3"], {"nan", "inf"}),
+        ("jq", [".x"], {"null", "true", "false"}),
+    ],
+)
+def test_the_words_that_a_program_prints_by_itself_are_known(name: str, words: list[str], names: set[str]) -> None:
+    assert own_names(name, words) == names

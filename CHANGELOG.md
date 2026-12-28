@@ -53,9 +53,10 @@ upgrade.
   task does not read, such as a coprocess, takes plain values only. With `zsh` or `ksh` a value with a command
   substitution is refused in every command, and a program that reads quotes in another way than `sh` takes plain values
   only. A program with an option that the task does not know counts as one that can print anything it reads. The texts
-  that the shell and the programs print as errors count too, because `2>&1` can put them into a variable. Values that
-  stay out of evaluated text may hold anything, and a value that is the code itself, as in `bash -c {script}`, runs as
-  before. The error names the key, the reason and the way through `env`.
+  that the shell and the programs print as errors count too, because `2>&1` can put them into a variable. So do the
+  names of the files that the command creates, because `ls` prints them. Values that stay out of evaluated text may hold
+  anything, and a value that is the code itself, as in `bash -c {script}`, runs as before. The error names the key, the
+  reason and the way through `env`.
 - **A `#` that is no comment.** `ShellTask` left a value unquoted behind a `#` that follows `$(...)`, backquotes or an
   escaped space, as in `echo $(date)#{value}`, and the shell ran a command in the value. The same happened in a
   here-document with a line that ends in a backslash. The value now arrives as text in these places.

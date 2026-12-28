@@ -178,9 +178,15 @@ class Texts(Spelled):
             ]
         )
 
+    def name_file(self, held: Held) -> None:
+        """The command makes a file, and the name of the file holds *held*."""
+        self.store(edited(held) if held.keys else NOTHING, (NAMES,))
+        self.grow(self.pieces, "files", Held(names=held.names))
+
     def file_names(self) -> Held:
         """What the names of files can hold. A program that is not known can create any file."""
-        return either(*(held for (one, _), held in self.stores.items() if one in (NAMES, ANY)))
+        named = self.pieces.get("files", NOTHING)
+        return either(named, *(held for (one, _), held in self.stores.items() if one in (NAMES, ANY)))
 
     def file(self, texts: frozenset[str]) -> Held:
         """What a file holds whose name is one of *texts*."""
@@ -301,7 +307,7 @@ class Texts(Spelled):
         found = []
         for part in word:
             held = self.part(part)
-            found.append(edited(held) if splits and not part.quoted and part.kind != TEXT else held)
+            found.append(self.taken_apart(held) if splits and not part.quoted and part.kind != TEXT else held)
         result = together(*found)
         plain = "".join(part.text if part.kind == TEXT and not part.quoted else "x" for part in word)
         if result.keys and any(part.kind != TEXT and not held.keys for part, held in zip(word, found, strict=True)):
@@ -316,6 +322,15 @@ class Texts(Spelled):
         if plain.startswith("~"):
             result = either(result, *(self.variable(name) for name in ("HOME", "PWD", "OLDPWD")))
         return result
+
+    def separators(self) -> list[str]:
+        """What the command gives to ``IFS``."""
+        return [mark.partition(" ")[2] for mark in self.marks if mark.startswith("separator ")]
+
+    def taken_apart(self, held: Held) -> Held:
+        """*held* when the shell splits it into words. Blanks leave each name in it as it is."""
+        found = edited(held)
+        return found if self.separators() else found._replace(names=held.names, made=held.made)
 
     @staticmethod
     def make_a_name(left: tuple[Part, Held], right: tuple[Part, Held]) -> bool:

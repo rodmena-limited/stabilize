@@ -105,10 +105,6 @@ class Fields(Texts):
             lists.append((Argument(frozenset(single), held, any(ANY in one for one in single), word),))
         return lists
 
-    def separators(self) -> list[str]:
-        """What the command gives to ``IFS``."""
-        return [mark.partition(" ")[2] for mark in self.marks if mark.startswith("separator ")]
-
     def split(self, text: str) -> list[str]:
         """The words that a shell makes of *text* without quotes."""
         signs = "".join(self.separators())

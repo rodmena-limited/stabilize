@@ -19,7 +19,6 @@ from stabilize.tasks.shell_held import (
     decoded,
     edited,
     either,
-    is_value,
     together,
 )
 from stabilize.tasks.shell_names import ANY, LOADED, Argument, can_be, can_be_file, is_known, reaches
@@ -29,19 +28,21 @@ from stabilize.tasks.shell_outputs import (
     inserted,
     is_simple_sed,
     keeps_names,
+    own_names,
     prints_digits,
     prints_field,
     reads_codes,
+    writes_files,
 )
-from stabilize.tasks.shell_parts import PROCESS, UnreadableError
-from stabilize.tasks.shell_shells import CODE_INPUT, CODE_OPTION, CODE_WORDS, SHELL, Shells, evaluates
+from stabilize.tasks.shell_parts import PROCESS
+from stabilize.tasks.shell_shells import CODE_INPUT, CODE_OPTION, CODE_WORDS, SHELL, evaluates
 from stabilize.tasks.shell_spelled import PATH
-from stabilize.tasks.shell_texts import NAMES, OPENED, OWN_FILES, OWN_PROCESS, PROMPTS, side_by_side
+from stabilize.tasks.shell_starters import SHELLS, Starters
+from stabilize.tasks.shell_texts import OPENED, OWN_FILES, OWN_PROCESS, side_by_side
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-_SHELLS = ("sh", "bash", "dash", "ash", "rbash", "zsh", "ksh", "mksh", "busybox")
 _REACHES_MORE = re.compile(
     r"ENVIRON|PROCINFO|SYMTAB|FUNCTAB|\bARG[VC]|getline|system|FILENAME|\benv\b|\$ENV|\$__|input|print[\s\S]*[|>]"
 )
@@ -60,16 +61,16 @@ _LOADED = {
         (r"curl", r"CURL_.*|HOME|XDG_.*", r".*curlrc"),
         (r"git", r"GIT_.*|HOME|XDG_.*", r"\.?git.*|config"),
         (r"[gmn]?awk", r"G?AWK.*", r".*\.awk"),
-        (r"[ef]?grep|zgrep", r"GREP_.*", r"grep"),
+        (r"[ef]?grep", r"GREP_.*", r"grep"),
+        (r"zgrep", r"GREP.*", r"[ef]?grep|sed|gzip|zcat"),
+        (r"zcat", r"GZIP", r"gzip"),
     )
 }
-_ASSIGNS = re.compile(r"(\w+)=")
-_ONE_WORD = re.compile(r"[\w./:@,+%=-]+")
 _IN_OPTION = re.compile(r"\A(?:--[\w-]+=|-\w*?[oO](?=.))")
 _WRAPPERS = ("env", "timeout", "nice", "nohup", "stdbuf", "setsid", "busybox", "toybox", "sudo", "doas", "time",
              "ionice", "chronic")  # fmt: skip
-_WHOLE = ("cat", "tee", "tac", "head", "tail", "sort", "uniq", "nl", "less", "more", "sponge", "grep", "egrep",
-          "fgrep", "zcat", "column", "cut")  # fmt: skip
+_WHOLE = ("cat", "tee", "tac", "head", "tail", "sort", "uniq", "nl", "sponge", "grep", "egrep", "fgrep", "zcat",
+          "column", "cut")  # fmt: skip
 _EDITORS = ("sed", "gsed", "tr", "awk", "gawk", "mawk", "nawk", "rev", "fold", "fmt", "paste", "expand", "unexpand",
             "join", "comm", "strings", "jq", "wc")  # fmt: skip
 _INSERTS = {"nl": "sd", "column": "o", "cut": "O"}
@@ -78,7 +79,7 @@ _OF_WORDS = frozenset((
     "tty", "arch", "uuidgen", "sleep", "kill", "getconf", "groups", "logname", "uptime", "which", "true", "false",
     "pidof", "pgrep", "stat", "printf", "echo", "test", "[", "mkdir", "rmdir", "rm", "chmod", "chown", "sync",
 ))  # fmt: skip
-_TELLS_NAMES = ("grep", "egrep", "fgrep", "head", "tail", "more", "less", "strings", "zcat")
+_TELLS_NAMES = ("grep", "egrep", "fgrep", "head", "tail", "strings", "zcat")
 _NO_OUTPUT = frozenset(
     ("mkdir", "rmdir", "rm", "chmod", "chown", "sleep", "kill", "sync", "true", "false", "test", "[")
 )
@@ -88,12 +89,12 @@ _SHOWS_PROCESSES = frozenset((
     "pmap", "pidstat", "systemd-cgls", "strace", "ltrace", "gdb", "smem", "iotop", "ss", "netstat", "journalctl",
     "loginctl", "ausearch", "lastcomm", "jps", "jcmd",
 ))  # fmt: skip
-_ONE_LINE = ("cat", "tee", "tac", "sort", "uniq", "less", "more", "sponge", "zcat")
+_ONE_LINE = ("cat", "tee", "tac", "sort", "uniq", "sponge", "zcat")
 _LISTED = sorted({*_WRAPPERS, *_WHOLE, *_EDITORS, *_OF_WORDS, *_COPIES, "git", "curl", "xargs", "find"} - {"["})
 _NAMES_LISTED = re.compile(rf"(?:(?<![\w./-])|(?<=-\w))(?:[\w.-]*/)*(?:{'|'.join(_LISTED)})(?![\w.-])")
 
 
-class Programs(Shells):
+class Programs(Starters):
     def program(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
         """What the program *name* prints. Another program can stand in its place."""
         output = self.listed_program(name, arguments, given)
@@ -107,7 +108,7 @@ class Programs(Shells):
         if any(part.kind == PROCESS and part.operator == ">" for one in arguments for part in one.word):
             exported = self.pieces.get("exported", NOTHING)
             self.grow(self.pieces, "fed", either(given, exported, *(one.held for one in arguments)))
-        if ANY in base and any(can_be(base, shell) for shell in (*_SHELLS, "env", "xargs")):
+        if ANY in base and any(can_be(base, shell) for shell in (*SHELLS, "env", "xargs")):
             return self.guess(tuple(arguments), given)
         if SHELL.fullmatch(base):
             return self.shell(base, arguments, given)
@@ -127,9 +128,11 @@ class Programs(Shells):
             return self.anything()
         if base in CODE_OPTION | CODE_WORDS | CODE_INPUT:
             self.run_words(base, arguments, given)
-        started = self.started(arguments, given)
-        if prints_digits(base, self.shown(arguments)):
-            if base == "curl" and "/dev/null" not in words:
+        started, shown = self.started(arguments, given), self.shown(arguments)
+        if own_names(base, shown):
+            started = either(started, Held(names=own_names(base, shown)))
+        if prints_digits(base, shown):
+            if writes_files(base, shown):
                 self.unknown(name, arguments, words, given)
             if base == "jq" or base.startswith("python"):
                 self.grow(self.pieces, "message", edited(either(self.stored(), given)))
@@ -165,24 +168,6 @@ class Programs(Shells):
         used += [mark.removeprefix("enters ") for mark in self.marks if mark.startswith("enters ")]
         return bool(made) and (bool(places) or any(reaches(one, place) for one in used for place in given))
 
-    def shown(self, arguments: Sequence[Argument]) -> list[str | None]:
-        """The words as far as the command shows them: None can be an option, and ``MANY`` any number of words."""
-        return [self.shown_word(one) for one in arguments]
-
-    def shown_word(self, one: Argument) -> str | None:
-        if one.text is not None:
-            return one.text
-        texts = [self.values[key] for key in one.held.keys] if is_value(one.held) else []
-        is_one = bool(texts) and not any(mark.startswith("separator ") for mark in self.marks)
-        if one.splits and not (is_one and all(map(_ONE_WORD.fullmatch, texts))):
-            return MANY if any(ANY in text for text in one.texts) else None
-        if len(one.texts) == 1 and not next(iter(one.texts)).startswith(ANY):
-            return next(iter(one.texts))
-        own = [text for text in one.texts if not text.startswith(ANY)]
-        from_elsewhere = not one.held.keys and not one.held.names
-        can_be_option = any(text.startswith("-") for text in (*own, *texts))
-        return None if can_be_option or not (texts or from_elsewhere or len(own) == len(one.texts)) else ANY
-
     def loads_own(self, name: str, files: Sequence[str]) -> bool:
         """Whether the program *name* can load code or settings that the command gives it."""
         lasts = [file.rpartition("/")[2] for file in files]
@@ -198,7 +183,7 @@ class Programs(Shells):
         for number, one in enumerate(arguments):
             names = [text.rpartition("/")[2] for text in one.texts]
             behind = arguments[number + 1 :]
-            if any(ANY in name and any(can_be(name, shell) for shell in _SHELLS) for name in names):
+            if any(ANY in name and any(can_be(name, shell) for shell in SHELLS) for name in names):
                 if any(re.fullmatch(r"-\w*c", word.text or "") for word in behind):
                     return self.guess(tuple(behind), given)
             elif any(SHELL.fullmatch(name) for name in names):
@@ -210,17 +195,19 @@ class Programs(Shells):
 
     def printed_by(self, name: str, arguments: Sequence[Argument], words: list[str | None], given: Held) -> Held:
         held = together(*(one.held for one in arguments))
-        if name in ("mkdir", "mktemp") and held.keys:
-            self.store(edited(held), (NAMES,))
+        if name in ("mkdir", "mktemp"):
+            self.name_file(held)
         if name in _NO_OUTPUT:
             tells = any(re.match(r"-[a-zA-Z]*[vc]|--|" + ANY, text) for one in arguments for text in one.texts)
-            return edited(held) if tells else NOTHING
+            return edited(either(held, self.file_names())) if tells else NOTHING
         if name in _OF_WORDS:
             if name == "pgrep" and not prints_digits(name, self.shown(arguments)):
                 return self.anything()
             if name in SYNTAX and not options(name, self.shown(arguments)).listed:
                 return self.unknown(name, arguments, words, given)
             held = either(held, self.pieces.get("exported", NOTHING))
+            if name in ("realpath", "stat"):
+                held = either(held, self.variable("PWD"), self.file_names())
             if name in ("basename", "dirname", "realpath", "which", "stat", "uname", "hostname", "mktemp"):
                 return either(edited(held), NOTHING if held.keys else OPEN)
             return either(decoded(edited(held)), OPEN)
@@ -251,7 +238,7 @@ class Programs(Shells):
                 if name in ("wc", "awk") or (name in _TELLS_NAMES and shown):
                     held.append(edited(one.held))
         if name.endswith("grep") and not {"r", "R", "d"}.isdisjoint(found.letters):
-            held += [edited(self.file_names()), self.stored(), given]
+            held += [edited(self.file_names()), Held(open=True, names=ALL_NAMES), self.stored(), given]
         return held or [given]
 
     def whole(
@@ -263,6 +250,7 @@ class Programs(Shells):
         if name == "tee":
             files = {text for at in found.others for text in arguments[at].texts}
             self.mark(*(f"file {text}" for text in files))
+            self.name_file(together(*(arguments[at].held for at in found.others)))
             self.store(given, files)
             return edited(given) if any(OWN_FILES.search(text) for text in files) else given
         is_grep = name.endswith("grep")
@@ -275,6 +263,8 @@ class Programs(Shells):
             or (name == "uniq" and (found.others[1:] or not found.certain))
         ):
             self.write(edited(held), arguments)
+        if name == "tac" and "s" in letters:
+            held = edited(held)
         own = [arguments[at].held for letter, at, _ in found.given if letter in _INSERTS.get(name, "")]
         if own:
             held = side_by_side([edited(held), *map(edited, own)])
@@ -298,7 +288,7 @@ class Programs(Shells):
     ) -> Held:
         """The programs that change the text of their input."""
         has_code = name in ("sed", "gsed", "awk", "gawk", "mawk", "nawk", "jq")
-        keeps_old = any(letter == "i" and text for letter, _, text in found.given) and name in ("sed", "gsed")
+        keeps_old = name in ("sed", "gsed") and (not found.certain or any(found.texts("i")))
         if not found.listed or keeps_old or (has_code and "f" in found.letters):
             return self.unknown(name, arguments, words, given)
         elsewhere = has_code and "e" in found.letters and name != "jq"
@@ -357,6 +347,7 @@ class Programs(Shells):
         if own.keys or exported.keys:
             self.store(edited(together(own, exported)))
         self.mark("moves")
+        self.name_file(Held(names=own.names))
         extra = self.inserted(name, arguments)
         if CODES.fullmatch(name) and self.stores:
             texts = [one for word in words for one in re.findall(r"[\w./-]+", word or "")]
@@ -364,7 +355,7 @@ class Programs(Shells):
         texts = [text for one in arguments for text in one.texts]
         self.mark(*(f"made {listed}" for text in texts for listed in _NAMES_LISTED.findall(text)))
         self.mark(*(f"enters {text}" for text in texts if text[:1] == "/" and is_known(text)))
-        names = held.names | extra.names if given == OPEN or not given.names else ALL_NAMES
+        names = held.names | extra.names | self.file_names().names if given == OPEN or not given.names else ALL_NAMES
         made = bool(given.names) or CODES.fullmatch(name) is not None
         made = made or any(word and " " in word and evaluates(word) for word in words)
         if not held.keys:
@@ -394,91 +385,6 @@ class Programs(Shells):
         """A program that writes *held* into a file that one of its words names."""
         self.copy(arguments)
         files = {_IN_OPTION.sub("", text) for one in arguments for text in one.texts}
-        self.mark(*(f"file {file}" for file in files if file[:1] != "-"))
+        self.mark(*(f"file {file}" for file in files))
+        self.name_file(together(*(one.held for one in arguments)))
         self.store(held, files)
-
-    def set_for_program(self, one: Argument, *, always: bool) -> None:
-        """A word such as ``NAME=text`` that gives a variable to a program."""
-        for text in one.texts:
-            name = _ASSIGNS.match(text)
-            if name is not None:
-                held = one.held._replace(names=one.held.names - {name[1]})
-                self.mark(f"exported {name[1]}")
-                self.assign(name[1], held, frozenset({text[name.end() :]}))
-            elif always and ANY in text.partition("=")[0]:
-                self.expose(one.held)
-                if any(can_be(text.partition("=")[0].partition(ANY)[0] + ANY, prompt) for prompt in PROMPTS):
-                    self.prompt(one.held, frozenset({ANY}))
-
-    def wrapped(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
-        """A program such as ``env`` or ``timeout`` that starts the program in its other words."""
-        found = options(name, self.shown(arguments))
-        if not found.listed:
-            raise UnreadableError("an option that is not known")
-        if name in ("sudo", "doas") and not {"s", "i"}.isdisjoint(found.letters):
-            raise UnreadableError("a shell of another user")
-        if name == "env" and not {"S", "a"}.isdisjoint(found.letters):
-            raise UnreadableError("words in one text, or another name for a program")
-        others = [arguments[at] for at in found.others]
-        if name == "timeout":
-            others = others[1:]
-        while others and any(_ASSIGNS.match(text) or (ANY in text and name == "env") for text in others[0].texts):
-            if others[0].text is None and not any("=" in text or text == ANY for text in others[0].texts):
-                break
-            self.set_for_program(others[0], always=True)
-            others = others[1:]
-        if others and any(text.startswith("-") for text in others[0].texts):
-            raise UnreadableError("an option behind another word")
-        if not others:
-            return self.unknown(name, arguments, [one.text for one in arguments], given)
-        if name == "time" and found.letters:
-            self.mark("descriptors")
-            self.store(edited(together(*(arguments[at].held for _, at, _ in found.given))), (OPENED,))
-        at = next(number for number, one in enumerate(arguments) if one is others[0])
-        rest = tuple(arguments[at + 1 :])
-        if any(ANY in text for text in others[0].texts) and any(
-            can_be(text.rpartition("/")[2], shell) for text in others[0].texts for shell in _SHELLS
-        ):
-            return self.guess(rest, given)
-        return either(*(self.program(text, rest, given) for text in sorted(others[0].texts)))
-
-    def for_each(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
-        """``xargs`` and ``find``, which start a program with words that they read or find."""
-        words = [one.text for one in arguments]
-        output, marks, appends = NOTHING, ["{}", "{/}", "{//}", "{.}", "{/.}"], True
-        if name == "xargs":
-            found = options(name, self.shown(arguments))
-            marks = [text or "{}" for letter, _, text in found.given if letter in "Ii"]
-            if not found.listed or any(ANY in mark for mark in marks) or found.texts("I").count(None):
-                raise UnreadableError("an option that is not known")
-            appends = not marks or not set("nLl").isdisjoint(found.letters)
-            extra = edited(self.descriptor() if "a" in found.letters else given)
-            at = found.others[0] if found.others else len(words)
-        else:
-            extra = either(self.stored(), OPEN)
-            starts = [at for at, word in enumerate(words) if word in ("-exec", "-execdir", "-ok", "-okdir", "-x", "-X")]
-            at = starts[0] + 1 if starts else len(words)
-            output = self.unknown(name, arguments[: at or None], words[:at], NOTHING)
-        if at >= len(words):
-            return either(edited(given), NOTHING) if name == "xargs" else output
-        rest = list(arguments[at:])
-        if any(SHELL.fullmatch(word.rpartition("/")[2]) for word in words[at:] if word):
-            if any(mark in word and evaluates(word) for word in words[at:] if word for mark in marks or ["{}"]):
-                self.expose(extra)
-            self.mark("shifts all")
-        else:
-            rest = [self.filled(one, marks, extra) for one in rest]
-        if appends or "shifts all" in self.marks:
-            rest.append(Argument(frozenset({ANY}), extra, True))
-        result = either(*(self.program(text, rest[1:], NOTHING) for text in sorted(rest[0].texts)))
-        return result if name == "xargs" else either(result, output)
-
-    @staticmethod
-    def filled(one: Argument, marks: Sequence[str], extra: Held) -> Argument:
-        """The word *one* when a program puts a text that holds *extra* in the place of each of the *marks*."""
-        if not any(mark in text for mark in marks for text in one.texts):
-            return one
-        texts = one.texts
-        for mark in marks:
-            texts = frozenset(text.replace(mark, ANY) for text in texts)
-        return Argument(texts, side_by_side([one.held, extra])._replace(names=ALL_NAMES))

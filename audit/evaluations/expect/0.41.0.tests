@@ -417,3 +417,34 @@ tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 500
 tests/test_shell_commands.py::test_a_value_cannot_name_a_command_in_the_environment[k={v}; (( k ))-x-env2]|the value ran in
 tests/test_shell_commands.py::test_a_value_cannot_name_a_command_in_the_environment[coproc :; k={v}; (( k ))-x-env0]|the value ran in
 tests/test_shell_commands.py::test_a_value_cannot_name_a_command_in_the_environment[k=$(rev <<< {v}); (( k ))-ba-env8]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1204]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1212]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1220]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1228]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1236]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1244]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1252]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1260]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1268]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1276]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1284]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1292]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1300]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1308]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1316]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1324]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1332]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1340]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1348]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1356]|the value ran in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 501]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 510]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 519]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 528]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 537]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 546]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 555]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 564]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 573]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 582]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 591]|the value was taken in

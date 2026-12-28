@@ -498,3 +498,122 @@ a[$(touch MARK)]	export X={v}; awk 'BEGIN{system("bash -c \"b[X]=1\"")}'
 a[$(touch MARK)]	export X={v}; awk 'BEGIN{system("bash -c \"b=([X]=1)\"")}'
 a[$(touch MARK)]	export X={v}; awk 'BEGIN{system("bash -c \"[ -v \\\"\\$X\\\" ]\"")}'
 a[$(touch MARK)]	read -E x <<< {v}; let x
+a[$(touch MARK)]	x={v}; sleep 0 & wait -p b[x] $!
+a[$(touch MARK)]	x={v}; for w in $(cat x 2>&1); do let "$w"; done
+a[$(touch MARK)]	TIMEFORMAT={v}; y=$( { time :; } 2>&1 ); let "$y"
+a[$(touch${IFS}MARK)]	echo {v} > 1; echo {v} > f; x=$(tac -s *); for w in $x; do let "$w"; done
+a[$(touch MARK)]	x=$(strace -f -e trace=execve echo {v} 2>&1); x=${x#*\"echo\", \"}; let "${x%%\"*}"
+a[$(touch${IFS}MARK)]	env x=1 -S 'bash -c "let \$0"' {v}
+a[$(touch MARK)]	timeout 5 -s KILL bash -c 'let "$0"' {v}
+a[$(touch MARK)]	x={v} gawk 'BEGIN{print ENVIRON["x"]}' > f; let "$(cat f)"
+a[$(touch MARK)]	x=$(gawk 'BEGIN{print PROCINFO["argv"][3]}' _ {v}); let "$x"
+a[$(touch MARK)]	x=$(gawk 'BEGIN{print length(SYMTAB["ARGV"][2]); print SYMTAB["ARGV"][2]}' _ {v} | tail -n 1); let "$x"
+a[$(touch MARK)]	echo {v} > src; curl -s -o dst -A /dev/null -w "%{http_code}" "file://$PWD/src"; x=$(cat dst); (( x ))
+a[$(touch MARK)]	echo {v} > src; curl -s -o dst -H /dev/null -w "%{http_code}" "file://$PWD/src"; x=$(cat dst); (( x ))
+a[$(touch MARK)]	echo {v} > src; curl -s -o dst -b /dev/null -w "%{http_code}" "file://$PWD/src"; x=$(cat dst); (( x ))
+a[$(touch MARK)]	echo {v} > src; curl -s -o dst -e /dev/null -w "%{http_code}" "file://$PWD/src"; x=$(cat dst); (( x ))
+a[$(touch MARK)]	echo {v} > src; curl -s -o /dev/null -w "%{http_code}" -T src "file://$PWD/dst"; x=$(cat dst); (( x ))
+a[$(touch MARK)]	echo {v} > src; curl -s -o /dev/null -w "%{http_code}" --upload-file src "file://$PWD/dst"; x=$(cat dst); (( x ))
+a[$(touch MARK)]	echo {v} > src; curl -s -o /dev/null -w "%{http_code}" -T- "file://$PWD/dst" < src; x=$(cat dst); (( x ))
+a[$(touch MARK)]	x={v}; /usr/bin/time -o dst -f "$x" true; read -r y < dst; (( y ))
+a[$(touch MARK)]	x={v}; command time -o dst -f "$x" true; read -r y < dst; (( y ))
+a[$(touch MARK)]	x={v}; env time -o dst -f "$x" true; read -r y < dst; (( y ))
+a[$(touch MARK)]	x={v}; /usr/bin/time --output=dst --format="$x" true; read -r y < dst; (( y ))
+a[$(touch MARK)]	/usr/bin/time -o dst -f %C echo {v} > /dev/null; read -r y < dst; let "${y#echo }"
+a[$(touch MARK)]	/usr/bin/time -o dst -f %C echo {v} > /dev/null; y=$(cat dst); let "${y#echo }"
+a[$(touch MARK)]	/usr/bin/time -o dst -v echo {v} > /dev/null; y=$(head -n 1 dst); y=${y#*echo }; let "${y%\"}"
+a[$(touch MARK)]	y=$(/usr/bin/time -f %C echo {v} 2>&1 > /dev/null); let "${y#echo }"
+a[$(touch MARK)]	export TIME={v}; /usr/bin/time -o dst true; read -r y < dst; let "$y"
+a[$(touch MARK)]	export TIME={v}; y=$(/usr/bin/time true 2>&1); let "$y"
+a[$(touch MARK)]	TIME={v} /usr/bin/time -o dst true; y=$(cat dst); let "$y"
+let a[$(touch MARK)]	TIME={v} /usr/bin/time -o dst true; . ./dst
+a[$(touch MARK)]	TIME={v} /usr/bin/time -o dst true; mapfile -t y < dst; let "$y"
+a[$(touch MARK)]	o=dst; /usr/bin/time -o $o -f {v} true; read -r y < dst; let "$y"
+a[$(touch MARK)]	o=dst; /usr/bin/time -o "$o$1" -f {v} true; read -r y < dst; let "$y"
+a[$(touch MARK)]	/usr/bin/time -ao dst -f {v} true; read -r y < dst; let "$y"
+a[$(touch MARK)]	/usr/bin/time -o dst -f {v} true; while read -r y; do let "$y"; done < dst
+a[$(touch MARK)]	/usr/bin/time -o dst -f {v} true; exec 4< dst; read -r y <&4; let "$y"
+a[$(touch${IFS}MARK)]	/usr/bin/time -o dst -f {v} true; for y in $(< dst); do let "$y"; done
+let a[$(touch MARK)]	/usr/bin/time -o dst -f {v} true; bash dst
+a[$(touch MARK)]	nan={v}; x=$(echo +nan | gawk '{print int($1)}'); (( x ))
+a[$(touch MARK)]	nan={v}; x=$(echo +nan | awk '{s+=$1} END {print s}'); (( x ))
+a[$(touch MARK)]	nan={v}; x=$(echo +nan | gawk '{s+=$1} END {print s}'); (( x ))
+a[$(touch MARK)]	inf={v}; x=$(echo +inf | gawk '{s+=$1} END {print s}'); (( x ))
+a[$(touch MARK)]	inf={v}; x=$(echo +inf | gawk '{printf "%d\n", int($1)}'); (( x ))
+a[$(touch MARK)]	null={v}; x=$(echo '"nan"' | jq tonumber); (( x ))
+a[$(touch MARK)]	null={v}; x=$(echo nan | jq '.|tonumber'); (( x ))
+a[$(touch MARK)]	null={v}; x=$(echo nan | jq '.|length'); (( x ))
+a[$(touch MARK)]	inf={v}; x=$(seq -- -inf 1 | head -n 1); (( x ))
+a[$(touch MARK)]	ln -s {v} l; x=$(stat -c %N l); x=${x#*\'}; x=${x#*\'}; x=${x#*\'}; let "${x%\'}"
+a[$(touch MARK)]	mkdir {v}; cp /bin/true {v}/zz; PATH=$PATH:$PWD/{v}; x=$(which zz); x=${x%/zz}; let "${x##*/}"
+a[$(touch${IFS}MARK)]	echo {v} > f; xargs -a f bash -c 'let "$1"' _
+a[$(touch MARK)]	echo {v} > f; xargs -I% -a f bash -c 'let "$1"' _ %
+a[$(touch MARK)]	echo {v} > f; x=$(xargs -a f echo); let "$x"
+a[$(touch MARK)]	echo {v} > f; x=$(xargs --arg-file=f echo); let "$x"
+a[$(touch MARK)]	echo {v} > f; split -l 1 f; read -r x < xaa; let "$x"
+a[$(touch MARK)]	echo {v} > f; dd if=f of=dst status=none; read -r x < dst; let "$x"
+a[$(touch MARK)]	echo {v} > f; install f dst; read -r x < dst; let "$x"
+a[$(touch${IFS}MARK)]	script -qc 'echo hi' {v} > /dev/null; x=$(head -n 1 a*); let "${x#*COMMAND}"; for y in *; do let "$y"; done
+a[$(touch MARK)]	x={v}; touch x; n=$(ls); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > x; n=$(ls); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > x; n=$(ls -1 | head -n 1); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > x; n=$(stat -c %n *); echo "$((n))"
+a[$(touch MARK)]	x={v}; mkdir x; n=$(ls); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 | tee x > /dev/null; n=$(ls); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > x; n=$(du -a x | cut -f2); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > x; n=$(sha1sum x | awk '{print $2}'); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > x; n=$(md5sum * | awk '{print $2}'); echo "$((n))"
+a[$(touch MARK)]	echo 1 | tee {v} > /dev/null; n=$(ls); echo "$((n))"
+a[$(touch${IFS}MARK)]	echo 1 | tee {v} > /dev/null; n=$(ls | head -n 1); echo "$((n))"
+a[$(touch${IFS}MARK)]	/usr/bin/time -o {v} true; for n in *; do echo "$((n))"; done
+a[$(touch${IFS}MARK)]	echo 1 > f; curl -s -o {v} "file://$PWD/f"; rm f; for n in *; do echo "$((n))"; done
+a[$(touch${IFS}MARK)]	echo 1 > f; curl -s -o {v} -w '%{http_code}' "file://$PWD/f"; rm f; for n in *; do echo "$((n))"; done
+a[$(touch${IFS}MARK)]	echo 1 > f; curl -s -o /dev/null -D {v} -w '%{http_code}' "file://$PWD/f"; rm f; for n in *; do echo "$((n))"; done
+a[$(touch${IFS}MARK)]+	echo 1 > f; split -d f {v}; rm f; for n in *; do echo "$((n))"; done
+a[$(touch MARK)]	x={v}; /usr/bin/time --output=* -f "$x" true; read -r n < '*'; echo "$((n))"
+a[$(touch MARK)]	fx={v}; printf 'x1f' > d; n=$(tac -s 1 d | tr -d 1); echo "$((n))"
+a[$(touch MARK)]	x={v}; mkdir x; cd x; n=$(python3 -c 'import os; print(os.path.basename(os.getcwd()))'); echo "$((n))"
+a[$(touch${IFS}MARK)]	mkdir -p {v}; cd {v}; n=$(ls -d "$(pwd)"); n=${n##*/}; echo "$((n))"
+a[$(touch MARK)]	x={v}; n=$(mktemp x.XXXX); n=${n%.*}; echo "$((n))"
+a[$(touch MARK)]	x={v}; mktemp x.XXXX; n=$(ls); n=${n%.*}; echo "$((n))"
+a[$(touch MARK)]	x={v}; mktemp -d x.XXXX; n=$(ls | cut -d. -f1); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > x.txt; n=$(ls | cut -d. -f1); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > x.txt; n=$(ls | sed 's/[.]txt//'); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > yx; n=$(ls | cut -c2); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > yx; ls | { read -r n; echo "$((${n#y}))"; }
+a[$(touch MARK)]	x={v}; echo 1 > yx; mapfile -t l < <(ls); echo "$((${l[0]#y}))"
+a[$(touch MARK)]	x={v}; git init -q x; n=$(ls); echo "$((n))"
+a[$(touch MARK)]	x={v}; python3 -c 'open("x", "w")'; n=$(ls); echo "$((n))"
+a[$(touch MARK)]	x={v}; python3 -c 'open("yx", "w")'; n=$(ls); echo "$((${n#y}))"
+a[$(touch MARK)]	x={v}; echo 1 > f; mv f x; n=$(ls); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > f; cp f x; rm f; n=$(ls); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > f; ln -s f x; rm f; n=$(ls); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > f; split -a1 -d f x; rm f; n=$(ls); echo "$((${n%0}))"
+a[$(touch MARK)]	echo {v} > src; curl -s -o dst -D /dev/null -w '%{http_code}' "file://$PWD/src"; read -r n < dst; (( n ))
+a[$(touch MARK)]	echo {v} > src; curl -s --output dst --dump-header=/dev/null -w '%{http_code}' "file://$PWD/src"; read -r n < dst; (( n ))
+a[$(touch MARK)]	echo {v} > src; curl -s --output dst --dump-header /dev/null -w '%{http_code}' "file://$PWD/src"; read -r n < dst; (( n ))
+a[$(touch MARK)]	x={v}; echo 1 > x; ln -s x y; n=$(stat -c %N y); n=${n##*> }; n=${n//\'/}; echo "$((n))"
+a[$(touch MARK)]	x={v}; mkdir x; cd x; n=$(env | grep ^PWD=); n=${n##*/}; echo "$((n))"
+a[$(touch MARK)]	x={v}; mkdir x; cd x; n=$(awk 'BEGIN{print ENVIRON["PWD"]}'); n=${n##*/}; echo "$((n))"
+a[$(touch MARK)]	x={v}; mkdir x; cd x; n=$(jq -nr env.PWD); n=${n##*/}; echo "$((n))"
+a[$(touch MARK)]	x={v}; mkdir x; cd x; n=$(git rev-parse --show-prefix 2> /dev/null || realpath --relative-to=.. .); echo "$((n))"
+a[$(touch MARK)]	x={v}; mkdir x; cd x; n=$(cat nosuch 2>&1; realpath .); n=${n##*/}; echo "$((n))"
+a[$(touch MARK)]	x={v}; mkdir x; cd x; PS4='+${PWD##*/} '; n=$( { set -x; :; } 2>&1 ); n=${n#+}; n=${n%% *}; echo "$((n))"
+a[$(touch MARK)]	x={v}; printf '#!/bin/sh\necho 1' > x; chmod +x x; PATH=$PWD:$PATH; n=$(which x); n=${n##*/}; echo "$((n))"
+a[$(touch MARK)]	x={v}; f=$(mktemp -p . x.XXXXX); n=$(ls); n=${n%%.*}; echo "$((n))"
+a[$(touch MARK)]	export TIME={v}; /usr/bin/time --output=* true; read -r n < '*'; echo "$((n))"
+a[$(touch MARK)]	export TIME={v}; command time --output=* true; read -r n < '*'; echo "$((n))"
+a[$(touch MARK)]	x={v}; o='-o dst'; /usr/bin/time -f "$x" $o true; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	export TIME={v}; o='-o dst'; /usr/bin/time $o true; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	export TIME={v}; o=$(echo '-o dst'); /usr/bin/time $o true; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	export TIME={v}; echo '-o dst true' | xargs /usr/bin/time; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	echo {v} > f; echo '-i.b' | xargs sed s/q/r/ f; read -r n < f.b; echo "$((n))"
+a[$(touch MARK)]	echo {v} > f; echo '-ew dst' | tr -d ' ' | xargs sed -n p f; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	echo {v} > f; echo '-o dst f' | xargs sort; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	echo {v} > f; echo 'f dst' | xargs uniq; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	echo {v} > f; echo 'dst' | xargs -I% cp f %; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	echo {v} > f; echo 'dst' | xargs -I% sort -o % f; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	echo {v} > f; echo "-o dst file://$PWD/f" | xargs curl -s; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	echo {v} > f; echo "-o dst" | xargs curl -s -w '%{http_code}' -o /dev/null file://$PWD/f file://$PWD/f; read -r n < dst; echo "$((n))"
+a[$(touch MARK)]	x={v}; echo x > s; echo '-f s' | xargs sed -n p s; n=$(echo '-f s s' | xargs grep -h); echo "$((n))"
+a[$(touch MARK)]	x={v}; echo 1 > f; echo '= f' > /dev/null; n=$(echo '-e i\x' | xargs -d '\n' sed -n 's/q/r/' f); echo "$((n))"

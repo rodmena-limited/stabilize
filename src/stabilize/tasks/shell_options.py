@@ -69,13 +69,14 @@ _SED = Syntax(
 )  # fmt: skip
 _AWK = Syntax("", "Fvf", long="field-separator:F assign:v file:f", in_front=True)
 _CURL = Syntax(
-    "sSfLkgG46N", "owmXHduAebTFrxU",
-    long="output:o write-out:w max-time:m request:X header:H data:d data-raw= data-binary= data-urlencode= form:F"
-    " user:u user-agent:A referer:e cookie:b upload-file:T range:r proxy:x url:U connect-timeout= retry="
-    " retry-delay= retry-max-time= retry-connrefused retry-all-errors compressed fail:f fail-with-body:f silent:s"
-    " show-error:S location:L location-trusted:L insecure:k get:G no-buffer:N globoff:g ipv4:4 ipv6:6 cacert= capath="
-    " cert= key= resolve= http1.0 http1.1 http2 tlsv1.2 tlsv1.3 proto= max-redirs= unix-socket= noproxy= limit-rate="
-    " json= oauth2-bearer= basic digest path-as-is no-progress-meter ssl-reqd url-query= no-keepalive",
+    "sSfLkgG46N", "owmXHduAebTFrxUD",
+    long="output:o dump-header:D write-out:w max-time:m request:X header:H data:d data-raw= data-binary="
+    " data-urlencode= form:F user:u user-agent:A referer:e cookie:b upload-file:T range:r proxy:x url:U"
+    " connect-timeout= retry= retry-delay= retry-max-time= retry-connrefused retry-all-errors compressed fail:f"
+    " fail-with-body:f silent:s show-error:S location:L location-trusted:L insecure:k get:G no-buffer:N globoff:g"
+    " ipv4:4 ipv6:6 cacert= capath= cert= key= resolve= http1.0 http1.1 http2 tlsv1.2 tlsv1.3 proto= max-redirs="
+    " unix-socket= noproxy= limit-rate= json= oauth2-bearer= basic digest path-as-is no-progress-meter ssl-reqd"
+    " url-query= no-keepalive",
 )  # fmt: skip
 SYNTAX: Mapping[str, Syntax] = {
     **dict.fromkeys(("grep", "egrep", "fgrep", "zgrep"), _GREP), **dict.fromkeys(("sed", "gsed"), _SED),
@@ -98,7 +99,7 @@ SYNTAX: Mapping[str, Syntax] = {
     "nl": Syntax("p", "bdfhilnsvw", long="body-numbering:b section-delimiter:d footer-numbering:f header-numbering:h"
                  " line-increment:i join-blank-lines:l number-format:n no-renumber:p number-separator:s"
                  " starting-line-number:v number-width:w"),
-    "less": Syntax("RSXFrEeNniIsqQ"), "more": Syntax("dflpcsu"), "sponge": Syntax("a"), "zcat": Syntax("fq"),
+    "sponge": Syntax("a"), "zcat": Syntax("fq"),
     "column": Syntax("tx", "sco", long="table:t separator:s output-width:c output-separator:o fillrows:x"),
     "cut": Syntax("snz", "dfcbO", long="delimiter:d fields:f characters:c bytes:b only-delimited:s complement:C"
                   " output-delimiter:O zero-terminated:z"),
