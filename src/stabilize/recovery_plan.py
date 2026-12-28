@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from stabilize.dag.milestone import is_failing
 from stabilize.dag.multi_merge import is_open
+from stabilize.dag.passes import is_left_behind
 from stabilize.dag.quorum import misses_quorum
 from stabilize.dag.startable import by_ref_id, closes, fires_again, start_would_act
 from stabilize.handlers.suspend_wake import WAKE_ID, due_wake
@@ -74,6 +75,8 @@ def plan_running_workflow(workflow: Workflow, queue: Queue | PendingView, store:
             messages.extend(_plan_stage(workflow, stage, pending, store))
         elif not pending.has_stage_end(stage.id):
             messages.append(end)
+    if _has_left_a_join_behind(workflow) and not pending.has_completion(workflow.id):
+        messages.append(completion(workflow))
     if not messages and _needs_completion(workflow) and not pending.has_pending_message_for_execution(workflow.id):
         messages.append(completion(workflow))
     return messages
@@ -86,10 +89,14 @@ def _plan_stage(workflow: Workflow, stage: StageExecution, pending: PendingView,
         return _plan_suspended_stage(workflow, stage, pending, store) if store is not None else []
     if stage.status == WorkflowStatus.PAUSED:
         return _plan_paused_stage(workflow, stage, pending)
-    starts = _fires_again(workflow, stage) or (
-        stage.status == WorkflowStatus.NOT_STARTED and (has_started(stage) or can_start(stage, workflow))
+    starts = _fires_again(workflow, stage, pending) or (
+        stage.status == WorkflowStatus.NOT_STARTED
+        and (has_started(stage) or can_start(stage, workflow))
+        and not is_left_behind(stage, workflow.top_level_stages())
     )
     if not starts or pending.has_pending_message_for_stage(stage.id):
+        return []
+    if stage.parent_stage_id is not None and pending.has_pending_message_for_stage(stage.parent_stage_id):
         return []
     return [_start_stage(workflow, stage)]
 
@@ -102,16 +109,24 @@ def _complete_stage(workflow: Workflow, stage: StageExecution) -> CompleteStage:
     return CompleteStage(execution_type=workflow.type.value, execution_id=workflow.id, stage_id=stage.id)
 
 
-def _fires_again(workflow: Workflow, stage: StageExecution) -> bool:
-    """Whether a completed multi-merge stage of a workflow that goes on can fire again, or must let others start."""
+def _fires_again(workflow: Workflow, stage: StageExecution, pending: PendingView) -> bool:
+    """Whether a completed multi-merge stage of a workflow that goes on can fire again, or must let others start.
+
+    A queued CompleteWorkflow sees to those without a parent.
+    """
     if stage.join_type != JoinType.MULTI_MERGE or not stage.status.is_complete:
         return False
-    if is_failing(workflow.stages):
+    if is_failing(workflow.stages) or (stage.parent_stage_id is None and pending.has_completion(workflow.id)):
         return False
     parent = next((s for s in workflow.stages if s.id == stage.parent_stage_id), None)
     if parent is not None and parent.status != WorkflowStatus.RUNNING:
         return False
     return fires_again(stage, by_ref_id(workflow.stages)) or closes(stage, workflow.stages)
+
+
+def _has_left_a_join_behind(workflow: Workflow) -> bool:
+    top = workflow.top_level_stages()
+    return not is_failing(top) and any(is_left_behind(stage, top) for stage in top)
 
 
 def _misses_a_quorum(workflow: Workflow, pending: PendingView) -> bool:

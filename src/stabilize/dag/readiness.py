@@ -40,6 +40,7 @@ from stabilize.dag.multi_merge import (
     is_open,
     multi_merge_candidates,
 )
+from stabilize.dag.passes import waits_for_this_pass
 from stabilize.dag.readiness_types import PredicatePhase, ReadinessResult
 
 if TYPE_CHECKING:
@@ -114,6 +115,13 @@ def evaluate_readiness(
         return ReadinessResult(
             phase=PredicatePhase.READY,
             reason="Instance added at run time; its multi-instance parent has started",
+        )
+
+    if waits_for_this_pass(stage, live_upstreams):
+        return ReadinessResult(
+            phase=PredicatePhase.NOT_READY,
+            reason="Reset by a jump, and no upstream has completed since",
+            active_upstream_ids=[u.id for u in live_upstreams],
         )
 
     # Dispatch based on join type

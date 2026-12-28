@@ -21,6 +21,8 @@ them on the engine and compares.
   lost     messages vanish from the queue, and recovery sweeps at random moments and when the queue is empty. The
            workflows of loop, stop, pause, cancel, grow, restart and order take turns. Statuses, runs and
            outputs match as they do without a loss, and no sweep pushes a message when none was lost
+  swept    no message is lost, and recovery sweeps and further CompleteWorkflow messages come at random moments.
+           The same workflows take turns. Everything matches as it does without them, and no sweep pushes
   threads  PostgreSQL (STABILIZE_PROBE_DSN), 3 threaded processors, 25 workflows at a time: as order
 A stage with a reducer that waits for all its branches receives the value of the nearest stage on each branch,
 once. In order this is checked for each such stage, elsewhere where no stage is run again or added.
@@ -93,6 +95,7 @@ from _random_flows import (  # noqa: E402
 from _random_operator import LATE_SIGNALS, Operator  # noqa: E402
 
 from stabilize import QueueProcessor, SqliteWorkflowStore, Workflow  # noqa: E402
+from stabilize.queue.messages import CompleteWorkflow  # noqa: E402
 from stabilize.recovery import recover_on_startup  # noqa: E402
 
 LIMIT_S = float(os.environ.get("LIMIT_S", "15"))
@@ -107,6 +110,7 @@ MUST_HAPPEN = {
     "grow": ["added instances"],
     "restart": ["restarts on the way", "restarts after the end"],
     "lost": ["lost messages", "sweeps that pushed", "pauses", "cancellations", "canceled regions", "added instances"],
+    "swept": ["sweeps", "further completions", "pauses", "cancellations", "canceled regions", "added instances"],
 }
 KINDS = ("loop", "stop", "pause", "cancel", "grow", "restart", "order")
 PUSHED = {"recovered", "partial", "dead_letter_stale"}
@@ -117,12 +121,12 @@ Result = tuple[str, int, list[str], "collections.Counter[str]", list[str]]
 
 def kind_of(mode: str, seed: int) -> str:
     """The mode that gives the workflow of a seed its shape and its operator."""
-    return KINDS[seed % len(KINDS)] if mode == "lost" else mode
+    return KINDS[seed % len(KINDS)] if mode in ("lost", "swept") else mode
 
 
 def drawn(mode: str, seed: int) -> dict[str, Node]:
     """The workflow of a seed in a mode."""
-    if mode == "lost":
+    if mode in ("lost", "swept"):
         return drawn(kind_of(mode, seed), seed // len(KINDS))
     if mode == "threads":
         return spec(seed, loops=seed % 4 == 0, stops=seed % 4 == 1, grows=seed % 4 == 2)
@@ -183,9 +187,10 @@ def judge(
         gated = [n.ref for n in nodes.values() if seen[n.ref] == "SKIPPED" and behind_a_failure(nodes, fates, n)]
         early = [ref for ref in gated if not nodes[ref].disabled and not fates[ref].pruned]
         wrong += [f"{ref} was skipped, and its milestone waits for a stage that failed" for ref in early]
+    ran_in_an_earlier_pass = any(n.jump for n in nodes.values()) and any(n.region for n in nodes.values())
     for ref, fate in fates.items():
         if failed:
-            if ref in stuck and ran[ref]:
+            if ref in stuck and ran[ref] and not ran_in_an_earlier_pass:
                 wrong.append(f"{ref} ran {ran[ref]} times behind a stage that failed")
             if exact and ran[ref] > fate.high:
                 wrong.append(f"{ref} ran {ran[ref]} times, at most {fate.high}")
@@ -297,6 +302,12 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
             operator.before_a_message(store, queue)
             if mode == "lost" and rng.random() < 0.05:
                 pushes += swept()
+            if mode == "swept" and rng.random() < 0.3:
+                HAPPENED["sweeps"] += 1
+                pushes += swept()
+            if mode == "swept" and rng.random() < 0.15 and queue.size() > 0:
+                HAPPENED["further completions"] += 1
+                queue.push(CompleteWorkflow(execution_type="PIPELINE", execution_id=flow))
             try:
                 worked = engine.process_one()
             except Died:

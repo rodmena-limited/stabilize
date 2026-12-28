@@ -91,6 +91,7 @@ CONTROL_FLOW_KEYS = frozenset(
         "_pending_jump",
         "_pruned",
         "_pruned_from",
+        "_reached_before_jump",
         "_recursion_depth",
         "_sub_workflow_config",
         "_sub_workflow_id",

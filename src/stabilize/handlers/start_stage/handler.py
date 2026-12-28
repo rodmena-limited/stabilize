@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from stabilize.dag.concurrency import waits_for_slot
 from stabilize.dag.edges import JUMP_BYPASS
 from stabilize.dag.multi_merge import is_open
+from stabilize.dag.passes import is_left_behind
 from stabilize.dag.quorum import misses_quorum
 from stabilize.dag.readiness import PRUNED, PredicatePhase, evaluate_readiness
 from stabilize.dag.startable import IN_PROGRESS, is_dead_end
@@ -245,8 +246,9 @@ class StartStageHandler(StartStageStarting):
         """Drive what *stage* waits for when no other message will.
 
         That is the end of the workflow when *stage* waits behind a halted stage and no other stage can run, or
-        when it is an N-of-M join that too few branches can reach. It is a StartStage for a multi-merge stage
-        before it that no upstream can start again.
+        when it is an N-of-M join that too few branches can reach, or a join that a jump has reset and that no
+        branch can reach again. It is a StartStage for a multi-merge stage before it that no upstream can start
+        again.
         """
         closing = closing_merges(self.repository, message.execution_id, upstreams)
         if closing:
@@ -261,8 +263,8 @@ class StartStageHandler(StartStageStarting):
         if workflow is None:
             return
         top = workflow.top_level_stages()
-        missed = is_quorum and any(one.id == stage.id and misses_quorum(one, top) for one in top)
-        if not missed and not is_dead_end(stage.ref_id, top):
+        decided = any(one.id == stage.id and (misses_quorum(one, top) or is_left_behind(one, top)) for one in top)
+        if not decided and not is_dead_end(stage.ref_id, top):
             return
         logger.info("Stage %s (%s) waits for a stage that cannot start any more", stage.name, stage.id)
         self.push_marked(

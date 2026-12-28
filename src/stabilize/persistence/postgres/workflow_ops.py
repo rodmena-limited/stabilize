@@ -119,7 +119,7 @@ class PostgresWorkflowOpsMixin:
         """Ids of the stages of *execution_ids* with a cancel that was requested and not yet handled."""
         from stabilize.persistence.postgres.recovery_page import read_cancel_requests
 
-        with self._borrow() as conn, conn.cursor() as cur:
+        with self._reading() as conn, conn.cursor() as cur:
             return read_cancel_requests(cur, execution_ids, self.tenant)
 
     def recovery_page(self, execution_ids: list[str]) -> RecoveryPage:

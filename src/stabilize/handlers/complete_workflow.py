@@ -11,10 +11,12 @@ from typing import TYPE_CHECKING
 
 from stabilize import metrics
 from stabilize.dag.concurrency import waits_for_slot
+from stabilize.dag.edges import JUMP_BYPASS
 from stabilize.dag.held import held_by
 from stabilize.dag.milestone import is_failing
+from stabilize.dag.passes import REACHED_BEFORE, is_left_behind
 from stabilize.dag.quorum import misses_quorum
-from stabilize.dag.startable import IN_PROGRESS, by_ref_id, can_go_on, closes, fires_again
+from stabilize.dag.startable import IN_PROGRESS, by_ref_id, can_go_on, closes, fires_again, start_would_act
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.deferred_choice import fail_member, lost_choices
 from stabilize.handlers.never_started import cancel_never_started
@@ -95,6 +97,9 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
 
             if execution.status == WorkflowStatus.PAUSED and not execution.is_canceled:
                 logger.info("Execution %s is PAUSED; completion waits for unpause", execution.id)
+                return
+
+            if self._start_left_behind(execution, message):
                 return
 
             lost = [] if execution.is_canceled else lost_choices(execution.top_level_stages())
@@ -214,7 +219,7 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
 
         # All succeeded/skipped/failed_continue -> SUCCEEDED
         if all(s in CONTINUABLE_STATUSES for s in statuses):
-            if not due:
+            if not due and not closing:
                 return WorkflowStatus.SUCCEEDED
             if execution.is_canceled:
                 return WorkflowStatus.CANCELED
@@ -297,6 +302,30 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
             reason = f"N-of-M join: too few branches are left to reach the threshold of {stage.join_threshold}"
             stage.context["exception"] = {"details": {"error": reason}}
         return missed
+
+    def _start_left_behind(self, execution: Workflow, message: CompleteWorkflow) -> bool:
+        """Start each join that a jump has reset and that no branch can reach again, on those that reached it before."""
+        stages = execution.top_level_stages()
+        if execution.is_canceled or is_failing(stages):
+            return False
+        left = [stage for stage in stages if is_left_behind(stage, stages)]
+        if not left:
+            return False
+        known = by_ref_id(stages)
+        with self.repository.transaction(self.queue) as txn:
+            for stage in left:
+                logger.info("No branch can reach %s again after the jump; it starts on the earlier ones", stage.name)
+                stage.context.pop(REACHED_BEFORE)
+                if not start_would_act(stage, known):
+                    stage.context[JUMP_BYPASS] = True
+                txn.store_stage(stage)
+                txn.push_message(
+                    StartStage(
+                        execution_type=message.execution_type, execution_id=message.execution_id, stage_id=stage.id
+                    )
+                )
+            self.mark_in(txn, message, "CompleteWorkflow")
+        return True
 
     def _fire_again(self, due: list[StageExecution], message: CompleteWorkflow) -> None:
         """Send StartStage to each multi-merge stage that can fire again, or whose followers are due."""

@@ -19,6 +19,7 @@ from stabilize.dag.multi_merge import (
     is_open,
     multi_merge_candidates,
 )
+from stabilize.dag.passes import REACHED_BEFORE
 from stabilize.dag.startable import fails_at_its_gates, stands_still_at_its_gates
 from stabilize.errors import ConcurrencyError
 from stabilize.handlers.base import StabilizeHandler
@@ -420,6 +421,7 @@ class StartStageStarting(
         if parked:
             return
         jumped_to = stage.context.pop(JUMP_BYPASS, None)
+        stage.context.pop(REACHED_BEFORE, None)
 
         # WCP-9/28/29: Discriminator - mark as fired after claiming
         if stage.join_type == JoinType.DISCRIMINATOR:

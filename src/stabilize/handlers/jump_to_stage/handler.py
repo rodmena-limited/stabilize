@@ -19,6 +19,7 @@ import logging
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from stabilize.dag.multi_merge import has_passed
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.jump_to_stage.detach import (
     INSTANCE_JUMPS,
@@ -245,6 +246,7 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
             new_jump_count = jump_count + 1
             now = self.current_time_millis()
             readers = readers_outside(execution, scope)
+            arrived = {s.ref_id for s in execution.stages if s.ref_id not in scope and has_passed(s)}
 
             def reset_of(stage: StageExecution) -> Any:
                 steps: list[Any] = [
@@ -253,6 +255,7 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                         source_id=source_stage.id,
                         scope=scope,
                         readers=readers.get(stage.ref_id, set()),
+                        arrived=arrived,
                         task_registry=self.task_registry,
                     )
                 ]
@@ -370,6 +373,7 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                 passed=passed,
                 scope=scope,
                 readers=readers.get(target_stage.ref_id, set()),
+                arrived=arrived,
                 task_registry=self.task_registry,
             )
             if target_stage.ref_id == counted_on:

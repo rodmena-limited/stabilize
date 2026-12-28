@@ -83,9 +83,12 @@ def fails_beside_active_stages(workflow: Workflow, pending: PendingView) -> bool
     A stage that an operator restarted started after the failure, so it does not count.
     """
     top = workflow.top_level_stages()
-    failed_at = [s.end_time for s in top if s.status == WorkflowStatus.TERMINAL and s.end_time is not None]
-    if not failed_at or pending.has_completion(workflow.id):
+    failed = [s for s in top if s.status == WorkflowStatus.TERMINAL and s.end_time is not None]
+    if not failed or pending.has_completion(workflow.id):
         return False
+    if any(pending.has_pending_message_for_stage(s.id) for s in failed):
+        return False
+    failed_at = [s.end_time for s in failed if s.end_time is not None]
     last = max(failed_at)
     return any(
         s.status in ACTIVE and s.start_time is not None and s.start_time <= last and not pending.has_stage_end(s.id)
