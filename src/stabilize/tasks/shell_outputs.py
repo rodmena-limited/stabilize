@@ -182,7 +182,11 @@ def own_names(name: str, words: Words) -> frozenset[str]:
         return NOT_NUMBERS
     if name == "jq":
         return frozenset(("null", "true", "false"))
+    if name == "date":
+        return frozenset(("N",)) if any(word is None or "N" in word for word in words) else frozenset()
     found = options(name, words)
+    if tells_of_binary_files(name, words):
+        return frozenset(("Binary", "file", "matches", "standard", "input"))
     shown = {"head": "v", "tail": "v", "strings": "f", "grep": "HlL", "egrep": "HlL", "fgrep": "HlL", "zgrep": "HlL"}
     if name == "wc":
         return frozenset(("total",)) if len(found.others) > 1 or not found.known else frozenset()
@@ -191,6 +195,14 @@ def own_names(name: str, words: Words) -> frozenset[str]:
     ):
         return frozenset()
     return frozenset(("standard", "input"))
+
+
+def tells_of_binary_files(name: str, words: Words) -> bool:
+    """Whether ``grep`` can print a sentence with the name of a file that is not text, as it does before 3.5."""
+    if name not in ("grep", "egrep", "fgrep", "zgrep"):
+        return False
+    found = options(name, words)
+    return not found.known or set(found.letters).isdisjoint("cqlL")
 
 
 def reads_codes(name: str, words: Words) -> bool:

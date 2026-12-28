@@ -787,3 +787,84 @@ a[$(touch MARK)]	g=f; exec 3>&1 > $g; echo abc; exec >&3; abc={v}; x=$(<f); (( x
 a[$(touch MARK)]	exec 3>&1 > "$(echo f)"; echo abc; exec >&3; abc={v}; x=$(<f); (( x ))
 a[$(touch MARK)]	(exec > f; echo abc); abc={v}; x=$(<f); (( x ))
 a[$(touch MARK)]	exec 2> f; echo abc >&2; exec 2>&1; abc={v}; x=$(<f); (( x ))
+a[$(touch MARK)]	read={v}; set -- $(read --help); (( ${1%:} ))
+a[$(touch MARK)]	cd={v}; set -- $(cd --help); (( $2 ))
+a[$(touch MARK)]	printf={v}; set -- $(printf --help); (( $2 ))
+a[$(touch MARK)]	let={v}; set -- $(let --help); (( $2 ))
+a[$(touch MARK)]	shift={v}; set -- $(shift --help); (( $2 ))
+a[$(touch MARK)]	unset={v}; set -- $(unset --help); (( $2 ))
+a[$(touch MARK)]	set={v}; set -- $(set --help); (( $2 ))
+a[$(touch MARK)]	exit={v}; set -- $(exit --help); (( $2 ))
+a[$(touch MARK)]	eval={v}; set -- $(eval --help); (( $2 ))
+a[$(touch MARK)]	trap={v}; set -- $(trap --help); (( $2 ))
+a[$(touch MARK)]	declare={v}; set -- $(declare --help); (( $2 ))
+a[$(touch MARK)]	export={v}; set -- $(export --help); (( $2 ))
+a[$(touch MARK)]	wait={v}; set -- $(wait --help); (( $2 ))
+a[$(touch MARK)]	getopts={v}; set -- $(getopts --help); (( $2 ))
+a[$(touch MARK)]	mapfile={v}; set -- $(mapfile --help); (( $2 ))
+a[$(touch MARK)]	exec={v}; set -- $(exec --help); (( $2 ))
+a[$(touch MARK)]	return={v}; set -- $(return --help); (( $2 ))
+a[$(touch MARK)]	break={v}; set -- $(break --help); (( $2 ))
+a[$(touch MARK)]	disown={v}; set -- $(disown --help); (( $2 ))
+a[$(touch MARK)]	command_not_found_handle() { echo {v}; }; x=$(nosuchprogram); (( x ))
+a[$(touch MARK)]	x86_64={v}; arch() { echo 1; }; x=$(command arch); (( x ))
+a[$(touch MARK)]	x86_64={v}; x=$(arch); arch() { echo 1; }; (( x ))
+a[$(touch MARK)]	x86_64={v}; arch() { echo 1; }; unset -f arch; x=$(arch); (( x ))
+a[$(touch MARK)]	x86_64={v}; if [ a = b ]; then arch() { echo 1; }; fi; x=$(arch); (( x ))
+a[$(touch MARK)]	x86_64={v}; (arch() { echo 1; }); x=$(arch); (( x ))
+a[$(touch MARK)]	uname={v}; uname >/dev/null; for k in ${!BASH_CMDS[@]}; do (( k )); done
+a[$(touch MARK)]	mkdir -p {v}; shopt -s cdable_vars; V={v}; x=$(cd V); x=${x##*/}; (( x ))
+a[$(touch MARK)]	arch > f1; x86_64={v}; read x < f1; echo 1 > f1; (( x ))
+a[$(touch MARK)]	V={v}; shopt -so allexport; W={v}; x=$(env); x=${x#*W=}; x=${x%%$'\n'*}; (( x ))
+a[$(touch MARK)]	printf '%s\n' "echo '{v}' )" > f; x=$(. ./f 2>&1); x=${x#*echo \'}; x=${x%%\'*}; (( x ))
+a[$(touch MARK)]	trap {v} USR1; x=$(trap -P USR1); (( x ))
+a[$(touch MARK)]	x=$(type -a f 2>&1; f() { V={v}; }; type -a f); x=${x#*V=\'}; x=${x%\'*}; (( x ))
+a[$(touch MARK)]	usage={v}; x=$(jobs --help); x=${x%%:*}; jobs={v}; (( x ))
+a[$(touch MARK)]	times={v}; set -- $(times --help); (( ${1%:} ))
+a[$(touch MARK)]	i={v}; export LC_ALL=C.UTF-8; x='İ'; y=${x,,}; (( ${y:0:1} ))
+a[$(touch MARK)]	I={v}; export LC_ALL=C.UTF-8; x='ı'; y=${x^^}; (( y ))
+a[$(touch MARK)]	IV={v}; x=$(printf 'Ⅳ' | iconv -f utf-8 -t ascii//TRANSLIT); (( x ))
+a[$(touch MARK)]	i={v}; export LC_ALL=C.UTF-8; x=$'\xc4\xb0'; y=${x,,}; (( ${y:0:1} ))
+a[$(touch MARK)]	i={v}; export LC_ALL=C.UTF-8; x=$'\xc4'$'\xb0'; y=${x,,}; (( ${y:0:1} ))
+a[$(touch MARK)]	S={v}; export LC_ALL=C.UTF-8; x=$(printf '\xc5'; printf '\xbf'); y=${x^^}; (( y ))
+a[$(touch MARK)]	S={v}; export LC_ALL=C.UTF-8; x=$'\u017f'; y=${x@U}; (( y ))
+a[$(touch MARK)]	k={v}; export LC_ALL=C.UTF-8; declare -l y=$'\u212a'; (( y ))
+a[$(touch MARK)]	V={v}; set -oe allexport; W={v}; x=$(env | grep ^W=); x=${x#W=}; (( x ))
+a[$(touch MARK)]	printf 'ab_c' > f0; n=$(dd if=f0 bs=1 skip=2 count=1 2>/dev/null); echo {v}; (( n ))
+a[$(touch MARK)]	printf 'ab_c' > f0; dd if=f0 bs=1 skip=2 count=1 of=f1 2>/dev/null; n=$(< f1); echo {v}; (( n ))
+a[$(touch MARK)]	n=_; shopt -s lastpipe; echo | echo {v}; (( n ))
+a[$(touch MARK)]	n={v}; nl=$'\n'; x=${nl@Q}; x=${x:3:1}; (( x ))
+a[$(touch MARK)]	n=$(arch | cut -d 6 -f 2); echo {v}; (( n ))
+a[$(touch MARK)]	n=$(arch | grep -o '[^0-9a-z]'); echo {v}; (( n ))
+a[$(touch MARK)]	n=$(arch | tail -c 4 | head -c 1); echo {v}; (( n ))
+a[$(touch MARK)]	n=$(arch | colrm 1 3 | colrm 2); echo {v}; (( n ))
+a[$(touch MARK)]	from={v}; set -- $(/bin/kill -V); (( $2 ))
+a[$(touch MARK)]	kill={v}; set -- $(/bin/kill -h); (( $2 ))
+a[$(touch MARK)]	mkdir={v}; set -- $(/bin/mkdir -V); (( $1 ))
+a[$(touch MARK)]	Pause={v}; set -- $(/bin/sleep -h); (( $1 ))
+a[$(touch MARK)]	export LC_ALL=C.UTF-8; k={v}; x='K'; y=${x,,}; (( y ))
+a[$(touch MARK)]	export LC_ALL=C.UTF-8; k={v}; x='K'; y=${x@L}; (( y ))
+a[$(touch MARK)]	export LC_ALL=C.UTF-8; S={v}; x='ſ'; y=${x^^}; (( y ))
+a[$(touch MARK)]	export LC_ALL=C.UTF-8; S={v}; x='ſ'; y=${x@U}; (( y ))
+a[$(touch MARK)]	export LC_ALL=C.UTF-8; k={v}; declare -l y='K'; (( y ))
+a[$(touch MARK)]	export LC_ALL=C.UTF-8; S={v}; declare -u y='ſ'; (( y ))
+a[$(touch MARK)]	printf '0\0\n' > f; Binary={v}; x=$(grep 0 f); set -- $x; (( $1 ))
+a[$(touch MARK)]	printf '0\0\n' > f; matches={v}; x=$(grep 0 f); (( ${x##* } ))
+a[$(touch MARK)]	matches={v}; x=$(printf '0\0\n' | grep 0); (( ${x##* } ))
+a[$(touch MARK)]	matches={v}; x=$(printf '0\200\n' | LC_ALL=C.UTF-8 grep 0); (( ${x##* } ))
+a[$(touch MARK)]	matches={v}; for x in $(printf '0\0\n' | grep 0); do (( x )) 2> /dev/null; done
+a[$(touch MARK)]	matches={v}; for x in $(printf '0\0\n' | egrep 0); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(printf '0\0\n' | fgrep 0); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(printf '0\0\n' | zgrep 0); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(printf '0\0\n' | grep -n 0); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(printf '0\0\n' | grep -v 1); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(printf '0\0\n' | grep -o '[0-9]*'); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(printf '0\0\n' | grep -oE '[0-9]+'); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(printf '0\200\n' | grep -oE '[0-9]+'); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	printf '0\0\n' > f; matches={v}; for x in $(grep -oE '[0-9]+' f); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(head -c 100 /dev/urandom | grep -oE '[0-9]+'); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(head -c 2000 /bin/ls | grep -oE '[0-9]+'); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; for x in $(grep -oE '[0-9]+' /bin/ls); do let "$x"; done 2> /dev/null
+a[$(touch MARK)]	matches={v}; n=$(grep -oE '[0-9]+' /bin/ls); n=${n##* }; (( n ))
+a[$(touch MARK)]	echo 'def f: "'{v}'";' > f.jq; x=$(jq -nr 'include "./f"; f'); let "$x"
+a[$(touch MARK)]	echo 'def f: "'{v}'";' > f.jq; x=$(jq -nr 'import "./f" as g; g::f'); let "$x"

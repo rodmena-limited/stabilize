@@ -33,6 +33,7 @@ from stabilize.tasks.shell_outputs import (
     prints_digits,
     prints_field,
     reads_codes,
+    tells_of_binary_files,
     writes_files,
 )
 from stabilize.tasks.shell_parts import PROCESS
@@ -45,7 +46,8 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 _REACHES_MORE = re.compile(
-    r"ENVIRON|PROCINFO|SYMTAB|FUNCTAB|\bARG[VC]|getline|system|FILENAME|\benv\b|\$ENV|\$__|input|print[\s\S]*[|>]"
+    r"ENVIRON|PROCINFO|SYMTAB|FUNCTAB|\bARG[VC]|getline|system|FILENAME|\benv\b|\$ENV|\$__|input"
+    r"|\bimport\b|\binclude\b|modulemeta|print[\s\S]*[|>]"
 )
 _PLACES = ("/bin/", "/usr/bin/", "/usr/local/bin/", "/sbin/", "/usr/sbin/", "/opt/homebrew/bin/")
 _CAN_BE_WRITTEN = re.compile(r"\A(?![/" + LOADED + r"])|\A[/.]*(?:tmp|var/tmp|dev|proc)\b|\.\.")
@@ -74,7 +76,6 @@ _WHOLE = ("cat", "tee", "tac", "head", "tail", "sort", "uniq", "nl", "sponge", "
           "column", "cut")  # fmt: skip
 _EDITORS = ("sed", "gsed", "tr", "awk", "gawk", "mawk", "nawk", "rev", "fold", "fmt", "paste", "expand", "unexpand",
             "join", "comm", "strings", "jq", "wc")  # fmt: skip
-_CUTS = re.compile(rf"env|printenv|dd|split|csplit|od|xxd|hexdump|hd|cmp|dc|bc|numfmt|busybox|toybox|{CODES.pattern}")
 _PRINTS_MORE = ("awk", "gawk", "mawk", "nawk", "jq", "strings")
 _INSERTS = {"nl": "sd", "column": "o", "cut": "O"}
 _OF_WORDS = frozenset((
@@ -83,9 +84,11 @@ _OF_WORDS = frozenset((
     "pidof", "pgrep", "stat", "printf", "echo", "test", "[", "mkdir", "rmdir", "rm", "chmod", "chown", "sync",
 ))  # fmt: skip
 _TELLS_NAMES = ("grep", "egrep", "fgrep", "head", "tail", "strings", "zcat")
-_NO_OUTPUT = frozenset(
-    ("mkdir", "rmdir", "rm", "chmod", "chown", "sleep", "kill", "sync", "true", "false", "test", "[")
-)
+_SILENT_OPTIONS = {
+    "mkdir": r"-[pm]+[0-7]*", "rmdir": "-p", "rm": "-[rRfdiI]+", "chmod": r"-[Rf]+|-[rwxst]+", "chown": "-[Rhf]+",
+    "sleep": "(?!)", "sync": "-[df]", "kill": r"-\d+|-(?:SIG)?[A-Z][A-Z\d]+|-s", "true": "(?!)", "false": "(?!)",
+    "test": r"-\w+", "[": r"-\w+",
+}  # fmt: skip
 _COPIES = frozenset(("cp", "mv", "ln", "install", "dd", "rsync", "split", "patch"))
 _SHOWS_PROCESSES = frozenset((
     "ps", "pstree", "top", "htop", "btop", "atop", "glances", "procs", "lsof", "lsns", "fuser", "w", "systemctl",
@@ -135,6 +138,8 @@ class Programs(Starters):
         started, shown = self.started(arguments, given), self.shown(arguments)
         if own_names(base, shown):
             started = either(started, Held(names=own_names(base, shown)))
+        if tells_of_binary_files(base, shown):
+            started = either(started, *(arguments[at].held for at in options(base, shown).others))
         if prints_digits(base, shown):
             if writes_files(base, shown):
                 self.unknown(name, arguments, words, given)
@@ -203,8 +208,9 @@ class Programs(Starters):
         held = together(*(one.held for one in arguments))
         if name in ("mkdir", "mktemp"):
             self.name_file(held)
-        if name in _NO_OUTPUT:
-            tells = any(re.match(r"-[a-zA-Z]*[vclL]|--|" + ANY, text) for one in arguments for text in one.texts)
+        if name in _SILENT_OPTIONS:
+            can_be_option = [text for one in arguments for text in one.texts if text.startswith(("-", ANY))]
+            tells = not all(text == "--" or re.fullmatch(_SILENT_OPTIONS[name], text) for text in can_be_option)
             return edited(either(held, self.file_names(), OPEN)) if tells else NOTHING
         if name in _OF_WORDS:
             if name == "pgrep" and not prints_digits(name, self.shown(arguments)):
@@ -284,7 +290,7 @@ class Programs(Starters):
             or (name in ("head", "tail") and "c" in letters)
         )
         if cuts or name in ("nl", "column"):
-            held = held._replace(names=ALL_NAMES if held.names else held.names)
+            held = held._replace(names=ALL_NAMES if held.names or held.open else held.names)
         if name in ("nl", "column") or (not found.certain and name not in _ONE_LINE and not is_grep):
             held = either(edited(held), inserted(name, words))
         return held
@@ -362,10 +368,7 @@ class Programs(Starters):
         self.mark(*(f"made {listed}" for text in texts for listed in _NAMES_LISTED.findall(text)))
         places = [match[1] for text in texts if is_known(text) and (match := _PLACE.match(text))]
         self.mark(*(f"enters {place}" for place in places))
-        names = held.names | extra.names | self.file_names().names
-        if _CUTS.fullmatch(name.rpartition("/")[2]) or (given != OPEN and given.names):
-            names = ALL_NAMES
-            self.store(Held(open=True, names=ALL_NAMES))
+        names = ALL_NAMES if given.names else held.names | extra.names | self.file_names().names | {"_"}
         made = bool(given.names) or CODES.fullmatch(name) is not None
         made = made or any(word and " " in word and evaluates(word) for word in words)
         if not held.keys:

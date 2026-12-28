@@ -7,6 +7,7 @@ prompts, and words that can be a builtin which evaluates them.
 from __future__ import annotations
 
 import re
+import shutil
 from typing import TYPE_CHECKING
 
 from stabilize.tasks.shell_builtins import BUILTINS, FOREIGN, SPECIAL, UNKNOWN
@@ -28,7 +29,7 @@ from stabilize.tasks.shell_parts import (
     Word,
     constant,
 )
-from stabilize.tasks.shell_spelled import LATEST
+from stabilize.tasks.shell_spelled import LATEST, PATH
 from stabilize.tasks.shell_syntax import DECLARING
 from stabilize.tasks.shell_texts import OPENED, OWN_FILES, side_by_side
 
@@ -40,6 +41,7 @@ _HANDLER = "command_not_found_handle"
 _LOOPS = ("while", "until", "for", "for ((")
 _CAPTURES_DIGITS = re.compile(r"[^()]*(?:\((?:\[0-9\]|\[\[:digit:\]\])[+*]?\)[^()]*)+")
 _MOST_ROUNDS = 40
+_WITHOUT_HELP = ("echo", "test", "[", ":", "true", "false")
 
 
 class Flow(Codes):
@@ -54,6 +56,7 @@ class Flow(Codes):
         for self.round in range(1, _MOST_ROUNDS + 1):
             self.changed, self.exposed, self.time = False, [], 0
             self.settled, self.certain = self.environment.keys().isdisjoint(UNSETTLING), set()
+            self.recent, self.defined = (OPEN,), set()
             self.run(script, OPEN)
             if not self.changed:
                 return list(dict.fromkeys(self.exposed))
@@ -68,7 +71,10 @@ class Flow(Codes):
                 self.time += 1
             if pipeline.background:
                 self.mark("unordered")
+            before = self.recent
             output, error = self.pipeline(pipeline, given)
+            if pipeline.joint in ("&&", "||") or len(pipeline.commands) > 1:
+                self.recent = before if before == self.recent else None
             outputs.append(output)
             errors.append(error)
             if script is self.main:
@@ -78,7 +84,9 @@ class Flow(Codes):
 
     def settle(self, pipeline: Pipeline) -> None:
         """Remember the variables that the command has surely set, as long as it is sure to go on."""
-        functions = self.functions()
+        command, functions = pipeline.commands[0], self.functions()
+        if command.kind == "function" and pipeline.joint not in ("&&", "||"):
+            self.defined.add(command.name)
         self.settled = self.settled and all(is_harmless(one, functions) for one in pipeline.commands)
         if self.settled:
             self.certain.update(sets(pipeline))
@@ -97,7 +105,7 @@ class Flow(Codes):
         return flow, together(*errors)
 
     def command(self, command: Command, given: Held) -> tuple[Held, Held]:
-        outer = self.input
+        outer, said, self.said = self.input, self.said, NOTHING
         self.input = either(given, self.descriptor() if "input" in self.marks else NOTHING)
         given = self.redirected_input(command.redirects, self.input)
         if any(one.operator.startswith("<") for one in command.redirects) and self.is_exec(command):
@@ -117,39 +125,43 @@ class Flow(Codes):
             if not self.marks.isdisjoint(("traces", "named any", "loaded own")):
                 self.mark("descriptors")
                 self.store(self.anything(), (OPENED,))
-        files = [self.held(one.word) for one in command.redirects if not one.operator.startswith("<<")]
+        files = [self.said, *(self.held(one.word) for one in command.redirects if not one.operator.startswith("<<"))]
         files += [self.pieces.get(one, NOTHING) for one in ("own name", "message")]
         files.append(self.variables.get("TIMEFORMAT", NOTHING))
         refused = either(edited(together(*files)), OPEN)
         output, error = self.redirected_output(command, output, either(error, refused))
-        self.input = outer
+        self.input, self.said = outer, said
         return output, either(error, refused)
 
     def compound(self, command: Command, given: Held) -> tuple[Held, Held]:
-        kind, fixed = command.kind, self.fixed
+        kind, fixed, recent = command.kind, self.fixed, self.recent
         if kind == "((":
-            self.expose(self.held(command.words[0]))
+            self.said = self.held(command.words[0])
+            self.expose(self.said)
             return NOTHING, NOTHING
         if kind == "[[":
             self.test(command.words)
             return NOTHING, NOTHING
         if kind in _LOOPS:
-            self.fixed = True
+            self.fixed, self.recent = True, None
         if kind == "for ((":
-            self.expose(self.held(command.words[0]))
+            self.said = self.held(command.words[0])
+            self.expose(self.said)
         elif kind == "for":
             for found in self.arguments(command.words):
                 for one in found:
                     self.assign(command.name, one.held, one.texts)
+                    self.said = either(self.said, one.held)
         elif kind == "case":
-            for word in command.words:
-                self.held(word)
+            self.said = either(*(self.held(word) for word in command.words))
         outputs, errors = [], []
-        for script in command.scripts:
+        for number, script in enumerate(command.scripts):
+            self.recent = None if number > 1 or (number and kind != "if") else self.recent
             output, error = self.run(script, given)
             outputs.append(edited(output) if kind in _LOOPS else output)
             errors.append(error)
         self.fixed = fixed
+        self.recent = recent if kind == "(" else self.recent if kind == "{" else None
         return side_by_side(outputs), side_by_side(errors)
 
     def test(self, words: Sequence[Word]) -> None:
@@ -157,6 +169,7 @@ class Flow(Codes):
         texts = [next(iter(found)) if len(found := self.spell(word)) == 1 else ANY for word in words]
         for number, (word, text) in enumerate(zip(words, texts, strict=True)):
             held = self.held(word)
+            self.said = either(self.said, held)
             before = texts[number - 1] if number else ""
             behind = texts[number + 1] if number + 1 < len(texts) else ""
             if _COMPARES.fullmatch(before) or _COMPARES.fullmatch(behind):
@@ -174,18 +187,20 @@ class Flow(Codes):
         self.mark(f"function {name}")
         if "all exported" in self.marks:
             self.grow(self.pieces, "exported", self.anything())
-        state = self.anytime, self.function, self.fixed
-        self.anytime, self.function, self.fixed = True, name, True
+        state = self.anytime, self.function, self.fixed, self.recent
+        self.anytime, self.function, self.fixed, self.recent = True, name, True, None
         output, error = self.run(command.scripts[0], self.pieces.get(f"input {name}", OPEN))
         self.grow(self.pieces, f"output {name}", output)
         self.grow(self.pieces, f"errors {name}", error)
-        self.anytime, self.function, self.fixed = state
+        self.said = either(output, error)
+        self.anytime, self.function, self.fixed, self.recent = state
 
     def redirected_input(self, redirects: Sequence[Redirect], given: Held) -> Held:
         for redirect in redirects:
             operator, text = redirect.operator, constant(redirect.word)
             if operator in ("<<<", "<<", "<<-"):
                 held = self.held(redirect.word)
+                self.said = either(self.said, held)
                 self.remember(redirect.word)
             elif operator in ("<", "<>"):
                 is_process = any(part.kind == PROCESS for part in redirect.word)
@@ -264,6 +279,7 @@ class Flow(Codes):
         for one in command.assignments:
             self.set(one.name, one.key, one.word, more=one.more, exported=not alone)
         if alone:
+            self.recent = ()
             reads = not command.assignments and any(one.operator.startswith("<") for one in command.redirects)
             return given if reads else NOTHING, NOTHING
         name = self.spell(command.words[0])
@@ -272,7 +288,9 @@ class Flow(Codes):
             for word in words:
                 self.declare(command.words[1:], exported=word.text == "export")
             if len(words) == len(name):
-                return self.printed_variables([Argument(self.spell(word)) for word in command.words[1:2]]), NOTHING
+                self.recent = None
+                self.keep_last(self.said, *(self.held(word) for word in command.words[1:] if word[0].kind != LIST))
+                return self.printed_variables([self.declared(word) for word in command.words[1:]]), NOTHING
         elif any(part.kind == LIST for word in command.words for part in word):
             raise UnreadableError("a list for a command")
         if [part.kind for part in command.words[0]] == [CODE] and is_value(self.held(command.words[0])):
@@ -280,17 +298,27 @@ class Flow(Codes):
             return self.unknown(
                 "", [Argument(frozenset({ANY}), self.held(word)) for word in command.words], [], given
             ), given
-        outputs, errors = [], []
+        outputs, errors, latest = [], [], []
         for arguments in self.arguments(command.words):
             self.step()
             output, error = self.call(arguments, given)
             outputs.append(output)
             errors.append(error)
-            for given_word in arguments:
-                if given_word.held not in self.last:
-                    self.last[given_word.held] = None
-                    self.changed = True
+            latest += [one.held for one in arguments[-1:]]
+            self.keep_last(*(one.held for one in arguments))
+        self.recent = tuple(latest)
         return either(*outputs), either(*errors)
+
+    def keep_last(self, *words: Held) -> None:
+        """Remember what the words of a command hold, because ``$_`` can be one of them later."""
+        for held in words:
+            if held not in self.last:
+                self.last[held] = None
+                self.changed = True
+
+    def declared(self, word: Word) -> Argument:
+        """A word of a declaration. A list stands behind the name of its variable."""
+        return Argument(frozenset({word[0].text}) if word[0].kind == LIST else self.spell(word))
 
     def set(self, name: str, index: Word | None, word: Word, *, more: bool = False, exported: bool = False) -> None:
         """The assignment ``name=word`` or ``name[index]=word``."""
@@ -307,11 +335,13 @@ class Flow(Codes):
                 self.time += 1
             found = self.arguments([item for item in word[0].items if not self.keyed_item(name, item)])
             for arguments in found:
+                self.said = either(self.said, *(one.held for one in arguments))
                 self.assign(name, either(*(one.held for one in arguments)), frozenset({ANY}), listed=True)
                 self.add_key(name, either(*(one.held for one in arguments)) if "keys" in self.marks else NOTHING)
                 self.remember_list(name, arguments, more=more)
             return
         held = self.held(word)
+        self.said = either(self.said, held)
         self.remember(word)
         if exported:
             self.grow(self.pieces, "exported", held)
@@ -322,10 +352,12 @@ class Flow(Codes):
         part = item[0]
         if part.kind != LIST:
             return False
-        self.expose(self.held(part.key or ()))
-        self.add_key(name, self.held(part.key or ()))
+        key, held = self.held(part.key or ()), self.held(part.word)
+        self.said = either(self.said, key, held)
+        self.expose(key)
+        self.add_key(name, key)
         self.lists.setdefault(name, {})
-        self.assign(name, self.held(part.word), frozenset({ANY}))
+        self.assign(name, held, frozenset({ANY}))
         return True
 
     def remember_list(self, name: str, arguments: tuple[Argument, ...], *, more: bool) -> None:
@@ -391,7 +423,7 @@ class Flow(Codes):
             self.pass_arguments(name, arguments)
             self.grow(self.pieces, f"input {name}", given)
             found.append((self.pieces.get(f"output {name}", NOTHING), self.pieces.get(f"errors {name}", NOTHING)))
-            if name not in BUILTINS:
+            if name not in BUILTINS and not self.can_be_program(name):
                 return found[0]
         if f"BASH_FUNC_{name}%%" in self.environment:
             raise UnreadableError("a function from the environment")
@@ -399,13 +431,28 @@ class Flow(Codes):
             raise UnreadableError(f"the builtin {name}")
         builtin: Callable[..., Held] | None = BUILTINS.get(name)
         if not builtin and f"function {_HANDLER}" in self.marks:
-            self.named(_HANDLER, (argument(name), *arguments), given)
+            found.append(self.named(_HANDLER, (argument(name), *arguments), given))
         output = builtin(self, arguments, given) if builtin else self.program(name, arguments, given)
+        if (
+            builtin
+            and name not in _WITHOUT_HELP
+            and any(can_be(text, "--help") for one in arguments for text in one.texts)
+        ):
+            output = either(output, OPEN)
         if self.foreign and builtin and name not in ("echo", ":", "true", "false", "cd", "pwd"):
             self.expose_in_foreign(name, arguments)
         told = output if builtin else either(output, self.pieces.get("exported", NOTHING))
         found.append((output, edited(told) if told.keys else NOTHING))
         return either(*(one for one, _ in found)), either(*(one for _, one in found))
+
+    def can_be_program(self, name: str) -> bool:
+        """Whether the name of a function can start a program: before the function is there, or behind ``command``."""
+        is_function = name in self.defined and not self.anytime and f"unset {name}" not in self.marks
+        if is_function and not self.past_functions:
+            return False
+        if name not in self.found:
+            self.found[name] = shutil.which(name, path=self.environment.get("PATH", PATH)) is not None
+        return self.found[name] or self.is_own(name)
 
     def expose_in_foreign(self, name: str, arguments: tuple[Argument, ...]) -> None:
         """Another shell can evaluate the words of its builtins, except the texts that ``printf`` only prints."""

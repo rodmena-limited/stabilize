@@ -247,8 +247,8 @@ def test_a_shell_whose_words_are_not_known_refuses_every_hidden_command(tmp_path
         assert result.status is S.TERMINAL and "was not run" in error, error
     refused, error = run("echo {v}", tmp_path, "zsh", v="it's $5; `x`")
     assert refused.status is S.TERMINAL and "only to sh, bash and dash" in error, error
-    plain, error = run("n=$((1+1)); echo $n {v}", tmp_path, "zsh", v="it's $5; [x] \\ & \"y\"")
-    assert (plain.outputs or {}).get("stdout") == "2 it's $5; [x] \\ & \"y\"", error
+    plain, error = run("n=$((1+1)); echo $n {v}", tmp_path, "zsh", v='it\'s $5; [x] \\ & "y"')
+    assert (plain.outputs or {}).get("stdout") == '2 it\'s $5; [x] \\ & "y"', error
 
 
 def test_a_program_that_reads_quotes_in_its_own_way_takes_plain_values_only(tmp_path: Path) -> None:

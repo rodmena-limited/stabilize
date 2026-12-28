@@ -1413,7 +1413,7 @@ a[$(touch MARK)]	s={v}; x=$(times); (( ${x##*0} ))
 a[$(touch MARK)]	A={v}; x=$(printf '\001' | cat -v); (( ${x#^} ))
 a[$(touch MARK)]	Linux={v}; read -r x < /proc/sys/kernel/ostype; (( x ))
 a[$(touch MARK)]	Linux={v}; x=$(cat /proc/sys/kernel/ostype); (( x ))
-a[$(touch MARK)]	tmp={v}; d=$(pwd); d=${d#/}; (( ${d%%/*} ))
+a[$(touch MARK)]	usr={v}; d=$(cd /usr; pwd); d=${d#/}; (( ${d%%/*} ))
 a[$(touch MARK)]	x86_64={v}; (( HOSTTYPE ))
 a[$(touch MARK)]	x86_64={v}; x=$HOSTTYPE; (( x ))
 a[$(touch MARK)]	linux={v}; x=${OSTYPE%%-*}; (( x ))
@@ -1639,3 +1639,71 @@ a[$(touch MARK)]	infinf={v}; x=$(printf '%.0f' inf inf); (( x ))
 a[$(touch MARK)]	ainf={v}; x=$(printf 'a%f' inf); (( x ))
 a[$(touch MARK)]	exec 3>&1 > f; printf a; echo 0; exec >&3; a0={v}; x=$(<f); (( x ))
 a[$(touch MARK)]	a={v}; x=$(printf '\x61' 1 2); (( x ))
+a[$(touch MARK)]	f() { V={v}; }; x=$(command -V f); x=${x#*V=\'}; x=${x%\'*}; (( x ))
+a[$(touch MARK)]	f() { V={v}; }; x=$(command -Vp f); x=${x#*V=\'}; x=${x%\'*}; (( x ))
+a[$(touch MARK)]	echo V > f0; V={v}; read x < f0; (( x ))
+a[$(touch MARK)]	allexport={v}; set -- $(set -oe); (( $1 ))
+a[$(touch MARK)]	export V={v}; e=; x=$(export $e | grep V=); x=${x#*V=\"}; x=${x%\"}; x=${x//\\/}; (( x ))
+a[$(touch MARK)]	SIGHUP={v}; set -- $(trap -lp); (( $2 ))
+a[$(touch MARK)]	SIGHUP={v}; set -- $(trap -l); (( ${2} ))
+a[$(touch MARK)]	COLUMNS=V; V={v}; (( COLUMNS ))
+a[$(touch MARK)]	K={v}; x=$(printf '%d' 1; printf '\x4b'); (( ${x:1} ))
+a[$(touch MARK)]	f() { V={v}; }; x=$(f; type -a f); x=${x#*V=\'}; x=${x%\'*}; (( x ))
+a[$(touch MARK)]	set={v}; allexport={v}; set -- $(set -oe pipefail -o); (( $1 ))
+a[$(touch MARK)]	V={v}; x=$(export -- | grep ' V='); x=$(export -p; declare --); x=${x##*$'\n'V=\'}; x=${x%%\'*}; (( x ))
+a[$(touch MARK)]	l={v}; mkdir _l; x=$(cd _l && dirs -l +0); x=${x: -1}; (( x ))
+a[$(touch MARK)]	V={v}; cat > lib <<< 'n=V'; . ./lib; (( n ))
+a[$(touch MARK)]	echo $'\x5f' > f0; n=$(cut -c1 f0); echo {v}; (( n ))
+a[$(touch MARK)]	printf 'ab_c' > f0; read -N 2 n < f0; { read -N 2 n; read -N 1 n; } < f0; : {v}; (( n ))
+a[$(touch MARK)]	n=$(printf 'ab_c' | head -c 3 | tail -c 1); if true; then echo {v}; fi; (( n ))
+a[$(touch MARK)]	n=_; for i in 1 2; do (( i == 1 || n )); echo {v}; done
+a[$(touch MARK)]	n=_; f() { (( n )); }; : {v}; f
+a[$(touch MARK)]	n=_; true {v} && n=_ && (( n )); true {v} || n=1; (( n ))
+a[$(touch MARK)]	n=_; trap ': {v}' DEBUG; (( n ))
+a[$(touch MARK)]	n=_; : {v}; x=$(( n ))
+a[$(touch MARK)]	n=_; : {v}; echo $(echo $(( n )))
+a[$(touch MARK)]	n=_; case 1 in 1) : {v};; esac; (( n ))
+a[$(touch MARK)]	n=_; { : {v}; }; (( n ))
+a[$(touch MARK)]	n=_; if : {v}; then (( n )); fi
+a[$(touch MARK)]	n=_; while : {v}; do (( n )); break; done
+a[$(touch MARK)]	n=_; eval ': {v}'; (( n )); eval : {v}; (( n ))
+V=a[$(touch MARK)]	n=_; export V={v}; (( n ))
+a[$(touch MARK)]	n=_; declare V={v}; (( n )); : "$V"; (( n ))
+a[$(touch MARK)]	V={v}; x=$(declare -- | grep '^V='); x=${x#V=}; x=${x#\'}; x=${x%\'}; (( x ))
+a[$(touch MARK)]	V={v}; x=$(typeset -- | grep '^V='); x=${x#V=}; x=${x#\'}; x=${x%\'}; (( x ))
+a[$(touch MARK)]	declare={v}; set -- $(declare -i); (( $1 ))
+a[$(touch MARK)]	declare={v}; set -- $(declare -x); (( $1 ))
+a[$(touch MARK)]	declare={v}; set -- $(declare -a); (( $1 ))
+a[$(touch MARK)]	declare={v}; set -- $(readonly --); (( $1 ))
+a[$(touch MARK)]	declare={v}; set -- $(export --); (( $1 ))
+a[$(touch MARK)]	allexport={v}; set -- $(set -eo); (( $1 ))
+a[$(touch MARK)]	set={v}; set -- $(set +eo); (( $1 ))
+a[$(touch MARK)]	n={v}; x=$(printf '%q' $'\n'); x=${x:3:1}; (( x ))
+a[$(touch MARK)]	a={v}; x=$(printf '%q' $'\a'); x=${x:3:1}; (( x ))
+a[$(touch MARK)]	declare={v}; a=(1); y=${a@A}; set -- $y; (( $1 ))
+a[$(touch MARK)]	n={v}; a=($'\n'); set -- ${a[@]@K}; x=$2; (( ${x:3:1} ))
+a[$(touch MARK)]	n=_; export V={v}; (( n ))
+V=a[$(touch MARK)]	n=_; export {v}; (( n ))
+a[$(touch MARK)]	n=_; readonly V={v}; (( n ))
+a[$(touch MARK)]	n=_; f() { local V={v}; (( n )); }; f
+a[$(touch MARK)]	n=_; export A=1 V={v}; (( $_ ))
+a[$(touch MARK)]	n=_; command export V={v}; (( n ))
+a[$(touch MARK)]	n=_; builtin export V={v}; (( n ))
+a[$(touch MARK)]	W={v}; n=_; export V="$W"; (( n ))
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; x=$(dirs); let "${x##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; x=$(dirs -p); let "${x##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; let "${DIRSTACK##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; x=~+; let "${x##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; cd ..; x=~-; let "${x##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; cd ..; let "${OLDPWD##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; x=$(cd ..; cd -); let "${x##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; bash -c 'let "${PWD##*/}"'
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd l; env -i /bin/bash -c 'let "${PWD##*/}"'
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; x=$(/bin/pwd); let "${x##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd l; x=$(readlink -f .); let "${x##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd l; x=$(readlink /proc/self/cwd); let "${x##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; set -P; cd l; let "${PWD##*/}"
+a[$(touch MARK)]	mkdir d; cd d; mv ../d ../{v}; x=$(pwd -P); let "${x##*/}"
+a[$(touch MARK)]	mkdir d; cd d; mv ../d ../{v}; cd -P .; let "${PWD##*/}"
+a[$(touch MARK)]	mkdir d; cd d; mv ../d ../{v}; x=$(env -u PWD /bin/pwd); let "${x##*/}"
+a[$(touch MARK)]	mkdir {v}; ln -s {v} l; cd -P l; shopt -u promptvars; PS1='\W'; x=${PS1@P}; let "$x"

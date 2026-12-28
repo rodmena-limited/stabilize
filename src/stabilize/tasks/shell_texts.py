@@ -93,15 +93,19 @@ class Texts(Spelled):
         held = self.own_variable(self.references.get(name, name))
         return either(held, loaded) if loaded.keys and name not in NUMBERS else held
 
+    def latest(self) -> Iterable[Held]:
+        """What ``$_`` can hold: the last word of the command before, or of any command where the order is not known."""
+        return self.last if self.recent is None or "unordered" in self.marks else self.recent
+
     def own_variable(self, name: str) -> Held:
         if POSITIONAL.fullmatch(name):
             return self.positional(name)
         if name == "_":
-            return either(OPEN, *self.last)
+            return either(OPEN, *self.latest())
         if name in SHOWS_ALL:
             return self.anything()
         if name in NUMBERS and name not in self.variables:
-            return NOTHING
+            return of_text(self.environment.get(name, ""))
         is_open = "loaded" in self.marks and name not in self.variables and name not in self.environment
         found = OPEN if is_open or SET_BY_SHELL.fullmatch(name) else NOTHING
         return either(found, self.variables.get(name, NOTHING), of_text(self.environment.get(name, "")))
@@ -137,7 +141,7 @@ class Texts(Spelled):
             for name in names:
                 if name not in seen:
                     seen.add(name)
-                    waiting += self.last if name == "_" else [self.variable(name)]
+                    waiting += self.latest() if name == "_" else [self.variable(name)]
 
     def expose_name(self, argument: Argument, given: Held | None = None) -> list[str]:
         """The names of variables that *argument* can be. The subscript of an element is evaluated.
@@ -207,11 +211,10 @@ class Texts(Spelled):
             return either(self.input, self.file(others)) if others else self.input
         if any(OWN_PROCESS.search(text) for text in texts):
             return self.anything()
+        elsewhere = OPEN if "moves" not in self.marks else OPEN._replace(names=frozenset("_"))
         if not self.can_be_written(texts):
-            return OPEN
-        is_written = all(f"file {text}" in self.marks for text in texts)
-        held = self.stored(texts)
-        return held if is_written else either(held, OPEN)
+            return elsewhere
+        return either(self.stored(texts), elsewhere)
 
     def opened(self) -> Held:
         """What the command writes to descriptors such as 3, which can lead to any output."""
@@ -341,7 +344,8 @@ class Texts(Spelled):
     def taken_apart(self, held: Held) -> Held:
         """*held* when the shell splits it into words. Blanks leave each name in it as it is."""
         found = edited(held)
-        return found if self.separators() else found._replace(names=held.names, made=held.made)
+        is_split = self.separators() or not self.marks.isdisjoint(("loaded", "loaded own"))
+        return found if is_split else found._replace(names=held.names, made=held.made)
 
     @staticmethod
     def make_a_name(left: tuple[Part, Held], right: tuple[Part, Held]) -> bool:
@@ -370,8 +374,9 @@ class Texts(Spelled):
         if part.kind == PROCESS:
             self.mark("unordered")
         captured, self.captured = self.captured, True
+        recent = self.recent
         output, _ = self.run(part.script, given)
-        self.captured = captured
+        self.captured, self.recent = captured, recent
         return output
 
     def parameter(self, part: Part) -> Held:
@@ -385,6 +390,8 @@ class Texts(Spelled):
         if operator == "names":
             return Held(open=True, names=ALL_NAMES)
         if operator == "keys":
+            if part.text in SHOWS_ALL:
+                return self.anything()
             return self.keys(part.text) if self.has_text_keys() else NOTHING
         if operator == "indirect":
             return self.indirect(part.text, held)
@@ -460,4 +467,4 @@ class Texts(Spelled):
             self.prompt(held, texts)
         if how in "PE":
             return decoded(held)
-        return edited(either(held, OPEN if how == "a" else NOTHING, Held(signs=ANY_SIGN) if how in "QAKk" else NOTHING))
+        return edited(held if how in "ULu" else either(held, OPEN, Held(signs=ANY_SIGN) if how != "a" else NOTHING))

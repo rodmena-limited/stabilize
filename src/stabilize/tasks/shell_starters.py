@@ -46,7 +46,7 @@ class Starters(Shells):
         if len(one.texts) == 1 and not next(iter(one.texts)).startswith(ANY):
             return next(iter(one.texts))
         own = [text for text in one.texts if not text.startswith(ANY)]
-        from_elsewhere = not one.held.keys and not one.held.names
+        from_elsewhere = not one.held.keys and one.held.names <= {"_"}
         can_be_option = any(text.startswith("-") for text in (*own, *texts))
         return None if can_be_option or not (texts or from_elsewhere or len(own) == len(one.texts)) else ANY
 

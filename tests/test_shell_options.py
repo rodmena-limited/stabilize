@@ -109,7 +109,7 @@ def test_a_program_that_writes_a_file_by_an_option_is_known(name: str, words: li
         ("head", ["-n", "1", "f"], set()),
         ("head", ["-v", "f"], {"standard", "input"}),
         ("grep", ["-c", "x", "f"], set()),
-        ("grep", ["-H", "x"], {"standard", "input"}),
+        ("grep", ["-H", "x"], {"Binary", "file", "matches", "standard", "input"}),
         ("seq", ["1", "3"], {"nan", "inf", "NAN", "INF"}),
         ("jq", [".x"], {"null", "true", "false"}),
     ],

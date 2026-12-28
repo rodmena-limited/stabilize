@@ -100,7 +100,9 @@ program such as ``uname``, ``jq`` or ``cat``, and of a variable that the shell s
 shell evaluates such a text, the task counts each variable of the command as evaluated. The command
 ``msg={value}; n=$(cat count.txt); echo $((n + 1)) "$msg"`` therefore refuses a value with a command substitution, and
 ``env`` is the way to pass it. Without a variable, as in ``n=$(cat count.txt); echo $((n + 1)) {value}``, any value
-passes. The output of a program that prints only digits, such as ``wc -l < file`` or ``date +%s``, names nothing.
+passes. The output of a program that the task does not know, and a text that the command cuts, can also be the name
+``_``, which holds the last word of the command before. After ``echo {value}`` such a text is refused too. The output of
+a program that prints only digits, such as ``wc -l < file`` or ``date +%s``, names nothing.
 
 Words, sentences and dates pass. A value that stays out of evaluated text may hold
 anything: ``n=$((n + 1)); echo "$n: {value}"`` takes any text, and so do ``bash -c 'echo "$1"' _ {value}`` and a

@@ -22,6 +22,7 @@ DIGIT = "0"
 EVERY = "*"
 ANY_SIGN = frozenset(SIGNS + BREAKS + DIGIT)
 ALL_NAMES = frozenset({EVERY})
+OTHER_LETTERS = "\ue020"
 _NAME = re.compile(r"[A-Za-z_]\w*", re.ASCII)
 _LETTERS = re.compile(r"\w+", re.ASCII)
 _LONGEST, _MOST, SHORT = 50_000, 60, 6
@@ -66,13 +67,19 @@ NOTHING = Held()
 OPEN = Held(open=True)
 
 
+def names_in(text: str) -> frozenset[str]:
+    """The names in *text*, and those that it has in small or capital letters: the sign for kelvin becomes a ``k``."""
+    forms = [text] if text.isascii() else [text, text.lower(), text.upper(), unicodedata.normalize("NFKC", text)]
+    return frozenset(name for form in forms for name in _NAME.findall(form))
+
+
 def of_text(text: str) -> Held:
     signs = frozenset(char for char in SIGNS + BREAKS if char in text)
     if any(char.isdigit() for char in text):
         signs |= {DIGIT}
     if len(text) > _LONGEST:
         return Held(signs=signs, open=True, names=ALL_NAMES)
-    return Held(signs=signs, names=frozenset(_NAME.findall(text)))
+    return Held(signs=signs, names=names_in(text) | (frozenset() if text.isascii() else {OTHER_LETTERS}))
 
 
 def either(*held: Held) -> Held:
@@ -171,11 +178,11 @@ def risky_names(environment: Mapping[str, str]) -> frozenset[str]:
 
 
 def names_one(text: str, risky: Collection[str]) -> bool:
-    return not set(_NAME.findall(text)).isdisjoint(risky)
+    return not names_in(text).isdisjoint(risky)
 
 
 def _is_part(value: str, risky: frozenset[str]) -> bool:
-    return any(part in name for part in _LETTERS.findall(value) for name in risky)
+    return any(part in name for part in {*_LETTERS.findall(value), *names_in(value)} for name in risky)
 
 
 def can_run(value: str, held: Held, others: str, risky: frozenset[str] = frozenset()) -> bool:

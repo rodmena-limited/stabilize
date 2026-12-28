@@ -93,6 +93,11 @@ class Spelled:
         self.stores: dict[tuple[str, int], Held] = {}
         self.pieces: dict[str, Held] = {}
         self.last: dict[Held, None] = {}
+        self.recent: tuple[Held, ...] | None = None
+        self.defined: set[str] = set()
+        self.found: dict[str, bool] = {}
+        self.past_functions = False
+        self.said = NOTHING
         self.marks: set[str] = set()
         self.codes: list[Part] = []
         self.exposed: list[Held] = []

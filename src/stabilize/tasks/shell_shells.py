@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from stabilize.tasks.shell_escapes import decoded_once
 from stabilize.tasks.shell_fields import Fields
-from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, OPEN, Held, either, is_value, of_text
+from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, OPEN, Held, edited, either, is_value, of_text
 from stabilize.tasks.shell_names import ANY, Argument, is_known
 from stabilize.tasks.shell_options import options
 from stabilize.tasks.shell_parts import PROCESS, VALUE, EndlessError, UnreadableError
@@ -181,7 +181,7 @@ class Shells(Fields):
         if not self.can_be_written(texts, runs=True):
             return self.unknown("", arguments, [], NOTHING)
         self.mark("loaded own")
-        return either(self.run_texts(self.stored()), OPEN)
+        return either(self.run_texts(self.stored()), edited(self.stored()), OPEN)
 
     def run_texts(self, code: Held) -> Held:
         """Read each text of the command as code, because one of them is the code that a shell gets.

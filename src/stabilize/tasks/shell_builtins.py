@@ -5,15 +5,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 
-from stabilize.tasks.shell_escapes import decoded_once
 from stabilize.tasks.shell_held import (
-    ALL_NAMES,
-    ANY_SIGN,
-    DIGIT,
     NOTHING,
     OPEN,
     Held,
-    decoded,
     edited,
     either,
     of_text,
@@ -21,9 +16,8 @@ from stabilize.tasks.shell_held import (
     together,
 )
 from stabilize.tasks.shell_names import ANY, Argument, builtin_options, can_be, is_known
-from stabilize.tasks.shell_outputs import NOT_NUMBERS
 from stabilize.tasks.shell_parts import LIST, TEXT, Part, UnreadableError, Word, joined
-from stabilize.tasks.shell_programs import Programs
+from stabilize.tasks.shell_printing import Printing
 from stabilize.tasks.shell_syntax import DECLARING
 
 UNKNOWN = frozenset((
@@ -36,9 +30,14 @@ FOREIGN = frozenset((
     "zmodload", "zparseopts", "zprof", "zpty", "zregexparse", "zsocket", "zstat", "zstyle", "ztcp", "zftp", "print",
     "history", "fc", "-", "nocorrect", "exec", "eval", "trap", "source", ".",
 ))  # fmt: skip
-_DIRECTIVE = re.compile(r"%(?P<form>[-+ #0'*\d.]*)(?:\([^)]*\))?(?P<kind>[A-Za-z%])")
 _COMPARES = re.compile(r"!?=|==|=~|[<>]|-(?:eq|ne|lt|le|gt|ge|nt|ot|ef)")
 _MAKES_LIST = re.compile(r"\s*\(")
+_SHELL_OPTIONS = frozenset((
+    "nullglob", "failglob", "extglob", "globstar", "dotglob", "nocaseglob", "nocasematch", "lastpipe", "xpg_echo",
+    "inherit_errexit", "expand_aliases", "checkwinsize", "histappend", "cmdhist", "lithist", "sourcepath", "execfail",
+    "huponexit", "globasciiranges", "interactive_comments", "promptvars", "progcomp", "globskipdots",
+    "patsub_replacement", "localvar_inherit", "localvar_unset",
+))  # fmt: skip
 _SETTINGS = frozenset((
     "errexit", "nounset", "pipefail", "xtrace", "noglob", "noclobber", "verbose", "posix", "allexport", "errtrace",
     "functrace", "noexec", "physical", "monitor", "igncr",
@@ -55,13 +54,7 @@ def split_assignment(text: str) -> tuple[str, str, str]:
     return text, "", ""
 
 
-def names_target(text: str) -> bool:
-    """Whether the first word of ``printf`` can be ``-v`` with the name of a variable."""
-    tail = text.rpartition(ANY)[2]
-    return text.startswith(("-", ANY)) and (re.fullmatch(r"[-\w]*", tail) is not None or tail.endswith("]"))
-
-
-class Builtins(Programs):
+class Builtins(Printing):
     def declare(self, words: Sequence[Word], *, exported: bool = False) -> None:
         """``declare`` and its relatives. Each word is a name, or a name with a text."""
         letters = ""
@@ -179,94 +172,6 @@ class Builtins(Programs):
             self.changed = True
             self.grow(self.variables, target, self.variables.get(name, NOTHING))
 
-    def printed_variables(self, arguments: Sequence[Argument] = ()) -> Held:
-        """What a builtin prints that can show all variables."""
-        shows = not arguments or any(ANY in text or re.match("-[a-zA-Z]*[pfF]", text) for text in arguments[0].texts)
-        return self.anything() if shows else NOTHING
-
-    def echo(self, arguments: Sequence[Argument], given: Held) -> Held:
-        reads_codes = self.sh or self.foreign or "echo reads codes" in self.marks
-        at = 0
-        for one in arguments:
-            if not any(re.fullmatch("-[neE]+", text) or text.startswith(("-" + ANY, ANY)) for text in one.texts):
-                break
-            reads_codes = reads_codes or any("e" in text or ANY in text for text in one.texts)
-            at += one.text is not None
-            if one.text is None:
-                break
-        held = together(*(one.held for one in arguments[at:]))
-        texts = [one.text for one in arguments[at:]]
-        if len(texts) > 1 and None not in texts and not held.keys:
-            self.remember((Part(TEXT, " ".join(text or "" for text in texts), True),))
-        return self.with_codes(held, arguments[at:]) if reads_codes else held
-
-    def with_codes(self, held: Held, arguments: Sequence[Argument]) -> Held:
-        """What is printed when codes in *arguments* are read. A number that the command counts can complete a code."""
-        if "\\" in held.signs and not held.keys and any(one.text is None for one in arguments):
-            return self.anything()._replace(hidden=True)
-        return decoded(held)
-
-    def printf(self, arguments: Sequence[Argument], given: Held) -> Held:
-        everything = together(*(one.held for one in arguments))
-        targets: list[Argument] = []
-        while arguments and any(ANY in text or text.startswith("-") for text in arguments[0].texts):
-            first, text = arguments[0], arguments[0].text
-            if text is None or (text.startswith("-v") and first.held.keys):
-                if any(names_target(text) for text in first.texts):
-                    self.expose(everything)
-                break
-            if not text.startswith("-v"):
-                arguments = arguments[text == "--" :]
-                break
-            targets += [Argument(frozenset({text[2:]}), first.held)] if text != "-v" else arguments[1:2]
-            arguments = arguments[1 + (text == "-v") :]
-        held = self.formatted(arguments)
-        texts = {arguments[0].text} if len(arguments) == 1 and arguments[0].text else {ANY}
-        shown = frozenset(text if text and "%" not in text and "\\" not in text else ANY for text in texts)
-        for target in targets:
-            for name in self.expose_name(target, held):
-                self.assign(name, held, shown)
-        return NOTHING if targets else held
-
-    def formatted(self, arguments: Sequence[Argument]) -> Held:
-        """What ``printf`` prints for a format and its words."""
-        if not arguments:
-            return NOTHING
-        form, words = arguments[0].text, [one.held for one in arguments[1:]]
-        if form is None or arguments[0].held.keys:
-            return self.with_codes(edited(together(*(one.held for one in arguments))), arguments)
-        kinds = [match["kind"] for match in _DIRECTIVE.finditer(form)]
-        many = bool(kinds) and len(words) > len(kinds)
-        plain = _DIRECTIVE.sub("%", form) * (1 + many)
-        rests = decoded_once(plain) or [plain]
-        joins = any(re.search(r"%[\w%]|\w%", rest) for rest in rests)
-        around = either(*map(of_text, rests))
-        around = around._replace(signs=around.signs - {"%"} if "%" not in kinds else around.signs)
-        if "T" in kinds:
-            around = Held(signs=ANY_SIGN, open=True, names=ALL_NAMES)
-        elif set(kinds) & set("xXeEgGaA"):
-            around = either(around, OPEN)
-        elif set(kinds) & set("fF"):
-            around = either(around, Held(names=NOT_NUMBERS))
-        around = repeated(around) if joins else around
-        if set(kinds) <= set("diouxXeEfFgGaA%"):
-            return around._replace(signs=around.signs | {DIGIT}) if around != NOTHING else NOTHING
-        held = together(*words, *(words if len(kinds) > max(len(words), 1) else ()))
-        if sum(bool(one.names) for one in words) > 1:
-            held = held._replace(names=ALL_NAMES, made=True)
-        if joins and held.names:
-            held = held._replace(names=ALL_NAMES)
-        if "b" in kinds:
-            held = self.with_codes(held, arguments[1:])
-        if any(re.search(r"[.*]", match["form"]) for match in _DIRECTIVE.finditer(form)) or not set(kinds) <= set(
-            "sbd%"
-        ):
-            held = edited(held)
-        if not {"q", "Q"}.isdisjoint(kinds) and held.keys:
-            held = held._replace(signs=ANY_SIGN)
-        names = ALL_NAMES if held.names and around.names else held.names | around.names
-        return either(held, around)._replace(names=names)
-
     def read_variables(self, arguments: Sequence[Argument], given: Held) -> Held:
         options, at = builtin_options(arguments, "ersE", "adinNptu")
         held = edited(either(given, self.descriptor()) if "u" in options else given)
@@ -335,7 +240,7 @@ class Builtins(Programs):
         return NOTHING
 
     def set_options(self, arguments: Sequence[Argument], given: Held) -> Held:
-        at = 0
+        at, prints = 0, False
         while at < len(arguments):
             text = arguments[at].text
             if text is None and any(ANY in one or one.startswith(("-", "+")) for one in arguments[at].texts):
@@ -349,7 +254,10 @@ class Builtins(Programs):
                 self.mark("traced")
             if "k" in text or (self.foreign and not re.fullmatch(r"[-+][eufxo]+", text)):
                 raise UnreadableError("an option of the shell")
-            if text.endswith("o") and at < len(arguments):
+            for _ in range(text.count("o")):
+                if at == len(arguments) or (arguments[at].text or ANY)[0] in "-+":
+                    prints = True
+                    continue
                 if arguments[at].text not in _SETTINGS:
                     raise UnreadableError("an option of the shell")
                 if arguments[at].text == "allexport":
@@ -361,19 +269,20 @@ class Builtins(Programs):
                 at += 1
         if not arguments:
             return self.printed_variables()
-        if at == len(arguments) and arguments[-1].text in ("-o", "+o"):
-            return OPEN
         if at < len(arguments):
             ends = arguments[at].text in ("--", "-", "+")
             self.pass_arguments(self.function, tuple(arguments[at + ends :]))
             if arguments[at].text == "+":
                 self.pass_arguments(self.function, tuple(arguments[at:]))
-        return NOTHING
+        return OPEN if prints else NOTHING
 
     def shop_options(self, arguments: Sequence[Argument], given: Held) -> Held:
+        changes = any(re.match("-[a-z]*[su]", one.text or "-s") for one in arguments)
         for one in arguments:
-            if one.text is None:
-                raise UnreadableError("an option that is not known")
+            if one.text is None or (
+                changes and not re.fullmatch("-[suqp]+", one.text) and one.text not in _SHELL_OPTIONS
+            ):
+                raise UnreadableError("an option of the shell")
             if one.text == "xpg_echo":
                 self.mark("echo reads codes")
         return OPEN
@@ -383,7 +292,7 @@ class Builtins(Programs):
         return NOTHING
 
     def change_directory(self, arguments: Sequence[Argument], given: Held) -> Held:
-        held = either(*(one.held for one in arguments), OPEN)
+        held = either(*(one.held for one in arguments), self.file_names(), OPEN)
         for name in ("PWD", "OLDPWD", "DIRSTACK"):
             self.assign(name, held, frozenset({ANY}))
         if held.keys:
@@ -393,6 +302,7 @@ class Builtins(Programs):
         if any("/proc" in text for text in texts):
             raise UnreadableError("the directory of a process")
         is_known = all(text and text != "-" and ANY not in text for text in texts)
+        is_known = is_known and self.marks.isdisjoint(("loaded", "loaded own", "named any"))
         if is_known and "CDPATH" not in {*self.variables, *self.environment}:
             return NOTHING
         return either(held, self.variable("OLDPWD"))
@@ -401,7 +311,7 @@ class Builtins(Programs):
         return either(self.change_directory(arguments, given), self.variable("PWD"))
 
     def show_directory(self, arguments: Sequence[Argument], given: Held) -> Held:
-        return either(self.variable("PWD"), OPEN)
+        return either(self.variable("PWD"), self.file_names(), OPEN)
 
     def remember_program(self, arguments: Sequence[Argument], given: Held) -> Held:
         if any(one.text is None or one.text.startswith("-") for one in arguments[:1]):
@@ -424,12 +334,14 @@ class Builtins(Programs):
 
     def trap(self, arguments: Sequence[Argument], given: Held) -> Held:
         words = arguments[1:] if arguments and arguments[0].text == "--" else arguments
-        if not words or words[0].text in ("-p", "-l"):
-            return self.printed_variables()
-        if (len(words) > 1 or words[0].splits) and words[0].text not in ("-", ""):
+        if not words or any(text.startswith(("-", ANY)) and text != "-" for text in words[0].texts):
+            shown = self.anything()
+        else:
+            shown = NOTHING
+        if words and (len(words) > 1 or words[0].splits) and words[0].text not in ("-", ""):
             self.mark("unordered")
             self.grow(self.pieces, "trapped", repeated(self.code(words[:1])))
-        return NOTHING
+        return shown
 
     def source(self, arguments: Sequence[Argument], given: Held) -> Held:
         self.mark("loaded")
@@ -441,14 +353,18 @@ class Builtins(Programs):
         options, at = builtin_options(arguments, "cl", "a") if arguments and arguments[0].text is not None else ({}, 0)
         if "a" in options:
             raise UnreadableError("another name for a program")
+        past, self.past_functions = self.past_functions, True
         output, _ = self.call(tuple(arguments[at:]), given)
+        self.past_functions = past
         return output
 
     def command_word(self, arguments: Sequence[Argument], given: Held) -> Held:
         if arguments and arguments[0].text is None:
             return self.execute(arguments, given)
         options, at = builtin_options(arguments, "pvV")
-        if "v" in options or "V" in options:
+        if "V" in options:
+            return self.anything()
+        if "v" in options:
             return together(OPEN, *(one.held for one in arguments[at:]))
         return self.execute(arguments[at:], given)
 
