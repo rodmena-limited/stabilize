@@ -373,9 +373,15 @@ the gate again when the milestone starts and when it completes, and also every
 ``STABILIZE_HANDLER_RETRY_DELAY_S`` seconds (15 by default). A milestone that sits behind a halted
 stage can no longer be reached, and the gated stage is then skipped.
 
+Gated stages can also wait for each other. If ``g1`` and ``g2`` both wait for a join that starts after
+either of them, neither gate can open. When nothing else in the workflow can run, the engine starts the
+gated stage and logs a warning that names the milestone. Up to 0.41.0 such a workflow stayed ``RUNNING``.
+
 When a stage fails and the workflow is about to end as ``TERMINAL``, a gated stage is not skipped and stays
-``NOT_STARTED``. After a restart of the failed stage it starts when its milestone is reached. A gated
-stage that was skipped before the restart stays skipped. Restart it as well if you want it to run.
+``NOT_STARTED``. The same holds when the milestone is an N-of-M join, or sits behind one, that will fail
+because too few branches are left. After a restart of the failed stage it starts when its milestone is
+reached. A gated stage that was skipped before the restart stays skipped. Restart it as well if you want
+it to run.
 
 ``Workflow.create`` raises ``ValueError`` for a ``milestone_status`` that is not a status name, for a
 ``milestone_ref_id`` that names no stage of the workflow, and for a milestone that cannot be reached
@@ -452,7 +458,8 @@ Cancel all stages in a named region at once. Tag stages with
         region="evidence_access",
     ))
 
-The other branches go on, and the stages behind a canceled one stay ``NOT_STARTED``.
+The other branches go on, and the stages behind a canceled one stay ``NOT_STARTED``. A jump that a stage
+asked for before it was canceled is ignored.
 
 When a Branch Halts
 ~~~~~~~~~~~~~~~~~~~
@@ -1322,6 +1329,9 @@ Use ``TaskResult.jump_to()`` to redirect execution to another stage:
 The target stage is reset to ``NOT_STARTED`` and re-executed with the merged context.
 
 The target starts at once and does not wait for its upstreams.
+
+If the jumping stage or its workflow is canceled before the jump is carried out, the jump is ignored. Up
+to 0.41.0 it ran the target again, and with it a stage whose region had been canceled.
 
 A jump back also resets the stages on the paths between the target and the jumping stage, joins
 included, and the stages behind them. A branch that is not on such a path keeps its result.

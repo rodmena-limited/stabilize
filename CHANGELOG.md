@@ -82,7 +82,7 @@ upgrade.
 - **Results during an outage.** When the store was away as a task ended, another worker could run the task again while the
   first one still held its result. The first worker now repeats the save for as long as its lock can hold.
 - **Recovery.** Recovery did not rebuild the lost message of a paused stage, of a canceled workflow, or of a jump. It now
-  covers each message type of ten workflow shapes, and it leaves a workflow alone from which nothing is missing. Two
+  covers each message type of eleven workflow shapes, and it leaves a workflow alone from which nothing is missing. Two
   sweeps at the same time push a message once.
 - **Pause.** A pause directly after an unpause was lifted by the queued resume, and a workflow could stay open when its last
   message was handled during a pause.
@@ -93,6 +93,13 @@ upgrade.
   did not see the later ones.
 - **N-of-M.** A join behind a halted branch stayed `NOT_STARTED`, and its workflow ended `SUCCEEDED`. The join ends
   `TERMINAL` when too few branches can still complete.
+- **Late jumps.** A jump that was still queued when its stage or workflow was canceled was carried out. A stage of a
+  canceled region ran again, and a canceled workflow kept stages that were `NOT_STARTED`. Such a jump is ignored now.
+- **Milestones.** Two stages that waited for the same join, each in front of one of its branches, waited for good. One
+  of them now starts. A stage that waited for an N-of-M join that was going to fail was skipped or not, depending on which
+  message came first. It stays `NOT_STARTED`.
+- **Canceled before the start.** A workflow that was canceled before it started could end with stages that were
+  `NOT_STARTED`. They end `CANCELED` together with the workflow.
 - **Reducers.** They read direct upstream stages only, and strict merging refused the values that they should combine. A
   value now also comes from the nearest earlier stage of a branch.
 - **Settings made after a stage was built.** The store lost `stage.output_reducers = {...}`, and lost `concurrency_key` and
@@ -119,6 +126,12 @@ upgrade.
   model answer and each tool call, and the next run repeats at most the step that was interrupted.
 - **Progress.** `emit_progress` did not reach the event store, and `WorkflowStream.follow()` did not see what other
   processes stored.
+
+### Fixed: a busy processor used its CPU time for waiting
+
+Since 0.35.0, the poll loop did not pause while all workers were busy and a delayed message was due, such as a retry or
+the next poll of a task. It took most of the CPU time of the process, and the handlers waited for it. In one test with
+three processors in one process, 25 small workflows on PostgreSQL took 105 s. They take 21 s now.
 
 ### Fixed: operation on PostgreSQL (#170)
 
