@@ -249,11 +249,11 @@ def test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result(
 
 
 def test_a_heartbeat_takes_the_message_up_again_after_another_delivery_handed_it_back(file_queue: Queue) -> None:
-    queue = _same_kind(file_queue, lock_duration=timedelta(milliseconds=400))
+    queue = _same_kind(file_queue, lock_duration=timedelta(seconds=2))
     try:
         queue.push(StartWorkflow(execution_type="PIPELINE", execution_id="01HZZZZZZZZZZZZZZZZZZZZZZZ"))
         first = queue.poll_one()
-        time.sleep(0.6)
+        time.sleep(2.2)
         second = queue.poll_one()
         assert second is not None and second.message_id == first.message_id
         config = QueueProcessorConfig(lock_heartbeat_interval_seconds=0.05)
@@ -261,7 +261,7 @@ def test_a_heartbeat_takes_the_message_up_again_after_another_delivery_handed_it
         assert beating is not None
         time.sleep(0.2)
         assert queue.release(second) is True
-        time.sleep(0.8)
+        time.sleep(2.5)
         third = queue.poll_one()
         beating.set()
     finally:

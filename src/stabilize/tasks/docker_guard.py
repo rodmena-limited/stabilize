@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
+from stabilize.models.stage.planned_digests import own_value
 from stabilize.redaction import redact_userinfo
 from stabilize.tasks.worker_policy import DOCKER_ALLOW, NotAllowedError
 
@@ -120,9 +121,21 @@ def _checked_build(context: dict[str, Any], policy: WorkerPolicy) -> dict[str, A
     paths: dict[str, Any] = {}
     remote = _REMOTE_BUILD_CONTEXT.match(source) is not None
     if remote:
-        _require(policy, "remote-build", "context", redact_userinfo(source))
+        _check_remote("context", context, policy)
     else:
         paths["context"] = policy.allowed_file("context", source)
-    if dockerfile and (not remote or str(dockerfile).startswith(("/", "~", "-"))):
+    if dockerfile and remote and _REMOTE_BUILD_CONTEXT.match(str(dockerfile)):
+        _check_remote("dockerfile", context, policy)
+    elif dockerfile and (not remote or str(dockerfile).startswith(("/", "~", "-"))):
         paths["dockerfile"] = policy.allowed_file("dockerfile", str(dockerfile))
     return paths
+
+
+def _check_remote(key: str, context: dict[str, Any], policy: WorkerPolicy) -> None:
+    address = redact_userinfo(str(context[key]))
+    _require(policy, "remote-build", key, address)
+    if not own_value(context, key):
+        raise NotAllowedError(
+            f"'{key}': {address!r} comes from an earlier stage. Docker fetches an address only when the stage that "
+            "builds names it itself."
+        )

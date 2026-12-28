@@ -47,8 +47,11 @@ upgrade.
 - **Shell values.** `ShellTask` ran a command hidden in a value when the placeholder stood in `for((`, behind
   `declare -x -i` or `declare -n`, or when the command evaluated the variable later. Further forms turned up while this
   was fixed, such as `unset`, `read`, `printf -v`, `compgen`, `${name@P}` and arrays, also when these words stand in
-  quotes or in a variable. Such a value now ends the task before the command runs. With `zsh` or `ksh` it is refused in
-  every command, and a program that reads quotes in another way than `sh` takes plain values only.
+  quotes, on joined lines or in a variable. Such a value now ends the task before the command runs. With `zsh` or `ksh`
+  it is refused in every command, and a program that reads quotes in another way than `sh` takes plain values only.
+- **A `#` that is no comment.** `ShellTask` left a value unquoted behind a `#` that follows `$(...)`, backquotes or an
+  escaped space, as in `echo $(date)#{value}`, and the shell ran a command in the value. The same happened in a
+  here-document with a line that ends in a backslash. The value now arrives as text in these places.
 - **Values from earlier stages.** The output of a stage could set `allow_privileged`, `volumes`, `python_path`,
   `verify_ssl` or `base_url` of a later one.
 - **Files and environment.** A stage could upload or overwrite any file the worker could reach, and commands received all
@@ -60,7 +63,8 @@ upgrade.
   server whose name turns to a private address during the call ends the task. It was tried again before.
 - **Certificates and directories.** `HTTPTask` presented any certificate file that a stage or an earlier stage named, and
   an earlier stage could choose the `cwd` of a command.
-- **Docker builds.** The Docker daemon fetched a build context from any address, also in the worker's own network.
+- **Docker builds.** The Docker daemon fetched a build context from any address, also in the worker's own network. It
+  now needs a permission of the worker, and the address has to be in the definition of the stage that builds.
 - **Redirects.** `HTTPTask`, the LLM client and `HighwayTask` sent `Authorization` and the stage's headers to the host a
   redirect named.
 - **Secrets.** Values stood in the debug log of `DockerTask` and `SSHTask`, in the `url` output of `HTTPTask`, in binary

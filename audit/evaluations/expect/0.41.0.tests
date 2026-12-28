@@ -140,6 +140,7 @@ tests/test_shell_evaluation.py::test_a_word_in_the_environment_of_the_stage_coun
 tests/test_shell_evaluation.py::test_text_with_brackets_and_code_reaches_an_ordinary_script|+  where True = exists()
 tests/test_shell_evaluation.py::test_a_program_that_reads_quotes_in_its_own_way_takes_plain_values_only|{'returncode': 0, 'truncated': False, 'stdout': 'say \'\\\'"\'"\'; touch MARK; \'"\'"\'\'', 'stderr': ''}
 tests/test_shell_evaluation.py::test_a_secret_number_is_a_number|The command was not run: the value of {pin} is not a number, and it stands in shell arithmetic
+tests/test_shell_evaluation.py::test_a_word_in_the_environment_of_the_worker_counts|+  where True = exists()
 tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[sqlite-unpaused]|assert (WorkflowStat
 tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[sqlite-canceled]|assert (WorkflowStat
 tests/test_slots_and_signal_limits.py::test_canceling_a_waiting_workflow_leaves_the_others_in_the_line[sqlite]|assert [WorkflowStat
@@ -223,3 +224,7 @@ tests/test_worker_files_and_keys.py::test_docker_gives_a_container_the_gpus_only
 tests/test_worker_files_and_keys.py::test_an_earlier_stage_does_not_choose_the_certificate[postgres]|assert {'follows': W
 tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[postgres-shell]|assert (WorkflowStat
 tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[postgres-python]|assert (WorkflowStat
+tests/test_worker_files_and_keys.py::test_docker_fetches_no_address_that_an_earlier_stage_names[sqlite-context]|docker was asked for the address of an earlier stage
+tests/test_worker_files_and_keys.py::test_docker_fetches_no_address_that_an_earlier_stage_names[sqlite-dockerfile]|docker was asked for the address of an earlier stage
+tests/test_shell_placeholders.py::test_a_value_arrives_as_text_or_the_command_is_not_run[hash_behind_a_substitution-sh]|'two words' arrived as '[a#two][words]'
+tests/test_shell_placeholders.py::test_a_value_arrives_as_text_or_the_command_is_not_run[hash_behind_a_substitution-bash]|'two words' arrived as '[a#two][words]'

@@ -16,7 +16,7 @@ VALUES = [
     "", "plain", "two words", " lead", "\ttab", "it's", "'", '"', "\\", "$", "a\\b", "ends\\\\", 'say "hi"', "é", "*",
     "~", "#x", "!x", "}", "{v}", "$HOME", "$'x'", "$(touch MARK)", "`touch MARK`", "; touch MARK;", "&& touch MARK",
     "'; touch MARK; '", '"; touch MARK; "', '"$(touch MARK)"', "line1\nline2", "EOF", "a\nEOF\ntouch MARK",
-    "a[$(touch MARK)]",
+    "a[$(touch MARK)]", "2", "b,c", "1..3", "=x",
 ]  # fmt: skip
 
 
@@ -62,6 +62,27 @@ PLACES = {
     ),
     "parameter_default": Place("printf '[%s]' \"${UNSET_NAME:-{v}}\"", bracketed, is_special),
     "ansi_quotes": Place("printf '[%s]' $'a\\t{v}'", lambda v: f"[a\t{v}]", shells=("bash",)),
+    "hash_behind_a_substitution": Place("printf '[%s]' $(echo a)#{v}", lambda v: f"[a#{v}]"),
+    "hash_behind_backquotes": Place("printf '[%s]' `echo a`#{v}", lambda v: f"[a#{v}]"),
+    "hash_behind_arithmetic": Place("printf '[%s]' $((1))#{v}", lambda v: f"[1#{v}]", lambda v: "[" in v),
+    "hash_behind_an_escaped_space": Place("printf '[%s]' a\\ #{v}", lambda v: f"[a #{v}]"),
+    "hash_on_the_next_line": Place("printf '[%s]' a\\\n#{v}", lambda v: f"[a#{v}]"),
+    "in_the_text_of_a_parameter": Place("printf '[%s]' ${UNSET_NAME:-( #{v}}", lambda v: f"[(][#{v}]"),
+    "number_before_a_redirection": Place("printf '[%s]' {v}>&1", bracketed),
+    "number_before_a_digit_and_a_redirection": Place("printf '[%s]' {v}1>&1", lambda v: f"[{v}1]"),
+    "in_braces": Place("printf '[%s]' {x{v}}", lambda v: f"[{{x{v}}}]", lambda v: "[" in v),
+    "name_of_a_variable": Place("a=1; printf '[%s]' $a{v}", lambda v: f"[1{v}]"),
+    "name_in_double_quotes": Place("a=1; printf '[%s]' \"$a{v}\"", lambda v: f"[1{v}]"),
+    "name_in_a_heredoc": Place("a=1; cat <<EOF\n[$a{v}]\nEOF", lambda v: f"[1{v}]", ends_heredoc),
+    "comment_in_backquotes": Place("x=`echo a # it is`{v}; printf '[%s]' \"$x\"", lambda v: f"[a{v}]", is_special),
+    "value_in_a_comment_in_backquotes": Place("x=`echo a # {v}`; printf '[%s]' \"$x\"", lambda v: "[a]", is_special),
+    "hash_behind_a_group": Place("(true)#{v}\nprintf '[%s]' {v}", bracketed, is_special),
+    "comment_behind_a_group": Place("(true) #{v}\nprintf '[%s]' {v}", bracketed),
+    "quotes_behind_a_process_id": Place("printf '[%s]' $$'a\\'{v} | sed 's/[0-9][0-9]*a/a/'", lambda v: f"[a\\{v}]"),
+    "heredoc_with_a_joined_end": Place("cat <<EOF\n[\\\nEOF\n{v}]\nEOF", lambda v: f"[EOF\n{v}]", ends_heredoc),
+    "backslash_in_backquotes": Place(
+        "x=`printf '%s' \"\\\\\"{v}\"`; printf '[%s]' \"$x\"", lambda v: f'["{v}]', is_special
+    ),
 }  # fmt: skip
 
 CASES = [pytest.param(name, shell, id=f"{name}-{shell}") for name in PLACES for shell in PLACES[name].shells]

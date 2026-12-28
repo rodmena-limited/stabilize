@@ -38,8 +38,8 @@ class LLMTask(GuardedTask):
     - ``model`` (str): model id (else the injected client's model).
     - ``api`` (str), ``base_url`` (str): as for :class:`LLMClient`, for a task without a client of its
       own. A private host has to be listed by the worker in ``STABILIZE_TASK_PRIVATE_HOSTS``, unless it is
-      the endpoint in the worker's environment. The worker's API key goes to that endpoint and to the
-      provider that issued it, and to no other ``base_url``.
+      the endpoint in the worker's environment. The worker's API key goes to that endpoint and to no
+      other ``base_url``.
     - ``temperature`` (float): sampling temperature.
     - ``output_key`` (str): outputs key for the completion (default
       ``"completion"``).

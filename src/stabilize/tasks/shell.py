@@ -170,18 +170,18 @@ class ShellTask(GuardedTask):
         restart_on_failure: bool = context.get("restart_on_failure", False)
 
         values = {key: str(value) for key, value in context.items() if key not in RESERVED_KEYS and value is not None}
+        policy = self.worker_policy()
+        full_env = policy.child_env(env)
         try:
-            filled = fill(command, values, shell_name(shell), env)
+            filled = fill(command, values, shell_name(shell), full_env)
         except PlaceholderError as e:
             return TaskResult.terminal(error=f"The command was not run: {e}")
         log_command = fill_for_log(command, {**values, **{key: _MASK for key in secrets if key in values}})
 
-        policy = self.worker_policy()
         try:
             cwd = working_directory(stage.context, policy)
         except NotAllowedError as e:
             return TaskResult.terminal(error=f"The command was not run: {e}")
-        full_env = policy.child_env(env)
         withheld = sorted(
             name for name in set(_VARIABLE.findall(command)) if name in os.environ and name not in full_env
         )

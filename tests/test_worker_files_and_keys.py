@@ -113,6 +113,23 @@ def test_docker_fetches_a_build_context_only_where_the_worker_allows_it(
     assert ROOTS in error_of(local_file) and len(docker()) == 1
 
 
+@pytest.mark.parametrize("key", ["context", "dockerfile"])
+def test_docker_fetches_no_address_that_an_earlier_stage_names(
+    key: str, repository: Any, queue: Any, monkeypatch: pytest.MonkeyPatch, docker: Callable[[], list[str]]
+) -> None:
+    monkeypatch.setenv("STABILIZE_TASK_DOCKER_ALLOW", "remote-build")
+    address, own = "http://127.0.0.1:1/x", {"action": "build", "tag": "t", "context": "https://example.com/x.tar"}
+    asked = {name: value for name, value in own.items() if name != key}
+    engine = Engine(repository, queue, {"first": Names(**{key: address}), "docker": DockerTask()})
+    refused = engine.run([stage("a", "first"), stage("b", "docker", {"a"}, context=asked)])
+    assert docker() == [], "docker was asked for the address of an earlier stage"
+    assert refused.status is S.TERMINAL
+    assert "comes from an earlier stage" in str(refused.stage_by_ref_id("b").context)
+    allowed = engine.run([stage("a", "first"), stage("b", "docker", {"a"}, context={**asked, key: address})])
+    assert allowed.status is S.SUCCEEDED
+    assert len(docker()) == 1 and address in docker()[0]
+
+
 def test_docker_receives_the_path_that_was_checked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, docker: Callable[[], list[str]]
 ) -> None:

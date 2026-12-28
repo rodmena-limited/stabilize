@@ -141,7 +141,8 @@ earlier stage. Do not let a stage output one of them from text you do not trust.
 A stage that checks out a repository may name its directory for the stages behind it. ``ShellTask`` and
 ``PythonTask`` take such a ``cwd``, and ``DockerTask`` such a ``context``, when it lies in the allowed
 directories. Otherwise the task ends ``TERMINAL``. A ``cwd`` in the stage's own definition may be any
-directory, because the command beside it could change to that directory itself.
+directory, because the command beside it could change to that directory itself. ``SSHTask`` takes the
+``key_file`` of an earlier stage under the same condition, for a stage that creates a host and its key.
 
 Containers
 ----------
@@ -154,8 +155,10 @@ that open the host, among them ``ALL``, ``SYS_ADMIN``, ``NET_ADMIN`` and ``SYS_P
 needs ``security-opt``, and ``gpus`` needs ``gpus``.
 
 The Docker daemon fetches a build context that is a URL or a Git address, and it can reach the hosts in
-your network. Such a ``context`` needs ``remote-build``. A ``dockerfile`` beside it is a path in that
-context. An absolute path names a file of the worker and has to lie in the allowed directories.
+your network. Such a ``context`` needs ``remote-build`` and has to be in the definition of the stage that
+builds. The address of an earlier stage is refused. A ``dockerfile`` beside it is a path in that context, or
+an address under the same rules. An absolute path names a file of the worker and has to lie in the allowed
+directories.
 
 An image, a container name or a tag that starts with ``-`` or holds white space is refused.
 

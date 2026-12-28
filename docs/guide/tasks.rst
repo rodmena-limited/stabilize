@@ -73,10 +73,23 @@ or ``declare -A`` may be any text without a command substitution.
 
 From 0.42.0 the task also looks at what the command does with a variable later on. If the command holds
 shell arithmetic, an array, a name reference, ``${name@P}`` or a word such as ``read``, ``unset``,
-``printf -v`` or ``compgen``, a value with a command substitution behind a ``[`` ends the task before the
-command runs. The ``[`` may also stand in the command or in another value. ``x={value}; echo $((x))`` is
-one such command. The task recognises these words in quotes, as in ``r'e'ad`` or ``printf "-v"``, and in a
-variable that the command or the ``env`` of the stage sets, as in ``c=read; $c x``.
+``printf -v`` or ``compgen``, it takes no value with a command substitution (``$(...)``, ``${...}`` or
+backquotes) once there is a ``[`` in a value or in the command. The task then ends before the command runs.
+``x={value}; echo $((x))`` is one such command. The plain test commands ``[ ... ]`` and ``[[ ... ]]`` do not
+count as a ``[``.
+
+The task recognises these words in quotes, as in ``r'e'ad`` or ``printf "-v"``, on lines joined with a
+backslash, and in a variable that the command, the ``env`` of the stage or the environment of the worker
+sets, as in ``c=read; $c x``. It also follows the arguments of a function in the command. The wrapper
+``run() { "$@"; }`` with the call ``run git commit -m {value}`` takes any text. When the command hands code to
+``eval``, ``trap``, ``bash -c`` or another shell, in quotes or in a here-document, the task checks that code
+too. ``bash -c 'echo "$1"' _ {value}`` takes any text. ``bash -c 'echo $(( $1 ))' _ {value}`` counts as
+shell arithmetic.
+
+A command name that it cannot work out, as in ``${tool,,} {value}`` or ``$(choose-tool) {value}``, counts
+as such a word unless its fixed letters rule that out. ``$dir/bin/tool`` is an ordinary command. A variable
+that is set under a condition counts as empty as well, because the next word is then the name of the
+command. In ``[ -n "$DRY" ] && pre=echo; $pre $tool {value}`` that word is ``$tool``.
 
 These rules describe ``bash``, ``dash`` and the other shells that follow ``sh``. With ``zsh``, ``ksh`` or a
 shell the task does not know, such a value is refused in every command. A program that does not read quotes
@@ -85,9 +98,14 @@ characters only.
 
 .. warning::
 
-   Quoting does not protect a value from a command that runs its own arguments as code. Examples are
-   ``eval``, ``sh -c``, ``ssh``, ``trap`` and ``mapfile -C``. Pass such a value through ``env`` and check
-   it in the script.
+   Quoting does not protect a value that stands inside code for another program, as in
+   ``sh -c "echo {value}"``, ``eval``, ``ssh``, ``trap``, ``mapfile -C`` or a here-document for ``bash`` or
+   ``python3``. That program reads the value as a part of its code. Give the value as an argument, as in
+   ``sh -c 'echo "$1"' _ {value}``, or through ``env``.
+
+   The same is true of a command that takes its name from the value (``$x`` or ```echo $x``` at the start of
+   a command) or that splits the output of a program into options, as in ``[ $(echo "-v $x") ]``. Pass such a
+   value through ``env`` and check it in the script.
 
 Up to 0.40.0 a placeholder inside single quotes left its value unquoted, and a value with shell syntax
 in it ran as a command. Up to 0.41.0 some forms were not covered, among them ``((...))`` directly after

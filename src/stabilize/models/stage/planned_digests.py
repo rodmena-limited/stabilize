@@ -40,7 +40,9 @@ GUARDED_KEYS: dict[str, tuple[str, ...]] = {
     "llm": ("base_url", "api_key"),
     "highway": ("highway_api_endpoint", "highway_api_key"),
 }
-DIGESTED_KEYS = frozenset({"url", "headers", "body", "host", "user", "cwd"}).union(*GUARDED_KEYS.values())
+DIGESTED_KEYS = frozenset(
+    {"url", "headers", "body", "host", "user", "cwd", "context", "dockerfile"},
+).union(*GUARDED_KEYS.values())
 
 
 def _normalised(value: Any) -> Any:
