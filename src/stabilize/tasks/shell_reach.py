@@ -55,7 +55,8 @@ _COUNTED = re.compile(
 )
 _OPENS = re.compile(rf"[\[{TEST}]|\\(?:[0-7xuU]|\W|\Z)")
 _DOLLAR = re.compile(rf"[{DYNAMIC}{COMPUTED}\\]|{NAME}(?![\w@*?$!#-])")
-_INSERTED = re.compile(r"[$`(\\]")
+_WRITTEN_DOLLAR = re.compile(rf"{NAME}(?![\w@*?$!#-])|{DYNAMIC}|{COMPUTED}(?!{DERIVED})|\\[0-7xuU\\]")
+_INSERTED = re.compile(rf"[$`(\\]|{NAME}(?![\w@*?$!#-])")
 _NEW_TEXT = re.compile(r"\A[^/:]*//?[^/]*/(?P<new>[\s\S]*)|\A[^/]*?:?[-=+](?P<other>[\s\S]*)")
 _EDITS = re.compile(r"(?<![\w-])(?:tr|g?awk|perl|sed)(?![\w-])")
 _PUTS_IN = re.compile(
@@ -176,6 +177,7 @@ class Reach:
         self._is_feeding = False
         self._is_settled = False
         self._inserting: bool | None = None
+        self._brackets: bool | None = None
         self._channels: Channels | None = None
         for raw, spelled in variables.segments.items():
             self._note_targets(raw, [raw, *spelled])
@@ -306,6 +308,7 @@ class Reach:
                     ):
                         found = True
                         sources.add(-1)
+                        opened = opened or self._shows_bracket()
                     is_set = name in self._read or name in self._given
                     opened, dollar = opened or is_set, dollar or is_set
                     pending.extend(self._texts_of(name))
@@ -318,7 +321,7 @@ class Reach:
         """Whether the inside of ``${...}`` puts a ``$`` into the text, and whether it puts in a text from elsewhere."""
         new = _NEW_TEXT.match(self._shown_in(parameter))
         put = (new["new"] or new["other"] or "") if new else ""
-        return _INSERTED.search(put.replace(f"{NAME}{END}", "$")) is not None, NAME in put or OUTPUT in put
+        return _INSERTED.search(put) is not None, NAME in put or OUTPUT in put
 
     def _edits(self, command: str) -> tuple[bool, bool]:
         """Whether a program in *command* puts a ``$`` into its output, and whether it can take one from a variable."""
@@ -328,10 +331,18 @@ class Reach:
     def _inserts_somewhere(self) -> bool:
         """Whether any part of the command puts a ``$`` into a text that later comes back from a file."""
         if self._inserting is None:
-            self._inserting = any(any(self._replaces(one)) for one in self._derived) or any(
-                any(self._edits(one)) for one in self._variables.texts
-            )
+            parts = [*map(self._replaces, self._derived), *map(self._edits, self._variables.texts)]
+            shown = "\n".join([*self._variables.texts, *self._variables.literals])
+            brings = any(may_put for _, may_put in parts) and _WRITTEN_DOLLAR.search(shown) is not None
+            self._inserting = brings or any(puts for puts, _ in parts)
         return self._inserting
+
+    def _shows_bracket(self) -> bool:
+        """Whether the command shows a ``[`` or an escape, which a variable such as ``BASH_REMATCH`` can hold."""
+        if self._brackets is None:
+            shown = [*self._variables.texts, *self._variables.literals, *self._documents]
+            self._brackets = any(_OPENS.search(text.replace(END, "")) for text in shown)
+        return self._brackets
 
     def _shown_in(self, text: str) -> str:
         """*text* as it was written, with the texts of its quoted parts behind it."""
@@ -382,8 +393,8 @@ class Reach:
     def _stored(self) -> Channels:
         """The values that the command keeps in files. While it looks for them it knows of none."""
         if self._channels is None:
-            self._channels = Channels(self._variables, self._derived, lambda text: False)
-            self._channels = Channels(self._variables, self._derived, self._carries)
+            self._channels = Channels(self._variables, self._derived, self._documents, lambda text: False)
+            self._channels = Channels(self._variables, self._derived, self._documents, self._carries)
             self._is_settled = True
         return self._channels
 

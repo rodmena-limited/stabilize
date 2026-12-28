@@ -393,7 +393,7 @@ class _Filler:
             else:
                 filled = self.placeholder.sub(lambda m: self.values[m.group(1)], body)
                 self.reading.note_brackets(body)
-                self.reading.document([self.values[key] for key in self.placeholder.findall(body)], number)
+                self.reading.document(self.placeholder.split(body), self.values, number)
             if self.checks and any(self._ends_heredoc(line, name, strips_tabs) for line in filled.split("\n")):
                 raise PlaceholderError(f"a placeholder value holds the line {name!r}, which ends the here-document")
             self.out.append(filled)

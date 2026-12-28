@@ -54,6 +54,10 @@ CHANGED = {
     "two texts of printf": ('y={v}; x=$(printf %s "${y%-*}" "${y#*-}")', DASHED),
     "two texts of echo": ('y={v}; x=$(echo -n "${y%-*}"; echo "${y#*-}")', DASHED),
     "a file in two steps": ('y={v}; printf %s "${y%-*}" > f; echo "${y#*-}" >> f; x=$(<f)', DASHED),
+    "a file in two steps, from another file": (
+        'echo {v} > f; read -r y < f; t=$y; printf %s "${t%-*}" > g; echo "${t#*-}" >> g; x=$(cat g)',
+        DASHED,
+    ),
     "a program in a variable": ("c=t; x=$(${c}r -d - <<< {v})", DASHED),
 }
 OTHER_ENDS = {
@@ -62,6 +66,14 @@ OTHER_ENDS = {
     "a prompt": ("x={v}; PS4=${x//-/}; set -x; :", "$-(touch MARK)"),
     "a prompt from read": ("read PS4 <<< {v}; set -x; :", "$\\(touch MARK)"),
     "a file that the shell loads": ("x={v}; BASH_ENV=${x//-/} bash -c :", "$-(touch MARK)"),
+    "a file that the shell loads, through another file": (
+        'x={v}; x=${x/Q/$}; printf \'BASH_ENV=%s\' "$x" > e; env "$(cat e)" bash -c :',
+        "Q(touch MARK)",
+    ),
+    "a subscript with the bracket of a match": (
+        'x={v}; [[ [ =~ . ]]; x=${x//-/}; j=$(echo "a$BASH_REMATCH$x]"); let "$j"',
+        "$-(touch MARK)",
+    ),
     "an expansion": ("x={v}; x=${x//-/}; echo ${x@P}", "$-(touch MARK)"),
     "words of compgen": ('x={v}; compgen -W "${x//-/}"', "$-(touch MARK)"),
     "another shell": ("x={v}; export x; bash -c 'y=${x//-/}; (( y ))'", DASHED),

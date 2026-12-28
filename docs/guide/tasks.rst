@@ -129,6 +129,9 @@ characters only.
    a command) or that splits the output of a program into options, as in ``[ $(echo "-v $x") ]``. Pass such a
    value through ``env`` and check it in the script.
 
+   A program can read a value that begins with ``-`` as an option. If it accepts ``--``, write that in front of
+   the value, as in ``grep -- {value} notes.txt``.
+
    The task cannot see the text that a program makes from a value, for example by decoding it with
    ``base64 -d`` or by downloading it. Do not put such output into ``$((...))`` or ``[[ $n -gt 3 ]]``. The
    plain test ``[ "$n" -gt 3 ]`` compares it without evaluating it.

@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from stabilize.tasks.shell_variables import DERIVED, LITERAL, OUTPUT, PRIVATE, SCOPE, TOKEN
+from stabilize.tasks.shell_variables import DERIVED, DOCUMENT, LITERAL, OUTPUT, PRIVATE, SCOPE, TOKEN
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -21,6 +21,7 @@ _PART = re.compile(r"\|&?")
 _STARTS = re.compile(r"\A(?:\s|[{!(]|(?:then|do|else|if|elif|while|until|time)(?![\w-]))+")
 _PROGRAM = re.compile(r"\A[^\s=<>]+(?=\s|\Z)")
 _WORD = re.compile(r"[^\s;&|()<>=:,\"'{}\[\]$`\\]+")
+_NAME = re.compile(r"[A-Za-z_]\w*")
 _WILD = re.compile(r"[*?]")
 _LISTS = re.compile(
     r"(?:\A|[\s|(;&])(?:ls|find|env|printenv|set|declare|typeset|export|compgen|history|fc|ps|lsof|pwd|dirs|type|trap|alias|jobs)(?=\s|\Z)"
@@ -33,12 +34,16 @@ _BLOCK_END = re.compile(r"\A\s*(?:\}|exec|done|fi|esac)(?![\w-])")
 class Channels:
     """The values that a command keeps outside its variables.
 
-    *carries* says whether a part of the command has a value in it. *derived* holds the insides of parameters.
+    *carries* says whether a part of the command has a value in it. *derived* holds the insides of parameters and
+    *documents* the here-documents.
     """
 
-    def __init__(self, variables: Variables, derived: Sequence[str], carries: Callable[[str], bool]) -> None:
+    def __init__(
+        self, variables: Variables, derived: Sequence[str], documents: Sequence[str], carries: Callable[[str], bool]
+    ) -> None:
         self._variables = variables
         self._derived = derived
+        self._documents = documents
         units = [unit for text in variables.texts for unit in _UNIT.split(text) if unit.strip()]
         kept = [self._mentions(unit) for unit in units]
         holding = [carries(unit) for unit in units]
@@ -66,6 +71,7 @@ class Channels:
     def _mentions(self, text: str) -> frozenset[str]:
         """The words of *text* and of the variables in it, without its programs and options."""
         words: set[str] = set()
+        assigned: set[str] = set()
         pending, seen = [text], {text}
         while pending:
             part = pending.pop()
@@ -83,8 +89,15 @@ class Channels:
                     more.append(self._variables.literals[index])
                 elif kind == DERIVED:
                     more.append(self._derived[index])
+                    words.update(_NAME.findall(TOKEN.sub(" ", self._derived[index])))
+                elif kind == DOCUMENT:
+                    more.append(self._documents[index])
                 elif match["name"]:
-                    more += [text for text in self._variables.holds.get(match["name"], ()) if OUTPUT not in text]
+                    name, held = match["name"], self._variables.holds.get(match["name"], ())
+                    words |= {name} if name.isidentifier() and part in assigned else set()
+                    texts = [text for text in held if OUTPUT not in text or not name.isidentifier()]
+                    assigned.update(texts)
+                    more += texts
             pending += [one for one in more if one not in seen]
             seen.update(more)
         return frozenset(words)

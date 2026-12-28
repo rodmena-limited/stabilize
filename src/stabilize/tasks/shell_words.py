@@ -222,12 +222,15 @@ class Reading:
         """The lines of a here-document."""
         self._bodies.append(text)
 
-    def document(self, texts: Sequence[str], number: int) -> None:
-        """The values *texts* that the here-document *number* takes as they are."""
-        for text in texts:
-            self.given.append(text)
-            self._values.append(DYNAMIC)
-            self._documents[number] += f"{VALUE}{len(self._values) - 1}{END}"
+    def document(self, pieces: Sequence[str], values: Mapping[str, str], number: int) -> None:
+        """The here-document *number* that is taken as it is. Each second one of its *pieces* names a value."""
+        for index, piece in enumerate(pieces):
+            if index % 2:
+                self.given.append(values[piece])
+                self._values.append(DYNAMIC)
+                self._documents[number] += f"{VALUE}{len(self._values) - 1}{END}"
+            else:
+                self._documents[number] += re.sub(r"[$`]", DYNAMIC, PRIVATE.sub(MASKED, piece))
 
     def note_brackets(self, text: str) -> None:
         self._brackets = self._brackets or "[" in text

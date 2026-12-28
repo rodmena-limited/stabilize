@@ -22,6 +22,15 @@ PROMPTS = {
     "BASH_ENV by a name in two parts": ("n=BASH; env ${n}_ENV={v} bash -c :", BARE),
     "BASH_ENV by an assignment in a variable": ('m=BASH_ENV=; m+={v}; env "$m" bash -c :', BARE),
     "BASH_ENV by an assignment in a file": ("printf 'BASH_ENV=%s' {v} > e; env \"$(cat e)\" bash -c :", BARE),
+    "BASH_ENV by a function and a file": (
+        'export o={v}; c=$(printenv o); h() { j=$2; }; h q "$c"; '
+        'printf \'BASH_ENV=%s\' "$j" > e; env "$(cat e)" bash -c :',
+        BARE,
+    ),
+    "BASH_ENV by a here-document and a file": (
+        'echo {v} > f; read -r c < f; j=$(cat <<E\n$c\nE\n); printf \'BASH_ENV=%s\' "$j" > e; env "$(cat e)" bash -c :',
+        BARE,
+    ),
     "PS4 behind a dollar": (f'{SIGN}PS4="$s"{{v}}; set -x; :', OPEN),
     "PS4 from read behind a dollar": (f'{SIGN}read -r PS4 <<< "$s"{{v}}; set -x; :', OPEN),
     "an expanded prompt behind a dollar": (f'{SIGN}x="$s"{{v}}; echo "${{x@P}}"', OPEN),
@@ -34,6 +43,7 @@ NAMES = {
     "a reference with a dollar": (f'{SIGN}declare -n r=x; r={{v}}; let "a[$s$x"', BEHIND),
     "a reference in a function": (f'{SIGN}f() {{ local -n r=$1; r=$2; }}; f result {{v}}; let "a[$s$result"', BEHIND),
     "a here-document": ('b={seen}; x=$(cat <<E\n{v}\nE\n); let "a$b$x"', END),
+    "a dollar in a quoted here-document": ("s=$(cat <<'E'\n$\nE\n); x={v}; let \"a[$s$x\"", BEHIND),
     "a here-document that joins": ('echo {v} > f; read -r x < f; b={seen}; j=$(cat <<E\na$b$x\nE\n); let "$j"', END),
     "the last argument": ('b={seen}; set -- q {v}; x=${@: -1}; let "a$b$x"', END),
     "the argument by its number": ('b={seen}; set -- q {v}; x=${!#}; let "a$b$x"', END),

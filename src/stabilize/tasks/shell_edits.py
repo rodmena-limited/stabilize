@@ -17,7 +17,7 @@ _KEEPS = re.compile(
     r"\3(?=[\s;&|)<]|\Z)"
     rf"|{_WORD}tr\s+-(?:cd|dc)\s+(['\"]?)(?:0-9|\[:digit:\])(?:\.|\\n)*\4(?=[\s;&|)<]|\Z)"
     rf"|{_WORD}sed\s+(?:-[Er]\s+)?(['\"])s([/|,#])\[\^0-9.?\][*+]?\6\6g\5(?=[\s;&|)<]|\Z)"
-    rf"|{_WORD}python[\d.]*\s+-c\s+(['\"])import sys;\s*print\(len\(sys\.(?:argv\[1\]|stdin\.read\(\))\)\)\7"
+    rf"|{_WORD}python[\d.]*\s+-c\s+(['\"])import sys\s*[;\n]\s*print\(len\(sys\.(?:argv\[1\]|stdin\.read\(\))\)\)\7"
 )
 _PROGRAMS = re.compile(
     rf"{_WORD}(?:tr|sed|[gmn]?awk|paste|xargs|rev|col|column|colrm|fmt|pr|iconv|uconv|recode|dd|ed|ex|vim?|m4|envsubst|join"
@@ -28,9 +28,10 @@ _CODE = re.compile(
     rf"{_WORD}(?:python[\d.]*|perl|ruby|node|deno|bun|php|lua[\w.]*|tclsh|Rscript|julia|guile|emacs)"
     r"(?:\s+-(?![ceErnpl-]+\b)[\w-]+)*(?:\s+-(?!m\b)[\w-]*|\s*<|\s*(?=[;&|)\n]|\Z)|\s+eval\s)"
 )
-_JQ = re.compile(
-    rf"{_WORD}jq\s[^;&]*?(?:\bsub\b|join|split|\badd\b|\+|plode|trim|@|\\|reduce|foreach|scan|capture|match|tojson|(?<=\s)-(?!-)\w*j|\$__)"
+_JQ_EDITS = re.compile(
+    r"\bsub\b|join|split|\badd\b|\+|plode|trim|@|\\|reduce|foreach|scan|capture|match|tojson|(?<=\s)-(?!-)\w*j|\$__"
 )
+_JQ = re.compile(rf"{_WORD}jq\s(?:'[^']*'|\"(?:[^\"\\]|\\.)*\"|[^'\";&\n])*", re.DOTALL)
 _CUTS = re.compile(rf"{_WORD}cut\s[^;&|\n]*(?:-\w*[cb]\s*[\d-]+,|--[ocb])")
 _REPLACES = re.compile(r"\$\{[^}/]*/|\w\s*\+=|\w\[[^\]\n]*\]\+=")
 _SIDE_BY_SIDE = re.compile(r"(?:\$(?:\w+|[@*])|[)}`])[$`({]")
@@ -78,6 +79,10 @@ def changes_text(command: str, spellings: str) -> bool:
     shown = set(_PROGRAMS.findall(_QUOTING.sub("", command)))
     if any(name not in shown for name in _PROGRAMS.findall(spellings)):
         return True
-    if _JQ.search(others) or _REPLACES.search(bare) or _SIDE_BY_SIDE.search(bare):
+    if (
+        any(_JQ_EDITS.search(one) for one in _JQ.findall(others))
+        or _REPLACES.search(bare)
+        or _SIDE_BY_SIDE.search(bare)
+    ):
         return True
     return _prints_together(others) or (_SEPARATES.search(bare) is not None and _ONE_TEXT.search(bare) is not None)
