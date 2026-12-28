@@ -137,7 +137,8 @@ use the database server's clock. Keep the two within the queue's
 Threads, processes and connection poolers
 -----------------------------------------
 
-Stores, queues and event stores are safe to share between threads. A
+Threads may share stores, queues and event stores. An in-memory SQLite database is the exception, because
+each thread sees a database of its own. A
 ``QueueProcessor`` runs its handlers on a thread pool and its tasks in a
 bulkhead; ``ProcessIsolatedTaskExecutor`` runs a task in a child process and
 brings its exception back whole. One SQLite file is one tenant per process: a

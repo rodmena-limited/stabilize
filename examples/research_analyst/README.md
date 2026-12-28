@@ -55,8 +55,9 @@ stubs so the engine still runs end to end.
 | Partial-failure tolerance | a failed researcher doesn't sink the run | `continuePipelineOnFailure` + N-of-M |
 
 LangGraph's persistence is checkpoint-based (state snapshots); stabilize commits
-**state + the continuation message in one transaction per step**, so a killed
-process resumes exactly where it stopped — demonstrated by `--chaos`.
+**state + the continuation message in one transaction per step**. After a kill the
+run goes on from the last committed step, and the task that was running starts
+again. `--chaos` shows this.
 
 ## Run it
 

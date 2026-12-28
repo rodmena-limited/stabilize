@@ -92,7 +92,11 @@ upgrade.
 - **Multi-merge.** A firing that was skipped ended the merge. A stage behind the merge started after the first firing and
   did not see the later ones.
 - **N-of-M.** A join behind a halted branch stayed `NOT_STARTED`, and its workflow ended `SUCCEEDED`. The join ends
-  `TERMINAL` when too few branches can still complete.
+  `TERMINAL` when too few branches can still complete, also when one of them is a multi-instance parent that cannot start.
+- **Joins in a loop.** A jump back runs a join again that also has an upstream before the loop. When the branch inside the
+  loop then stopped or was canceled, nothing started the join, and the workflow ended `TERMINAL` once its retries ran out.
+  The join now runs with what had reached it before. In the same loops, a recovery sweep started a discriminator or an
+  N-of-M join before the branch had run again.
 - **Late jumps.** A jump that was still queued when its stage or workflow was canceled was carried out. A stage of a
   canceled region ran again, and a canceled workflow kept stages that were `NOT_STARTED`. Such a jump is ignored now.
 - **Milestones.** Two stages that waited for the same join, each in front of one of its branches, waited for good. One

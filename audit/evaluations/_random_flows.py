@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import copy
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 DONE = {"SUCCEEDED", "FAILED_CONTINUE", "SKIPPED"}
 HALTS = {"STOPPED", "CANCELED", "NOT_STARTED"}
@@ -247,6 +247,9 @@ def expected(nodes: dict[str, Node], seen: dict[str, str]) -> dict[str, Fate]:
     region, behind, times = _region(nodes)
     if not times:
         return fates
+    if ref := _started_by_the_jump(nodes, fates, seen):
+        nodes = nodes | {ref: replace(nodes[ref], needs=[])}
+        fates = _one_pass(nodes, seen)
     loose = any(nodes[r].join not in ("AND", "OR") for r in region)
     before = {a for r in behind for a in _ancestors(nodes, r)} - behind if loose else set()
     passes = [_one_pass(nodes, won) for won in _outcomes(nodes, seen)]
@@ -268,12 +271,33 @@ def expected(nodes: dict[str, Node], seen: dict[str, str]) -> dict[str, Fate]:
     return fates
 
 
+def _started_by_the_jump(nodes: dict[str, Node], fates: dict[str, Fate], seen: dict[str, str]) -> str | None:
+    """The target of the loop if it ran behind a stage that halted: a jump starts it without its upstreams."""
+    for node in nodes.values():
+        if node.jump and node.jump[0] != node.ref and fates[node.ref].high:
+            target = node.jump[0]
+            return target if fates[target].status == {"NOT_STARTED"} and seen.get(target) in DONE else None
+    return None
+
+
+def _reset_by_the_jump(nodes: dict[str, Node]) -> set[str]:
+    """The stages on the path of the loop, and those behind them whose upstreams all run again."""
+    again = _region(nodes)[0]
+    while more := {n.ref for n in nodes.values() if n.needs and n.ref not in again and set(n.needs) <= again}:
+        again |= more
+    return again
+
+
 def _loosen(
     nodes: dict[str, Node], without: dict[str, str], fates: dict[str, Fate], behind: set[str], seen: dict[str, str]
 ) -> None:
     """Allow for a region that was canceled in any pass: a stage can have run in the passes before it, or in none."""
     whole = expected(nodes, without) if without != seen else fates
+    again = _reset_by_the_jump(nodes)
+    canceled_in_a_pass = any(seen.get(ref) == "CANCELED" for ref in again)
     for ref in behind:
+        if ref not in again and canceled_in_a_pass:
+            fates[ref].status |= whole[ref].status & DONE
         fates[ref].low = 0
         fates[ref].high = max(fates[ref].high, whole[ref].high)
         fates[ref].sees &= whole[ref].sees

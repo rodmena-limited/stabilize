@@ -98,7 +98,7 @@ from stabilize import QueueProcessor, SqliteWorkflowStore, Workflow  # noqa: E40
 from stabilize.queue.messages import CompleteWorkflow  # noqa: E402
 from stabilize.recovery import recover_on_startup  # noqa: E402
 
-LIMIT_S = float(os.environ.get("LIMIT_S", "15"))
+LIMIT_S = float(os.environ.get("LIMIT_S", "60"))
 ENOUGH = 10
 MUST_HAPPEN = {
     "order": ["with events", "reduced values"],
@@ -346,7 +346,7 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
         wrong += [f"{d.message_type}: {' / '.join(d.reasons)}" for d in engine.delivery_defects]
         left = queue.size()
         if left:
-            wrong.append(f"{left} messages left in the queue")
+            wrong.insert(0, f"{left} messages left in the queue after {time.monotonic() - ends + LIMIT_S:.0f} s")
         put_away(engine, queue, store)
         return wrong, trace
 

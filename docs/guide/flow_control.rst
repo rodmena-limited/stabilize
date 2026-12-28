@@ -1334,7 +1334,14 @@ If the jumping stage or its workflow is canceled before the jump is carried out,
 to 0.41.0 it ran the target again, and with it a stage whose region had been canceled.
 
 A jump back also resets the stages on the paths between the target and the jumping stage, joins
-included, and the stages behind them. A branch that is not on such a path keeps its result.
+included. A stage behind them is reset when all of its upstreams run again. A join beside the path that also
+has an upstream outside the loop keeps the result of the earlier pass, and so does what follows it.
+
+A discriminator, an N-of-M join or a multi-merge on such a path can also have an upstream outside it, which
+completed before the jump. The join then waits until an upstream on the path completes again. If none can,
+for example because the branch was stopped or canceled, the join runs with what had reached it before the
+jump. Up to 0.41.0 such a workflow stood still until its retries ran out and then ended ``TERMINAL``, and a
+recovery sweep started a discriminator or an N-of-M join before the branch had run again.
 
 A jump forward marks the stages it passes over as ``SKIPPED`` and the jumping stage as
 ``SUCCEEDED``. A stage beside the jump path that was waiting for one of them is then evaluated. Up

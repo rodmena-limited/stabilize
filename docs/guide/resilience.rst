@@ -1,7 +1,8 @@
 Resilience
 ==========
 
-Stabilize is designed to survive failures through optimistic locking, atomic deduplication, crash recovery, circuit breakers, bulkheads, and configuration versioning.
+This page describes what Stabilize does when something fails, and which settings change it. It covers
+optimistic locking, deduplication, crash recovery, circuit breakers, bulkheads and configuration versioning.
 
 Optimistic Locking
 ------------------
@@ -621,7 +622,7 @@ while they run. You can also trigger a sweep yourself at any time:
 
     results = processor.run_recovery()
 
-Recovery failures never disrupt message processing; they are caught and logged.
+A sweep that fails is logged, and the processor goes on handling messages.
 
 Timeout Semantics by Isolation Mode
 -----------------------------------

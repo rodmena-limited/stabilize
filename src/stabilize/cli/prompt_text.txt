@@ -1956,8 +1956,8 @@ and notifies the parent when all children complete.
 17. CONCURRENCY & RACE CONDITIONS
 ===============================================================================
 
-Stabilize handles concurrent execution safely through optimistic locking and
-idempotent message processing.
+Stabilize uses optimistic locking and idempotent message processing for
+concurrent execution.
 
 17.1 Optimistic Locking
 -----------------------

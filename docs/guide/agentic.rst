@@ -204,7 +204,7 @@ when the endpoint becomes unavailable.
    Provide API keys via environment variables (``OLLAMA_API_KEY`` /
    ``OPENAI_API_KEY``) — never hard-code them. The example in
    ``examples/agent_team/`` reads ``OLLAMA_API_KEY`` and falls back to offline
-   stubs when it is unset, so it always runs end to end.
+   stubs when it is unset.
 
 See Also
 --------

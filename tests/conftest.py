@@ -1,6 +1,7 @@
 """Shared pytest fixtures for parameterized backend testing."""
 
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -139,7 +140,7 @@ def no_event_outside_its_transaction(request: pytest.FixtureRequest) -> Generato
     except ImportError:
         import stabilize
 
-        if tuple(int(part) for part in stabilize.__version__.split(".")[:3]) >= (0, 34, 6):
+        if tuple(int(part) for part in re.findall(r"\d+", stabilize.__version__)[:3]) >= (0, 34, 6):
             raise
         yield
         return
