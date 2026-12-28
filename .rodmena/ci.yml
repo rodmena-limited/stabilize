@@ -259,10 +259,11 @@ jobs:
     steps:
       - name: Build the sdist and the wheel
         run: uv build --out-dir dist
-      - name: Every tracked file under src/stabilize and every migration is in the wheel
+      - name: Every tracked file under src/stabilize and examples and every migration is in the wheel
         run: |
           set -eu
           git ls-files src/stabilize | sed 's#^src/##' | grep -v '/__pycache__/' > expected.txt
+          git ls-files examples | sed 's#^#stabilize/#' >> expected.txt
           ls migrations/*.sql | sed 's#^#stabilize/#' >> expected.txt
           python3 - <<'PY'
           import pathlib, sys, tomllib, zipfile

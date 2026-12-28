@@ -133,6 +133,7 @@ include = [
     "/migrations",
     "/examples",
 ]
+artifacts = ["/examples/**/README.md"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "migrations" = "stabilize/migrations"
