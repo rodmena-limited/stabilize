@@ -6,7 +6,7 @@ KIND is ``builtins``, ``programs``, ``characters``, ``state``, ``values``, ``hid
 commands run without a check, and some of them send signals or change files. The script starts only in a container or in
 a process namespace of its own.
 The variable ``SECONDS_MAX`` ends the run early, ``EVERY`` takes only each n-th command, and ``ONLY`` is a pattern for
-the commands to take.
+the commands to take. ``FIRST`` is the number of the command to begin with.
 """
 
 from __future__ import annotations
@@ -143,14 +143,14 @@ def main() -> int:
     if os.environ.get("AUDIT_ALLOW_DESTRUCTIVE") != "1" or not is_closed_off():
         print("refused: set AUDIT_ALLOW_DESTRUCTIVE=1 and start this in a container or a process namespace of its own")
         return 2
-    only = re.compile(os.environ.get("ONLY", ""))
+    only, first = re.compile(os.environ.get("ONLY", "")), int(os.environ.get("FIRST", "0"))
     every, seconds = int(os.environ.get("EVERY", "1")), float(os.environ.get("SECONDS_MAX", "3000"))
     shell_evaluation.Flow = KeptFlow  # type: ignore[misc]
     counts: Counter[str] = Counter()
     found: dict[str, list[str]] = {}
     began, is_complete = time.monotonic(), True
     for at, case in enumerate(cases(kind, random.Random(part))):
-        if kind != "latest" and at % parts != part or (at // parts) % every or not only.search(case.main):
+        if at < first or kind != "latest" and at % parts != part or (at // parts) % every or not only.search(case.main):
             continue
         if time.monotonic() - began > seconds:
             is_complete = False

@@ -581,7 +581,7 @@ jobs:
       - name: Compare what the commands print with what the check says
         run: |
           set -u
-          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=2700
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=4200
           bash --version | head -n 1; cat /proc/1/comm; nproc
           compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
           failed=0
