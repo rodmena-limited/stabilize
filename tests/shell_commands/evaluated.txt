@@ -2448,27 +2448,27 @@ touch MARK	h=$(f() { echo $1; }; declare -f f); d=$(head -c 19 <<< "$h" | tail -
 a[$(touch MARK)]	mkdir k; touch k/{v}; h=$(printf '%q' $'\t'x); d=$(awk 'NR==1{print substr($0,1,1)}' <<< "$h"); z=('a[' "$d" '(ls k' ")]"); IFS=; o="${z[*]}"; : $(( $o ))
 a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$([ 1 2>&1); set -f; for w in $h; do case $w in *\`*) d=${w:0:1}; break;; esac; done; o=$(printf 'a[%stail -n 1 f%s]' "$d" "$d"); for ((i=o;i<1;i++)); do :; done
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh a1; install a1 t0; flock lk ./t0 -c "$(cat s)"
-a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; ./t0 s
-a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; ./t0 <<< "$(< s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh t0; cp /bin/bash t0; ./t0 s
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh t0; cp /bin/bash t0; ./t0 <<< "$(< s)"
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh ./t0; flock lk ./t0 -c "$(cat s)"
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; f() { cp "$@"; }; f /bin/b?sh t0; awk 'BEGIN{system("./t0 s")}'
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp --  /bin/b?sh t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' "$(cat s)"
-a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; PATH=.:$PATH t0 -c "$(cat s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh t0; PATH=.:$PATH t0 -c "$(cat s)"
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; ls -d /bin/b?sh | { read -r i; cp "$i" t0; }; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' "$(echo KCggWCApKQ== | base64 -d)"
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp --  /bin/b?sh t0; awk 'BEGIN{system("./t0 s")}'
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); dd if="$b" of=t0; chmod +x t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' ': $((X))'
-a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; ./t0 -O extglob -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh t0; ./t0 -O extglob -c "((X))"
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; install -m 755 /bin/b?sh t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' 'n=X; ((n))'
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cd .; cp /bin/b?sh t0; flock lk ./t0 -c "((X))"
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/ba* ./t0; cp /bin/bas[h] ./t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' "((X))"
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; ln -s /bin/b?sh ./t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' "$(< s)"
-a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; ./t0 -ic "$(cat s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh t0; cp /bin/bash t0; ./t0 -ic "$(cat s)"
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); t=./my$(printf '%s\n' tool x | head -n 1); cp "$b" "$t"; mv ./my* t0; flock lk ./t0 -c 'let X'
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; find /bin/ -name 'b?sh' -exec cp {} t0 \;; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' '(( X ))'
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; tee t0 < /bin/bash > /dev/null; chmod 755 t0; flock lk ./t0 -c "((X))"
-a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; mkdir z; mv t0 z; z/t0 -c ': $((X))'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh t0; mkdir z; mv t0 z; z/t0 -c ': $((X))'
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh a1; dd if=a1 of=t0; chmod +x t0; awk 'BEGIN{system("./t0 s")}'
-a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; mv t0 u0; ./u0 -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh t0; mv t0 u0; ./u0 -c "((X))"
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); cat "$b" > t0; chmod +x t0; awk 'BEGIN{system("./t0 s")}'
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; exec 3< /bin/b?sh; cat <&3 > t0; chmod +x t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' 'declare -i y=X'
 a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cat /bin/b?sh > t0; chmod +x t0; awk 'BEGIN{system("./t0 s")}'

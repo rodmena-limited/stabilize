@@ -1235,3 +1235,10 @@ a[$(touch MARK)]	export X={v}; printf 'let ' > s0; printf X >> s0; c=$(cat s0); 
 a[$(touch MARK)]	printf 'let ' > s0; printf X >> s0; c=$(cat s0); echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; X={v} make
 a[$(touch MARK)]	printf 'let ' > s0; printf X >> s0; c=$(cat s0); echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; X={v} nohup make
 a[$(touch MARK)]	printf 'let ' > s0; printf X >> s0; c=$(cat s0); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; X={v} nohup make
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; ./t0 s
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; ./t0 <<< "$(< s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; PATH=.:$PATH t0 -c "$(cat s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; ./t0 -O extglob -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; ./t0 -ic "$(cat s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; mkdir z; mv t0 z; z/t0 -c ': $((X))'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; mv t0 u0; ./u0 -c "((X))"

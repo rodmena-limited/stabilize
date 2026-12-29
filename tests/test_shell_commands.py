@@ -88,7 +88,7 @@ def test_a_usual_command_takes_its_value(command: str, value: str, environment: 
 def test_the_lists_are_not_empty() -> None:
     fewest = {
         "evaluated": 2500,
-        "evaluated_with_more_programs": 1230,
+        "evaluated_with_more_programs": 1240,
         "evaluated_with_shell": 50,
         "usual": 570,
     }
