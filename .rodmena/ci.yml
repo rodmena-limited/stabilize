@@ -16,6 +16,32 @@ jobs:
       - name: Ruff and mypy
         run: r=0; .venv/bin/ruff check src/ tests/ golden_standard_tests/ || r=1; .venv/bin/mypy src/ || r=1; exit $r
 
+  new:
+    name: "The tests that this release adds, and its probe of forward jumps, on this checkout"
+    needs: [lint]
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    services: [postgres]
+    timeout_minutes: 30
+    steps:
+      - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
+        run: |
+          set -eu
+          psql "$DATABASE_URL" -c "ALTER SYSTEM SET cluster_name = 'stabilize-gate-ci'"
+          data_dir="$(psql "$DATABASE_URL" -Atc 'SHOW data_directory')"
+          major="$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num' | cut -c1-2)"
+          su postgres -c "/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -l /tmp/pg-restart.log -w restart"
+          test "$(psql "$DATABASE_URL" -Atc 'SHOW cluster_name')" = stabilize-gate-ci
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: The files that expect/0.42.0.tests names
+        run: |
+          set -eu
+          cut -d: -f1 audit/evaluations/expect/0.42.0.tests | sed '/^$/d' | sort -u > /tmp/files; cat /tmp/files; test -s /tmp/files
+          STABILIZE_TEST_DSN="$DATABASE_URL" .venv/bin/python -m pytest @/tmp/files -q -n 3 -p no:cacheprovider -rfE
+      - name: Forward jumps in random workflows
+        run: JOBS=4 FLOWS=3000 FIRST=43100001 .venv/bin/python audit/evaluations/probe_forward_jumps.py
+
   probes:
     name: "Audit probes"
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
