@@ -40,7 +40,7 @@ def gate_of(stage: StageExecution, stages: Sequence[StageExecution]) -> tuple[Ga
     """The state of the milestone gate in front of *stage*, and the milestone stage it reads.
 
     While the workflow is about to fail, no gate in front of a stage without a parent counts as passed. That
-    includes a milestone behind an N-of-M join that will fail when its next branch arrives.
+    includes a milestone behind a join that will fail when its next branch arrives.
     """
     required = required_status(stage)
     milestone = next((s for s in stages if s.ref_id == stage.milestone_ref_id), None)

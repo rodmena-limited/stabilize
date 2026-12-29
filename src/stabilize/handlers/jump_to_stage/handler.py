@@ -31,6 +31,7 @@ from stabilize.handlers.jump_to_stage.detach import (
     forget,
     in_turn,
 )
+from stabilize.handlers.jump_to_stage.passed_over import get_bypassed_stages, is_unstarted, pass_over
 from stabilize.handlers.jump_to_stage.reset import (
     reset_for_jump,
     reset_stage_for_retry,
@@ -155,11 +156,13 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                         txn.remove_stage(stage_id, except_message_id=message.message_id)
                         continue
                     before = fresh.status
-                    mutate(fresh)
+                    goes_on = mutate(fresh)
                     if stage_id == message.stage_id:
                         fresh.context.pop(JUMP_KEY, None)
                     txn.store_stage(fresh)
                     self.record_stage_change(fresh, before)
+                    if goes_on:
+                        continue
                     txn.purge_stage_messages(stage_id, except_message_id=message.message_id)
                     txn.release_claims(message.execution_id, stage_id)
                     txn.discard_signals(message.execution_id, fresh.ref_id)
@@ -299,14 +302,19 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
             passed: set[str] = set()
             if not is_backward_jump:
                 skipped_stages = get_skipped_stages(execution, source_stage, target_stage)
-                passed = {source_stage.ref_id, *(skipped.ref_id for skipped in skipped_stages)}
+                bypassed = get_bypassed_stages(execution, source_stage, target_stage, skipped_stages)
+                mutations.extend((one.id, partial(pass_over, end_time=now)) for one in bypassed)
+                over = [*skipped_stages, *(one for one in bypassed if is_unstarted(one))]
+                passed = {source_stage.ref_id, *(one.ref_id for one in over)}
                 for skipped in skipped_stages:
                     if skipped.status == WorkflowStatus.NOT_STARTED:
                         logger.debug("Marking skipped stage: %s", skipped.ref_id)
                         mutations.append((skipped.id, partial(reset_stage_to_skipped, end_time=now)))
                 starts += [
                     released
-                    for released in get_released_stages(execution, source_stage, target_stage, skipped_stages)
+                    for released in get_released_stages(
+                        execution, source_stage, target_stage, [*skipped_stages, *bypassed]
+                    )
                     if released.status == WorkflowStatus.NOT_STARTED
                 ]
 

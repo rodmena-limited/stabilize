@@ -31,6 +31,7 @@ from stabilize.errors import TransientError, error_text, is_transient
 from stabilize.models.stage import StageExecution
 from stabilize.models.status import WorkflowStatus
 from stabilize.models.task import TaskExecution
+from stabilize.persistence.committed_marks import delivery_exempt
 from stabilize.persistence.tenancy import bind_tenant, current_tenant
 from stabilize.tasks.result import TaskResult
 
@@ -177,7 +178,8 @@ class ProcessIsolatedTaskExecutor:
         if hook is None:
             return None
         try:
-            result = hook(stage)
+            with delivery_exempt():
+                result = hook(stage)
         except Exception as exc:
             logger.error("on_timeout raised for %s after %.1fs: %s", type(task).__name__, seconds, exc)
             return None

@@ -20,6 +20,7 @@ from stabilize.errors.delivery import DuplicateDeliveryError
 from stabilize.finalizers import get_finalizer_registry
 from stabilize.handlers.run_task.generation import same_generation
 from stabilize.models.status import WorkflowStatus
+from stabilize.persistence.committed_marks import delivery_exempt
 from stabilize.persistence.save_window import keep_saving
 from stabilize.persistence.tenancy import TenancyModeChanged, TenantContextError, TenantMismatchError
 from stabilize.queue.messages import CompleteTask
@@ -115,7 +116,8 @@ def handle_cancellation(
     if not won["value"] or not hasattr(task, "on_cancel"):
         return
     try:
-        result = task.on_cancel(stage)
+        with delivery_exempt():
+            result = task.on_cancel(stage)
     except Exception as exc:
         logger.error("on_cancel raised for task %s: %s", task_model.name, exc)
         return

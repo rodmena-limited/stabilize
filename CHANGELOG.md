@@ -8,6 +8,20 @@
   of 2 and three branches, two stopped branches gave `TERMINAL`, but three gave `SUCCEEDED` and skipped all stages behind
   the join. The same holds when the branches wait behind different stopped stages. A single stopped stage before the
   split still ends the workflow `SUCCEEDED`.
+- **A discriminator whose branches have all stopped ends `TERMINAL`, and so does its workflow (#183).** The workflow ended
+  `SUCCEEDED`, and the stages behind the discriminator did not run. The rule is the one for N-of-M joins above.
+- **A workflow ends `SUCCEEDED` when a region was canceled and the rest of it ran to its end (#183).** It ended
+  `CANCELED`. It still does when a stage outside the region did not start because of a canceled one, when no last stage
+  of the workflow completed, and when a stage was canceled in another way. Code that reads `CANCELED` as "the region was
+  canceled" has to look at the stages.
+- **A jump forward passes over a join that only its target waits for (#183).** With a branch beside the jump, the join
+  ran after the target. It now ends `SKIPPED`, and the branch still runs to its end. A multi-merge that has already fired
+  finishes that run and does not fire again.
+- Canceling a `SubWorkflowTask`, or its timeout, no longer logs a handler defect and no longer fails the workflow with
+  strict delivery checks. The same holds for a hook of your own (`on_cancel`, `on_timeout`, `on_cleanup`, a finalizer)
+  that sends a message (#183).
+- An instance added after initial instances takes the next number. After `mi_instance_0` came `mi_instance_2`, and now
+  comes `mi_instance_1`. Without initial instances the first one is still `mi_instance_1` (#183).
 - **One process can store the events of several tenants (#179).** `configure_event_sourcing` keeps a recorder for each
   tenant. A second call used to replace the first one and the event bus, and the events of the first tenant were lost
   without a message. A tenant without a recorder now gets one warning.
@@ -18,6 +32,7 @@
 - The owner of a task lease starts with `PoolOptions.worker_id` when the queue has one (#179).
 - `HTTPTask(policy=WorkerPolicy(private_hosts=...))` allows the named private hosts and no others. The task took the
   policy and ignored this field. `STABILIZE_TASK_PRIVATE_HOSTS` still has no effect on `HTTPTask` (#179).
+- The installation guide names the system package that `stabilize[postgres]` needs, `libpq5` on Debian (#183).
 - The guides say what `allow_private_urls` allows, and how `StreamItem.event_type` relates to `Event.event_type` (#179).
 
 ## [0.42.0] - 2026-12-29

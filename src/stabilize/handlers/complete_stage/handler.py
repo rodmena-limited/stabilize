@@ -22,6 +22,7 @@ from stabilize.handlers.deferred_choice import settles_on_complete
 from stabilize.handlers.live_children import cancel_messages
 from stabilize.models.stage.enums import SyntheticStageOwner
 from stabilize.models.status import WorkflowStatus
+from stabilize.persistence.committed_marks import delivery_exempt
 from stabilize.persistence.tenancy import TenancyModeChanged, TenantContextError, TenantMismatchError
 from stabilize.queue.messages import (
     CompleteStage,
@@ -84,8 +85,9 @@ class CompleteStageHandler(CompleteStageDeferredMixin, CompleteStageFanOutMixin,
         )
         stage = settled.get("stage")
         if stage is not None:
-            self._invoke_task_cleanup(stage)
-            self.run_stage_finalizers(stage)
+            with delivery_exempt():
+                self._invoke_task_cleanup(stage)
+                self.run_stage_finalizers(stage)
 
     def _handle_with_retry(self, message: CompleteStage, settled: dict[str, StageExecution]) -> None:
         """Inner handle logic to be retried."""

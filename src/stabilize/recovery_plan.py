@@ -139,7 +139,7 @@ def _has_left_a_join_behind(workflow: Workflow) -> bool:
 
 
 def _misses_a_quorum(workflow: Workflow, pending: PendingView) -> bool:
-    """Whether an N-of-M join has to fail and no StartStage is queued, or would act, to say so."""
+    """Whether a discriminator or an N-of-M join has to fail and no StartStage is queued, or would act, to say so."""
     top = workflow.top_level_stages()
     if is_failing(top):
         return False

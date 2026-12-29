@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from stabilize.handlers.run_task.error import complete_with_error
 from stabilize.models.stage.completion_records import GATE_KEY, gate_checked
+from stabilize.persistence.committed_marks import delivery_exempt
 from stabilize.tasks.interface import SkippableTask
 from stabilize.tasks.result import TaskResult
 
@@ -39,7 +40,8 @@ def complete_timed_out(
     result: TaskResult | None = None
     if hook is not None:
         try:
-            result = hook(stage)
+            with delivery_exempt():
+                result = hook(stage)
         except Exception as exc:
             logger.error("on_timeout raised for task %s: %s", task_model.name, exc)
             reason = f"{reason}; on_timeout raised {type(exc).__name__}: {exc}"

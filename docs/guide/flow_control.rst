@@ -288,10 +288,11 @@ When a branch has reached the join and too few others are left for the threshold
 TERMINAL. A branch that waits behind a halted stage does not count as one that is left. Up to 0.41.0 it
 did, and the workflow could end ``SUCCEEDED`` although the threshold was missed.
 
-When every branch has stopped, the join ends TERMINAL too, and so does the workflow. Up to 0.42.0 the join
-stayed ``NOT_STARTED`` and the workflow ended ``SUCCEEDED``. This also holds for branches that wait behind
-different stopped stages. When one stopped stage alone keeps all branches from the join, for example a stage
-before the split, the join does not run and the workflow ends ``SUCCEEDED``, as `When a Branch Halts`_ describes.
+When every branch has stopped, a discriminator or an N-of-M join ends TERMINAL, and so does the workflow. Up
+to 0.42.0 the join stayed ``NOT_STARTED`` and the workflow ended ``SUCCEEDED``. This also holds for branches that
+wait behind different stopped stages. When one stopped stage alone keeps all branches from the join, for example
+a stage before the split, the join does not run and the workflow ends ``SUCCEEDED``, as `When a Branch Halts`_
+describes.
 
 A join that all branches have left out is SKIPPED. Up to 0.40.0 it waited for
 ``max_stage_wait_retries`` deliveries of its ``StartStage``, one hour with the default settings.
@@ -473,6 +474,12 @@ Cancel all stages in a named region at once. Tag stages with
 The other branches go on, and the stages behind a canceled one stay ``NOT_STARTED``. A jump that a stage
 asked for before it was canceled is ignored.
 
+The workflow ends ``SUCCEEDED`` when the rest of it ran to its end: no stage outside the region stayed
+``NOT_STARTED`` because of a canceled one, and at least one stage that no other stage waits for ended
+``SUCCEEDED`` or ``FAILED_CONTINUE``. In every other case it ends ``CANCELED``. Up to 0.42.0 it ended
+``CANCELED`` whenever a stage of the region had been canceled. Read the status of the stages when you need to
+know whether a region was canceled.
+
 When a Branch Halts
 ~~~~~~~~~~~~~~~~~~~
 
@@ -495,7 +502,8 @@ canceled. The context of the stage can change that:
 A workflow with a ``STOPPED`` or ``CANCELED`` stage ends when no other stage can run. A branch that is
 suspended, paused or buffered counts as one that can. A join that waits for a stage behind the halted
 one does not. The result is ``CANCELED`` if a stage was canceled and ``SUCCEEDED`` otherwise, unless a
-``STOPPED`` stage has ``completeOtherBranchesThenFail``.
+``STOPPED`` stage has ``completeOtherBranchesThenFail``. `Cancel Region (WCP-25)`_ describes when a workflow
+with a canceled region ends ``SUCCEEDED``.
 
 Up to 0.40.0 such a join kept the workflow ``RUNNING`` when the last branch to complete led into it. A
 ``STOPPED`` stage ended the workflow while another branch was suspended.
@@ -1005,6 +1013,11 @@ An added instance has no tasks of its own. It takes the ``instance_type`` given 
 registered for that type builds its tasks when it starts. ``create_dynamic`` refuses a type
 with no registered builder.
 
+The initial instances of ``plan`` are ``plan_instance_0``, ``plan_instance_1`` and so on, and added instances
+continue the numbers. After two initial instances the first added one is ``plan_instance_2``. Without initial
+instances the first added one is ``plan_instance_1``. Up to 0.42.0 one number was left out after initial
+instances. Use the ``ref_id`` of the instance that ``add_multi_instance`` returns and do not build the name.
+
 Dynamic instances inside a loop
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -1359,6 +1372,11 @@ A jump forward marks the stages it passes over as ``SKIPPED`` and the jumping st
 ``SUCCEEDED``. A stage beside the jump path that was waiting for one of them is then evaluated. Up
 to 0.40.0 such a stage, for example a join behind the jumping stage, stayed ``NOT_STARTED`` and the
 workflow did not end.
+
+A join on the way to the target is passed over too when only the target waits for it, even if it has further
+branches beside the jump. Those branches run to their end, and the join does not run after them. Up to 0.42.0
+it ran after the target. A multi-merge on the way that has already fired finishes that run and does not fire
+again.
 
 Jump Count Limiting
 ~~~~~~~~~~~~~~~~~~~

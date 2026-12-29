@@ -84,6 +84,10 @@ pip install stabilize[all]       # all optional features
 
 Requires Python 3.11 or newer.
 
+`stabilize[postgres]` installs `psycopg`, which loads PostgreSQL's client library `libpq` from the system. Slim
+container images do not contain it, and `import psycopg` then fails with `no pq wrapper available`. Install the
+package `libpq5` on Debian and Ubuntu, or `libpq` on Alpine and Fedora.
+
 A workflow definition is code. Whoever may write one can run commands with the
 rights of the worker. From 0.42.0 the built-in tasks ask their worker before they
 use its files, its environment, a private host or a privileged container

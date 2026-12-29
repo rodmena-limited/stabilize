@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from stabilize.errors import MultiInstanceRefusedError
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.queue.messages import AddMultiInstance
 from stabilize.stages.dynamic_instance import INSTANCE_COUNT, REFUSED, add_instance_in, admit, refusal_record
@@ -60,22 +61,22 @@ class AddMultiInstanceHandler(StabilizeHandler[AddMultiInstance]):
         """Inner handle logic to be retried."""
 
         def on_stage(stage: StageExecution) -> None:
-            refused, join = admit(self.repository, stage)
-            if refused is not None:
+            place = admit(self.repository, stage)
+            if isinstance(place, MultiInstanceRefusedError):
                 logger.error(
                     "AddMultiInstance for stage %s refused (%s): %s",
                     stage.name,
-                    refused.refusal,
-                    refused.reason,
+                    place.refusal,
+                    place.reason,
                 )
-                stage.context[REFUSED] = refusal_record(refused)
+                stage.context[REFUSED] = refusal_record(place)
                 with self.repository.transaction(self.queue) as txn:
                     txn.store_stage(stage)
                     self.mark_in(txn, message, "AddMultiInstance")
                 return
 
             with self.repository.transaction(self.queue) as txn:
-                instance = add_instance_in(txn, stage, join, message.instance_context)
+                instance = add_instance_in(txn, stage, place, message.instance_context)
                 self.mark_in(txn, message, "AddMultiInstance")
 
             logger.info(

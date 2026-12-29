@@ -17,9 +17,11 @@ from stabilize.dag.milestone import is_failing
 from stabilize.dag.passes import REACHED_BEFORE, is_left_behind
 from stabilize.dag.quorum import misses_quorum
 from stabilize.dag.startable import IN_PROGRESS, by_ref_id, can_go_on, closes, fires_again, start_would_act
+from stabilize.dag.withdrawn import ran_beside_its_region
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.deferred_choice import fail_member, lost_choices
 from stabilize.handlers.never_started import cancel_never_started
+from stabilize.models.stage.enums import JoinType
 from stabilize.models.status import CONTINUABLE_STATUSES, WorkflowStatus
 from stabilize.queue.messages import (
     CancelStage,
@@ -43,6 +45,12 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _WITHOUT_FAILURE = frozenset({WorkflowStatus.NOT_STARTED, WorkflowStatus.SUCCEEDED, WorkflowStatus.SKIPPED})
+
+
+def _why_missed(stage: StageExecution) -> str:
+    if stage.join_type == JoinType.DISCRIMINATOR:
+        return "Discriminator: no branch is left that can reach it"
+    return f"N-of-M join: too few branches are left to reach the threshold of {stage.join_threshold}"
 
 
 class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
@@ -234,11 +242,12 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
             return None
 
         goes_on = can_go_on(stages)
+        withdrawn = not execution.is_canceled and not goes_on and ran_beside_its_region(stages)
         if WorkflowStatus.STOPPED in statuses and not goes_on:
             if self._should_override_success(execution):
                 return WorkflowStatus.TERMINAL
             cut_short = execution.is_canceled and (due or WorkflowStatus.NOT_STARTED in statuses)
-            if cut_short or WorkflowStatus.CANCELED in statuses:
+            if cut_short or (WorkflowStatus.CANCELED in statuses and not withdrawn):
                 return WorkflowStatus.CANCELED
             return WorkflowStatus.SUCCEEDED
 
@@ -250,8 +259,9 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
 
         sibling_can_run = not execution.is_canceled and goes_on
         if (WorkflowStatus.CANCELED in statuses and not sibling_can_run) or (waiting and not active):
-            fails = self._should_override_success(execution)
-            return WorkflowStatus.TERMINAL if fails else WorkflowStatus.CANCELED
+            if self._should_override_success(execution):
+                return WorkflowStatus.TERMINAL
+            return WorkflowStatus.SUCCEEDED if withdrawn else WorkflowStatus.CANCELED
 
         if active:
             logger.debug(
@@ -291,16 +301,16 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
         return None
 
     def _end_missed_joins(self, execution: Workflow) -> list[StageExecution]:
-        """End each N-of-M join that misses its threshold as TERMINAL."""
+        """End each discriminator and N-of-M join that too few branches can reach as TERMINAL."""
         stages = execution.top_level_stages()
         if execution.is_canceled or is_failing(stages):
             return []
         missed = [stage for stage in stages if misses_quorum(stage, stages)]
         for stage in missed:
-            logger.warning("N-of-M join %s cannot reach its threshold of %d", stage.name, stage.join_threshold)
+            reason = _why_missed(stage)
+            logger.warning("%s ends TERMINAL. %s", stage.name, reason)
             self.set_stage_status(stage, WorkflowStatus.TERMINAL)
             stage.end_time = self.current_time_millis()
-            reason = f"N-of-M join: too few branches are left to reach the threshold of {stage.join_threshold}"
             stage.context["exception"] = {"details": {"error": reason}}
         return missed
 

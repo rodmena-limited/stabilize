@@ -16,6 +16,16 @@ For PostgreSQL support:
 
     pip install stabilize[postgres]
 
+This installs ``psycopg``, which loads PostgreSQL's client library ``libpq`` from the system. Slim container images
+do not contain it, and ``import psycopg`` then fails with ``no pq wrapper available``. In a Debian or Ubuntu image,
+install it first:
+
+.. code-block:: bash
+
+    apt-get update && apt-get install -y --no-install-recommends libpq5
+
+On Alpine and Fedora the package is called ``libpq``.
+
 A PostgreSQL database needs two commands before the first workflow. The first creates stabilize's tables.
 The second creates ``rc_circuit_breakers``, where the workers share the state of their circuit breakers:
 

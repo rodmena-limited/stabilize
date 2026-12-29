@@ -15,6 +15,7 @@ from stabilize.handlers.cancel_hooks import run_cancel_hooks
 from stabilize.handlers.deferred_choice import record_settle_row
 from stabilize.models.stage.completion_records import recorded_completion
 from stabilize.models.status import WorkflowStatus
+from stabilize.persistence.committed_marks import delivery_exempt
 from stabilize.queue.messages import CancelStage, CompleteStage, CompleteWorkflow
 from stabilize.tasks.handles import bind_engine
 from stabilize.tasks.loop_steps import clear_loop
@@ -79,7 +80,7 @@ class CancelStageHandler(StabilizeHandler[CancelStage]):
         )
         stage = settled.get("stage")
         if stage is not None:
-            with bind_engine(self.repository, self.queue):
+            with bind_engine(self.repository, self.queue), delivery_exempt():
                 self._run_hooks(stage, settled["moved"])
                 self.run_stage_finalizers(stage)
 

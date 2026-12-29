@@ -17,6 +17,7 @@ from stabilize.handlers.deferred_choice import failure_left_by, record_settle_ro
 from stabilize.handlers.multi_merge import next_firing, stays_open
 from stabilize.models.stage.enums import JoinType
 from stabilize.models.status import WorkflowStatus
+from stabilize.persistence.committed_marks import delivery_exempt
 from stabilize.queue.messages import (
     CompleteWorkflow,
     ContinueParentStage,
@@ -84,7 +85,7 @@ class SkipStageHandler(StabilizeHandler[SkipStage]):
         )
         stage = settled.get("stage")
         if stage is not None and message.pruned:
-            with bind_engine(self.repository, self.queue):
+            with bind_engine(self.repository, self.queue), delivery_exempt():
                 run_cancel_hooks(self.task_registry, stage, settled["moved"])
                 self.run_stage_finalizers(stage)
 

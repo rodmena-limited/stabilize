@@ -54,13 +54,16 @@ def _state() -> _Delivery:
 
 
 def record_committed(message_ids: Iterable[str], pushed: bool = False) -> None:
-    """Record a committed transaction of the delivery being handled on this thread: its marks, and whether it pushed."""
+    """Record a committed transaction of the delivery being handled on this thread: its marks, and whether it pushed.
+
+    A push in a ``delivery_exempt`` block is not recorded.
+    """
     state = _state()
     if not state.active:
         return
     marked = tuple(message_ids)
     state.marked.update(marked)
-    if pushed:
+    if pushed and state.exempt == 0:
         state.pushes.append(marked)
 
 
@@ -190,7 +193,7 @@ def clear_recent_defects() -> None:
 
 @contextmanager
 def delivery_exempt() -> Iterator[None]:
-    """Pushes in this block belong to no handler: the orchestrator, recovery, signalling, NoOpTransaction."""
+    """Pushes in this block belong to no handler: orchestrator, recovery, signalling, task hooks, NoOpTransaction."""
     state = _state()
     state.exempt += 1
     try:
