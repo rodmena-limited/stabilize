@@ -158,7 +158,7 @@ from datetime import timedelta
 from stabilize import SqliteQueue, SqliteWorkflowStore, QueueProcessor, Task, TaskRegistry, TaskResult
 from stabilize.queue.processor.config import QueueProcessorConfig
 
-dsn, marker, mode = sys.argv[1:4]
+dsn, marker, mode, go = sys.argv[1:5]
 
 class SlowLeaseTask(Task):
     def execute(self, stage):
@@ -177,6 +177,9 @@ proc = QueueProcessor(
     queue, store=store, task_registry=reg,
     config=QueueProcessorConfig(poll_frequency_ms=20, max_workers=2),
 )
+open(f"{go}.{mode}", "w").close()
+while not os.path.exists(go):
+    time.sleep(0.01)
 proc.start()
 time.sleep(10.0)
 proc.stop(wait=True)
@@ -206,7 +209,15 @@ def check_cr02_task_lease_sigkill_wedge() -> None:
         store.store(wf)
         Orchestrator(queue).start(wf)
 
-        w1 = subprocess.Popen([sys.executable, str(worker_py), dsn, str(marker), "w1"], env=env)
+        go1, go2 = Path(tmpdir) / "go1", Path(tmpdir) / "go2"
+        w1 = subprocess.Popen([sys.executable, str(worker_py), dsn, str(marker), "w1", str(go1)], env=env)
+        w2 = subprocess.Popen([sys.executable, str(worker_py), dsn, str(marker), "w2", str(go2)], env=env)
+        loaded = [Path(f"{go1}.w1"), Path(f"{go2}.w2")]
+        deadline = time.monotonic() + 60.0
+        while time.monotonic() < deadline and not all(one.exists() for one in loaded):
+            time.sleep(0.05)
+        assert all(one.exists() for one in loaded), "a worker did not load"
+        go1.touch()
         deadline = time.monotonic() + 8.0
         while time.monotonic() < deadline and not marker.exists():
             time.sleep(0.05)
@@ -215,9 +226,9 @@ def check_cr02_task_lease_sigkill_wedge() -> None:
         os.kill(w1.pid, signal.SIGKILL)
         w1.wait()
 
-        # Wait 1.2s (> lock_duration=1s, < lease TTL=3s) and start worker2
+        # Wait 1.2s (> lock_duration=1s, < lease TTL=3s) and let the loaded worker2 poll
         time.sleep(1.2)
-        w2 = subprocess.Popen([sys.executable, str(worker_py), dsn, str(marker), "w2"], env=env)
+        go2.touch()
         # Wait 4.5s (well past lease TTL=3s)
         time.sleep(4.5)
         final = store.retrieve(wf.id)
