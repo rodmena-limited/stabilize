@@ -79,9 +79,22 @@ def test_a_long_command_takes_any_text(command: str) -> None:
     assert fill(command, {"v": NOTE}, "bash", WORKER)
 
 
+LIMIT = 130
+
+
+def unit() -> float:
+    """The CPU time of a fixed piece of work, about 0.12 s on a free core."""
+    began, words = time.process_time(), dict.fromkeys(range(977), "")
+    for at in range(400_000):
+        words[at % 977] = words[at % 977][-20:] + f"{at % 977}:{at % 13}"
+    return time.process_time() - began
+
+
 @pytest.mark.parametrize("command", ENDLESS.values(), ids=ENDLESS)
 def test_texts_without_an_end_do_not_hold_the_worker(command: str) -> None:
-    began = time.process_time()
+    before, began = unit(), time.process_time()
     with pytest.raises(PlaceholderError):
         fill(command, {"v": "a[$(touch MARK)] Q(touch MARK)"}, "bash", WORKER)
-    assert time.process_time() - began < 20
+    took = time.process_time() - began
+    limit = LIMIT * max(before, unit())
+    assert took < limit, f"{took:.1f} s of CPU time, and this machine has a limit of {limit:.1f} s"

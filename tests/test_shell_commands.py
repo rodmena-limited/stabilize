@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from stabilize.models.status import WorkflowStatus as S
-from stabilize.tasks.shell_placeholders import PlaceholderError, fill
+from stabilize.tasks.shell_placeholders import fill
 from tests.test_shell_evaluation import run as run_in
 from tests.test_shell_reach import run, runs_unchecked
 
@@ -74,9 +74,9 @@ def test_a_value_for_more_programs_is_refused(command: str, value: str, tmp_path
 
 
 @pytest.mark.parametrize(("command", "value"), _cases("evaluated_with_shell"))
-def test_a_value_is_refused_when_the_worker_has_a_shell(command: str, value: str) -> None:
-    with pytest.raises(PlaceholderError, match=r"\{v\}"):
-        fill(command, {"v": value}, "bash", WITH_SHELL)
+def test_a_value_is_refused_when_the_worker_has_a_shell(command: str, value: str, tmp_path: Path) -> None:
+    result, error = run_in(command, tmp_path, v=value, env={"SHELL": "/bin/bash"})
+    assert result.status is S.TERMINAL and "{v}" in error, f"the value was taken in {command!r}: {error}"
 
 
 @pytest.mark.parametrize("environment", [{}, WORKER, WITH_SHELL], ids=["bare", "worker", "with a shell"])

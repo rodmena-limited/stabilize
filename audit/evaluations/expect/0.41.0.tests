@@ -576,9 +576,9 @@ tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 118
 tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1199]|the value was taken in
 tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1213]|the value was taken in
 tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1227]|the value was taken in
-tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 1]|DID NOT RAISE
-tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 15]|DID NOT RAISE
-tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 29]|DID NOT RAISE
+tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 1]|the value was taken in
+tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 15]|the value was taken in
+tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 29]|the value was taken in
 tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a variable]|the value was taken in
 tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a function]|the value was taken in
 tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a file]|the value was taken in
