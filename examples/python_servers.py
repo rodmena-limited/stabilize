@@ -138,7 +138,7 @@ def main():
             stages=stages,
         )
         store.store(workflow)
-        Orchestrator(queue).start(workflow)
+        Orchestrator(queue, store=store).start(workflow)
 
     print(f"\nServer 1: http://localhost:19001 ({DIR1})")
     print(f"Server 2: http://localhost:19002 ({DIR2})")

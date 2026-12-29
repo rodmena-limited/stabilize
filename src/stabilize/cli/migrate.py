@@ -302,6 +302,7 @@ def mg_up(
                 runner.run(["verify"], workdir, run.conninfo)
                 print("Applying pending migrations: mg apply", flush=True)
                 runner.run(["apply", "--yes"], workdir, run.conninfo)
+            _tell_about_breaker_table(conn)
     except (TakeoverRefusedError, AdoptionRefusedError, ZoneRefusedError) as e:
         print(f"Error: {e}")
         sys.exit(1)
@@ -311,6 +312,20 @@ def mg_up(
     except psycopg.Error as e:
         print(f"Database error: {redact_text(str(e))}")
         sys.exit(1)
+
+
+def _tell_about_breaker_table(conn: Any) -> None:
+    row = conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'rc_circuit_breakers' AND relkind IN ('r', 'p'))"
+    ).fetchone()
+    if row and row[0]:
+        return
+    print(
+        "Note: this database has no table rc_circuit_breakers. Workers that have MG_DATABASE_URL in their "
+        "environment share the state of their circuit breakers there. Without the table each worker logs an error "
+        "and keeps a state of its own. To create it, run this with the URL of this database:\n"
+        "  RC_DB_DSN='<database URL>' resilient-circuit-cli pg-setup --yes --grant-to <role of the workers>"
+    )
 
 
 def _status_rows(run: _Run, state: MigrettiState, untracked: set[str]) -> list[tuple[str, str]]:

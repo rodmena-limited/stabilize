@@ -182,7 +182,10 @@ The client does not follow a redirect of a model server. The task ends ``TERMINA
 address to set instead.
 
 ``HTTPTask`` refuses a private address unless its stage sets ``allow_private_urls``. No setting of the
-worker is needed for that.
+worker is needed for that, and ``private_hosts`` and ``STABILIZE_TASK_PRIVATE_HOSTS`` have no effect on this task, also
+when it is built with ``HTTPTask(policy=...)``. ``allow_private_urls`` turns the address check off for the stage. The
+request can then go to any address the worker reaches, including ``127.0.0.1`` and the metadata service of a cloud at
+``169.254.169.254``. Leave it off for a stage whose ``url`` comes from someone you do not trust.
 
 When a server redirects a request to another scheme, host or port, only ``Accept``, ``Content-Type`` and
 ``User-Agent`` are sent there. 0.41.0 also sent ``Authorization`` and the headers of the stage.

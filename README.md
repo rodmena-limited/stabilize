@@ -454,6 +454,13 @@ stabilize mg-up --db-url postgres://user:pass@host:5432/dbname
 stabilize mg-status --db-url postgres://user:pass@host:5432/dbname
 ```
 
+Workers that have `MG_DATABASE_URL` in their environment share the state of their circuit breakers in the
+table `rc_circuit_breakers`. A second command creates it, and `mg-up` prints it while the table is missing:
+
+```bash
+RC_DB_DSN=postgres://user:pass@host:5432/dbname resilient-circuit-cli pg-setup --yes --grant-to <role of the workers>
+```
+
 `mg-up` runs [migretti](https://pypi.org/project/migretti/) (`mg verify`, then `mg apply`)
 on the migration files shipped in the package, and migretti records them in `_migrations`
 in the target schema. On a database set up by stabilize 0.33.1 or earlier, the first

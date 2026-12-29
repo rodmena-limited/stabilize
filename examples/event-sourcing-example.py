@@ -57,7 +57,7 @@ def setup_pipeline_runner(
     configure_event_sourcing(event_store)
 
     processor = QueueProcessor(queue, store=store, task_registry=task_registry)
-    orchestrator = Orchestrator(queue)
+    orchestrator = Orchestrator(queue, store=store)
     return processor, orchestrator
 
 

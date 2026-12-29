@@ -8,6 +8,16 @@
   of 2 and three branches, two stopped branches gave `TERMINAL`, but three gave `SUCCEEDED` and skipped all stages behind
   the join. The same holds when the branches wait behind different stopped stages. A single stopped stage before the
   split still ends the workflow `SUCCEEDED`.
+- **One process can store the events of several tenants (#179).** `configure_event_sourcing` keeps a recorder for each
+  tenant. A second call used to replace the first one and the event bus, and the events of the first tenant were lost
+  without a message. A tenant without a recorder now gets one warning.
+- `Orchestrator.unpause` raises `RuntimeError` when the orchestrator has no store and no stage of the given workflow is
+  `PAUSED`. It returned without a word, and the workflow stayed `PAUSED`. The examples now pass `store=` (#179).
+- `mg-up` prints the command that creates `rc_circuit_breakers` when the database does not have this table (#179).
+- `Workflow.create` logs a warning for an output reducer that its process does not know (#179).
+- The owner of a task lease starts with `PoolOptions.worker_id` when the queue has one (#179).
+- The guides say what `allow_private_urls` allows, that `private_hosts` does not apply to `HTTPTask`, and how
+  `StreamItem.event_type` relates to `Event.event_type` (#179).
 
 ## [0.42.0] - 2026-12-29
 

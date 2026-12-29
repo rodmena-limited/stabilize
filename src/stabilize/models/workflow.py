@@ -92,6 +92,8 @@ class PausedDetails:
 def validate_stages(stages: list[StageExecution]) -> None:
     """Refuse stages that could never run as declared, before anything is stored.
 
+    An output reducer that this process does not know gets a warning, because the worker may register it.
+
     A cycle or a typo'd requisite ref discovered at run time surfaces as
     "Exceeded max retries waiting for upstream stages", indistinguishable from
     legitimate contention.
@@ -100,11 +102,13 @@ def validate_stages(stages: list[StageExecution]) -> None:
     from stabilize.dag.deferred_choice import validate_deferred_choice_groups
     from stabilize.dag.milestone import validate_milestones
     from stabilize.dag.topological import validate_stage_graph
+    from stabilize.reducers import warn_of_unknown_reducers
 
     validate_stage_graph(stages)
     validate_deferred_choice_groups(stages)
     validate_concurrency_groups(stages)
     validate_milestones(stages)
+    warn_of_unknown_reducers(stages)
 
 
 @dataclass

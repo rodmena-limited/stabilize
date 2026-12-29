@@ -117,7 +117,8 @@ class RunTaskHandler(StabilizeHandler[RunTask], RunTaskSavingMixin):
         self.isolation_mode = os.environ.get("STABILIZE_ISOLATION_MODE", "thread").lower()
         self.process_executor = ProcessIsolatedTaskExecutor() if self.isolation_mode == "process" else None
 
-        self.task_lease = build_task_lease(repository)
+        worker_id = getattr(queue, "worker_id", None)
+        self.task_lease = build_task_lease(repository, worker_id if isinstance(worker_id, str) else None)
         self.turns = TurnDelays(self.retry_delay)
 
         # Initialize resilience components with defaults if not provided

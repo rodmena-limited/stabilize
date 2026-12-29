@@ -34,9 +34,23 @@ Enable event sourcing with a single call:
 
    # That's it — all handlers now record events automatically.
 
-The ``configure_event_sourcing`` function sets up a global event recorder and
-event bus. Handlers detect the recorder via a global fallback, so no changes
+The ``configure_event_sourcing`` function sets up an event recorder and an event bus
+for the process. Handlers find the recorder by themselves, so no changes
 to existing workflow code are needed.
+
+A process that serves several tenants calls it once for each, with the event store of that tenant and before
+it builds the tenant's processor:
+
+.. code-block:: python
+
+   for tenant in ("acme", "globex"):
+       configure_event_sourcing(PostgresEventStore(dsn, tenant=tenant))
+
+The handlers, ``emit_progress`` and a pause through the store write to the recorder of the workflow's tenant.
+The event bus is shared, and the subscriptions made before a further call stay. When a process has recorders
+and none for a tenant that it serves, ``QueueProcessor`` refuses to start for this tenant, and elsewhere the engine logs
+one warning that the tenant's events are not stored. Up to 0.42.0 a process had one recorder. A second
+call replaced it together with the bus, and the events of the first tenant were lost without a message.
 
 Event Types
 -----------
@@ -178,8 +192,9 @@ Use the event bus to receive events in real-time:
    )
 
 A subscription receives the events of one tenant. ``subscribe(..., tenant="acme")`` names it. Without the
-argument it is the tenant of the calling thread, for example inside a task, and otherwise the tenant whose
-events the recorder of this process stores. ``tenant="*"`` receives the events of all tenants. When a
+argument it is the tenant of the calling thread, for example inside a task, and otherwise the tenant that
+``configure_event_sourcing`` was called for last. A subscription made before the first call is for the tenant of
+that call. In a process with several tenants, name the tenant. ``tenant="*"`` receives the events of all tenants. When a
 subscription that named no tenant would have received another tenant's event, the bus logs one warning. Up to
 0.41.0 such a subscription received the events of all tenants in the process. In a schema without tenants
 nothing changes.

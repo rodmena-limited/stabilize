@@ -249,7 +249,7 @@ recorder = configure_event_sourcing(event_store)
 
 config = QueueProcessorConfig(poll_frequency_ms=5, max_workers=10)
 processor = QueueProcessor(queue, config=config, store=store, task_registry=registry)
-orchestrator = Orchestrator(queue)
+orchestrator = Orchestrator(queue, store=store)
 
 # Build workflow: trigger → 32 parallel HTTP stages
 stages = [

@@ -407,7 +407,7 @@ def setup_runner() -> tuple[SqliteWorkflowStore, SqliteQueue, QueueProcessor, Or
     # Create processor with auto-registered handlers
     processor = QueueProcessor(queue, store=repository, task_registry=task_registry)
 
-    runner = Orchestrator(queue)
+    runner = Orchestrator(queue, store=repository)
     return repository, queue, processor, runner
 
 

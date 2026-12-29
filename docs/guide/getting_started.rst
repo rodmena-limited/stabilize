@@ -16,6 +16,19 @@ For PostgreSQL support:
 
     pip install stabilize[postgres]
 
+A PostgreSQL database needs two commands before the first workflow. The first creates stabilize's tables.
+The second creates ``rc_circuit_breakers``, where the workers share the state of their circuit breakers:
+
+.. code-block:: bash
+
+    stabilize mg-up --db-url "$DSN"
+    RC_DB_DSN="$DSN" resilient-circuit-cli pg-setup --yes --grant-to "$RUNTIME_ROLE"
+
+``mg-up`` also reads the URL from ``MG_DATABASE_URL``, and ``resilient-circuit-cli`` reads ``RC_DB_DSN`` only.
+``RUNTIME_ROLE`` is the role that your workers connect with. A worker uses the second table when
+``MG_DATABASE_URL`` is in its environment. If you do not set that variable for the workers, each keeps the
+state for itself and you can leave the second command out (see :doc:`resilience`).
+
 Quick Start
 -----------
 
@@ -46,7 +59,7 @@ Create a simple "Hello World" workflow.
 
     processor = QueueProcessor(queue, store=store, task_registry=registry)
 
-    orchestrator = Orchestrator(queue)
+    orchestrator = Orchestrator(queue, store=store)
 
     # 4. Create & Run Workflow
     workflow = Workflow.create(

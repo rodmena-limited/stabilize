@@ -35,8 +35,15 @@ Custom reducers can be registered with :func:`register_reducer`.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+import difflib
+import logging
+from collections.abc import Callable, Iterable
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from stabilize.models.stage import StageExecution
+
+logger = logging.getLogger(__name__)
 
 # A reducer folds a list of per-branch values into one combined value.
 Reducer = Callable[[list[Any]], Any]
@@ -101,6 +108,29 @@ def register_reducer(name: str, reducer: Reducer) -> None:
 def get_reducer(name: str) -> Reducer | None:
     """Look up a reducer by name (custom overrides built-in), or None."""
     return _CUSTOM_REDUCERS.get(name) or _BUILTIN_REDUCERS.get(name)
+
+
+def warn_of_unknown_reducers(stages: Iterable[StageExecution]) -> None:
+    """Log a warning for each output reducer of *stages* that this process does not know.
+
+    The worker that starts the join looks the name up. A reducer that only the worker registers is
+    unknown in the process that creates the workflow.
+    """
+    known = sorted({*_BUILTIN_REDUCERS, *_CUSTOM_REDUCERS})
+    for stage in stages:
+        for key, name in stage.output_reducers.items():
+            if get_reducer(name) is not None:
+                continue
+            close = difflib.get_close_matches(str(name), known, n=1, cutoff=0.5)
+            logger.warning(
+                "Stage %s names the output reducer %r for key %r, which is not registered in this process.%s "
+                "Known here: %s. The stage fails unless its worker registers the name with register_reducer.",
+                stage.ref_id,
+                name,
+                key,
+                f" Did you mean {close[0]!r}?" if close else "",
+                ", ".join(known),
+            )
 
 
 def apply_output_reducers(

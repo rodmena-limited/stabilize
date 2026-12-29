@@ -33,10 +33,16 @@ class SubscriptionMode(Enum):
 
 
 def _tenant_of_this_process() -> str:
+    from stabilize.events.recorder.instance import tenants_with_recorder
+
+    return next(iter(tenants_with_recorder()), None) or ""
+
+
+def _tenant_configured_last() -> str | None:
     from stabilize.events.recorder.instance import get_event_recorder, recorded_tenant
 
     recorder = get_event_recorder()
-    return "" if recorder is None else recorded_tenant(recorder) or ""
+    return None if recorder is None else recorded_tenant(recorder)
 
 
 @dataclass
@@ -47,7 +53,7 @@ class Subscription:
     - event_types: Only specific event types
     - entity_types: Only specific entity types
     - workflow_id: Only events for a specific workflow
-    - tenant: Only events of this tenant; None is the tenant that the event recorder of this process records
+    - tenant: Only events of this tenant; None is the tenant that got the first event recorder of this process
     """
 
     id: str
@@ -146,8 +152,9 @@ class EventBus:
             mode: SYNC (blocking) or ASYNC (fire-and-forget).
             tenant: Whose events to receive, or ``"*"`` for those of all tenants. Without one it is the tenant
                 bound to the calling thread, which is the case inside a task or a handler. Elsewhere it is the
-                tenant whose events the recorder of this process stores. An event that is held back for its
-                tenant is logged once for each subscription that did not name one.
+                tenant whose event recorder was configured last, and for a subscription made before any recorder
+                the tenant of the first one. An event that is held back for its tenant is logged once for each
+                subscription that did not name one.
         """
         with self._lock:
             self._subscriptions[subscription_id] = Subscription(
@@ -157,7 +164,7 @@ class EventBus:
                 entity_types=entity_types,
                 workflow_filter=workflow_filter,
                 mode=mode,
-                tenant=tenant if tenant is not None else current_tenant() or None,
+                tenant=tenant if tenant is not None else current_tenant() or _tenant_configured_last(),
                 told_about_tenants=tenant is not None,
             )
             self._stats.subscriptions_active = len(self._subscriptions)

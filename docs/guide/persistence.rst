@@ -331,8 +331,7 @@ Several tenants on one database
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 From 0.34.0 the engine keeps tenants apart itself. Put the schema in tenancy mode (see
-`Tenancy mode`_ below), then build one set of parts per tenant and one processor per
-tenant process:
+`Tenancy mode`_ below), then build one set of parts and one processor per tenant:
 
 .. code-block:: python
 
@@ -340,8 +339,14 @@ tenant process:
     store = PostgresWorkflowStore(dsn, tenant="acme", options=options)
     queue = PostgresQueue(dsn, tenant="acme", options=options)
     events = PostgresEventStore(dsn, tenant="acme", options=options)
+    configure_event_sourcing(events)
     processor = QueueProcessor(queue, store=store, ...)
     processor.start()
+
+One process can do this for several tenants. Each call of ``configure_event_sourcing`` adds the recorder of one
+tenant, and a processor finds the recorder of its own (see :doc:`event_sourcing`). Up to 0.42.0 a second call
+replaced the first, and the events of the first tenant were lost. "What tenants share" below says
+what a common process or pool means for the speed of each tenant.
 
 Every row the engine writes carries ``stabilize_tenant = 'acme'``, every statement it
 runs filters on that value, and the fence refuses a write from any connection that does
@@ -516,7 +521,7 @@ setting on each transaction.
     stabilize mg-check-grants --role "$RUNTIME_ROLE" --db-url "$DSN"
 
 Then your own migrations, with the policy from `The fence`_ if you keep policies, and
-one process per tenant built with ``tenant="..."``. ``mg-tenancy enable`` works only
+one processor per tenant with parts built with ``tenant="..."``. ``mg-tenancy enable`` works only
 while every engine table is empty. Run it before the first workflow.
 
 **A host that owns its DDL** (ci-conductor). Take the migration files from the package

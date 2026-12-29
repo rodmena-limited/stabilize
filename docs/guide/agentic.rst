@@ -61,6 +61,10 @@ Each item is a :class:`~stabilize.StreamItem` with ``event_type``,
 "custom.progress"``; lifecycle events (``stage.completed``,
 ``workflow.completed``, …) flow through the same stream.
 
+``StreamItem.event_type`` is a string. The :class:`~stabilize.events.Event` objects of an event store and of the bus
+carry an ``EventType`` there, and ``event.event_type.value`` is the string of the stream. Compare with the value
+when a page shows the stored events first and then follows the stream.
+
 Human-in-the-Loop Approvals
 ---------------------------
 
@@ -131,6 +135,11 @@ Each branch that produced ``candidate`` adds an entry to a list under that key, 
 values are summed. The built-in reducers are ``collect`` (also ``append``), ``extend``, ``sum``, ``max``,
 ``min``, ``merge``, ``first`` and ``last``. Register your own with :func:`~stabilize.register_reducer`. For
 a key without a reducer the last value wins, as described in :doc:`data_flow`.
+
+The worker that starts the join looks the reducer up. If it does not know the name, the join ends ``TERMINAL``
+after its branches have run. From 0.43.0 ``Workflow.create`` logs a warning for a name that is not registered in its
+process, with the closest known name. It does not refuse the workflow, because the workers may have
+registered a reducer that the creating process has not.
 
 A branch may have several stages. The reducer takes the value of the stage that leads into the join. When
 that stage has no such output, it takes the value of the nearest stage before it that has one. A stage

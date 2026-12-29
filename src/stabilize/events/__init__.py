@@ -77,6 +77,7 @@ from stabilize.events.recorder import (
     reset_event_recorder,
     set_event_context,
 )
+from stabilize.events.recorder.instance import tenants_with_recorder
 
 # Replay
 from stabilize.events.replay import EventReplayer, ReplayResult, WorkflowState
@@ -170,10 +171,13 @@ def configure_event_sourcing(
     This configures both the event bus and event recorder,
     setting up the global instances for use throughout the application.
 
+    A process that runs several tenants calls it once for each of them. The event bus of the
+    first call and its subscriptions stay for the tenants that follow.
+
     Args:
         event_store: The event store for persisting events.
         publish_to_bus: Whether to publish events to the bus.
-        bus_max_workers: Maximum workers for async bus handlers.
+        bus_max_workers: Maximum workers for async bus handlers. The bus of a tenant before keeps its own.
 
     Returns:
         The configured EventRecorder.
@@ -184,8 +188,9 @@ def configure_event_sourcing(
         event_store = SqliteEventStore("sqlite:///app.db", create_tables=True)
         recorder = configure_event_sourcing(event_store)
     """
-    # Configure the event bus
-    configure_event_bus(max_workers=bus_max_workers)
+    tenant = getattr(event_store, "tenant", None)
+    others = set(tenants_with_recorder()) - {None, tenant}
+    if not isinstance(tenant, str) or not others:
+        configure_event_bus(max_workers=bus_max_workers)
 
-    # Configure the event recorder
     return configure_event_recorder(event_store, publish_to_bus=publish_to_bus)

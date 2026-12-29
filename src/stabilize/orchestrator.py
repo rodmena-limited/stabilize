@@ -285,6 +285,9 @@ class Orchestrator:
 
         Args:
             execution: The execution to resume
+
+        Raises:
+            RuntimeError: The orchestrator has no store, and no stage of *execution* is PAUSED
         """
         # Load fresh state if store available to prevent stale reads
         if self.store:
@@ -307,6 +310,12 @@ class Orchestrator:
             for stage in execution.stages
             if stage.status.name == "PAUSED"
         ]
+
+        if self.store is None and not messages:
+            raise RuntimeError(
+                f"Workflow {execution.id} was not resumed: no stage of the given object is PAUSED, and an Orchestrator "
+                "without a store cannot read or change the workflow. Build it as Orchestrator(queue, store=store)."
+            )
 
         if self.store and not messages and execution.status == WorkflowStatus.PAUSED:
             self._resume_without_paused_stages(execution)

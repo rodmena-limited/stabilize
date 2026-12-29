@@ -212,7 +212,8 @@ starts a new window. If it fails the breaker opens for another cooldown.
 Breaker state is shared between processes when ``MG_DATABASE_URL`` names a
 PostgreSQL database, and is kept per process otherwise. The worker reads this variable from
 its environment and does not look at the DSN its store was given. The state lives in the table
-``rc_circuit_breakers``, which ``resilient-circuit-cli pg-setup`` creates. When the table is missing
+``rc_circuit_breakers``, which ``resilient-circuit-cli pg-setup`` creates. This command reads the URL from
+``RC_DB_DSN``, and ``mg-up`` prints the command when the table is missing. Without the table
 the engine logs an error for each processor it builds and keeps the state per process.
 
 A breaker is stored from its first failure on, under the workflow id, the task type and, from 0.42.0 in
@@ -710,6 +711,9 @@ lose it to another worker. When another worker has taken the lease, the first on
 logs an ERROR that names the task and counts ``stabilize.task_lease.lost``, and its
 task keeps running. Set the TTL to several times the longest pause you expect
 between a worker and its database.
+From 0.43.0 the owner of a lease starts with ``PoolOptions.worker_id`` when the queue has one, so the leases
+of a worker can be found by the name that its queue locks carry. A random part follows, because a
+restarted worker must not take the leases of the process before it.
 The TTL is how long a lease stays valid after a worker stops without releasing
 it. The task runs again as soon as a worker finds that the lease has ended. No recovery
 sweep is needed.

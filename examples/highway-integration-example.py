@@ -210,7 +210,7 @@ def setup_pipeline_runner(store: WorkflowStore, queue: Queue) -> tuple[QueueProc
 
     processor = QueueProcessor(queue, store=store, task_registry=task_registry)
 
-    orchestrator = Orchestrator(queue)
+    orchestrator = Orchestrator(queue, store=store)
     return processor, orchestrator
 
 

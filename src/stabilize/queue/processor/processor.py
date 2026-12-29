@@ -446,15 +446,12 @@ class QueueProcessor(QueueProcessorMixin, SynchronousDrainMixin, MessageSubmissi
 
 
 def _refuse_foreign_recorder(store: Any) -> None:
-    from stabilize.events.recorder import get_event_recorder
+    from stabilize.events.recorder.instance import tenants_with_recorder
 
-    recorder = get_event_recorder()
-    if recorder is None or store is None:
-        return
-    recorder_tenant = getattr(getattr(recorder, "_event_store", None), "tenant", None)
+    recorded = tenants_with_recorder()
     store_tenant = getattr(store, "tenant", None)
-    if recorder_tenant is not None and store_tenant is not None and recorder_tenant != store_tenant:
+    if store_tenant is not None and recorded and None not in recorded and store_tenant not in recorded:
         raise TenantError(
-            f"the global event recorder writes for tenant {recorder_tenant!r} but this processor's store is "
-            f"{store_tenant!r}; configure one recorder per tenant process"
+            f"this processor's store is for tenant {store_tenant!r}, and the process has event recorders for other "
+            "tenants only; call configure_event_sourcing with an event store of this tenant before you build it"
         )

@@ -261,7 +261,7 @@ Several queue tables in one store
 Processors may use different queue tables (``table_name``) on one store, each
 with its own task registry. Then:
 
-* start workflows through ``Orchestrator(queue).start()`` with the queue the
+* start workflows through ``Orchestrator(queue, store=store).start()`` with the queue the
   workflow belongs to, so its ``queue_table`` is recorded before any recovery
   sweep can see it;
 * each processor recovers only the workflows whose ``queue_table`` is its own;

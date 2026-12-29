@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import uuid
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -13,8 +14,12 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def build_task_lease(repository: WorkflowStore) -> TaskLeaseManager | None:
+def build_task_lease(repository: WorkflowStore, worker_id: str | None = None) -> TaskLeaseManager | None:
     """Return a TaskLeaseManager when STABILIZE_TASK_LEASE is set, else None.
+
+    Args:
+        repository: The store whose database keeps the leases.
+        worker_id: The ``PoolOptions.worker_id`` of the queue. The owner of the leases starts with it.
 
     Raises:
         TaskLeaseUnavailableError: leasing was requested and cannot be provided.
@@ -36,7 +41,8 @@ def build_task_lease(repository: WorkflowStore) -> TaskLeaseManager | None:
         ) from e
 
     try:
-        lease = TaskLeaseManager(repository, ttl_seconds=ttl)
+        owner = f"{worker_id}-{uuid.uuid4()}" if worker_id else None
+        lease = TaskLeaseManager(repository, owner=owner, ttl_seconds=ttl)
     except Exception as e:
         raise TaskLeaseUnavailableError(
             "STABILIZE_TASK_LEASE is set but the lease manager could not be "

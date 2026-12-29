@@ -87,7 +87,7 @@ def setup_pipeline_runner(store: WorkflowStore, queue: Queue, db_path: str) -> t
 
     processor = QueueProcessor(queue, store=store, task_registry=task_registry)
 
-    orchestrator = Orchestrator(queue)
+    orchestrator = Orchestrator(queue, store=store)
     return processor, orchestrator
 
 
@@ -629,7 +629,7 @@ def main():
             ],
         )
         store.store(workflow)
-        Orchestrator(queue).start(workflow)
+        Orchestrator(queue, store=store).start(workflow)
 
     # IMPORTANT: Use processor.start() for PARALLEL execution, not process_all()!
     try:
@@ -1231,7 +1231,7 @@ def setup_pipeline_runner(store, queue, db_path):
 
     processor = QueueProcessor(queue, store=store, task_registry=registry)
 
-    return processor, Orchestrator(queue)
+    return processor, Orchestrator(queue, store=store)
 
 
 def main():
@@ -1327,7 +1327,7 @@ def setup_pipeline_runner(store, queue, db_path):
 
     processor = QueueProcessor(queue, store=store, task_registry=registry)
 
-    return processor, Orchestrator(queue)
+    return processor, Orchestrator(queue, store=store)
 
 
 def main():
