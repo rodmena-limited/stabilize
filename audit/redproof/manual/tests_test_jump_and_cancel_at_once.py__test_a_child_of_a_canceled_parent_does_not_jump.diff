@@ -1,0 +1,23 @@
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-before-ok-until0-first]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-before-ok-until0-last]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-after-ok-until1-first]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-after-ok-until1-last]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-on_failure-fails-until2-first]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-on_failure-fails-until2-last]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-before-ok-until0-first]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-before-ok-until0-last]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-after-ok-until1-first]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-after-ok-until1-last]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-on_failure-fails-until2-first]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-on_failure-fails-until2-last]
+--- a/src/stabilize/handlers/jump_to_stage/canceled.py
++++ b/src/stabilize/handlers/jump_to_stage/canceled.py
+@@ -26,7 +26,7 @@
+     """True when the end of *stage*, the source of a jump or a parent of it, leaves the jump without effect."""
+     if stage.id == source_id:
+         return stage.status in {WorkflowStatus.CANCELED, WorkflowStatus.SKIPPED}
+-    return stage.status.is_complete
++    return False
+ 
+ 
+ def is_requested(txn: StoreTransaction, message: JumpToStage, stage_id: str) -> bool:

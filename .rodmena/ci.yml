@@ -44,6 +44,7 @@ jobs:
           set -eu
           export STABILIZE_TEST_DSN="$DATABASE_URL"
           for part in test_jump_to_a_started_stage test_jump_out_of_a_child_stage test_jumps_through_joins \
+              test_jump_and_cancel_at_once \
               test_an_instance_detached_by_hand test_an_instance_that_jumps_back test_jumps_issued_by_instances \
               runs_the_before_stages_once max_jumps_zero; do
             .venv/bin/python audit/redproof/manual_proofs.py --only "$part" --repeat 1

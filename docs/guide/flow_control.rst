@@ -473,7 +473,9 @@ Cancel all stages in a named region at once. Tag stages with
     ))
 
 The other branches go on, and the stages behind a canceled one stay ``NOT_STARTED``. A jump that a stage
-asked for before it was canceled is ignored.
+asked for before it was canceled is ignored. The same holds when a parent of the stage was canceled. A cancel
+that is still waiting in the queue also wins over the jump, and a jump that resets another stage of the region
+does not lose the cancel of that stage. Up to 0.42.0 the jump deleted a waiting cancel, and the stage ran on.
 
 The workflow ends ``SUCCEEDED`` when the rest of it ran to its end: no stage outside the region stayed
 ``NOT_STARTED`` because of a canceled one, and at least one stage that no other stage waits for ended
@@ -1365,8 +1367,8 @@ stage that has already started is the exception, and `Jumping to a stage that ha
 
 The target starts at once and does not wait for its upstreams.
 
-If the jumping stage or its workflow is canceled before the jump is carried out, the jump is ignored. Up
-to 0.41.0 it ran the target again, and with it a stage whose region had been canceled.
+If the jumping stage, a parent of it, or its workflow is canceled before the jump is carried out, the jump is
+ignored. Up to 0.41.0 it ran the target again, and with it a stage whose region had been canceled.
 
 A jump back also resets the stages on the paths between the target and the jumping stage, joins
 included. A stage behind them is reset when all of its upstreams run again. A join beside the path that also
@@ -1426,6 +1428,13 @@ to any other stage, the parent makes that jump:
   tasks had failed and an on-failure stage jumps. Its tasks that have not started do not run, and its other
   synthetic stages that have not ended are ``SKIPPED``.
 - The jump is counted on the parent.
+
+The jump is ignored when the parent, or a parent of it, has been canceled or has ended. When two synthetic stages of
+one parent jump out of it, the first jump is carried out.
+
+A failure decides over a jump. When another synthetic stage of the same parent has failed before the jump is carried
+out, the parent ends by that failure, the target does not run, and the jumping stage ends ``CANCELED``. For an
+on-failure stage only the failure of another on-failure stage counts.
 
 Up to 0.42.0 the parent stayed ``RUNNING`` after such a jump until a recovery sweep moved it on. A before-stage or
 after-stage that had jumped back to a stage before its parent did not run in the next pass.

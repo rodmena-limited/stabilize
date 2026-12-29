@@ -2,8 +2,8 @@ test-id: tests/test_jump_to_a_started_stage.py::test_a_jump_to_a_stage_on_anothe
 test-id: tests/test_jump_to_a_started_stage.py::test_a_jump_to_a_stage_on_another_path_runs_it_again[postgres]
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -248,7 +248,7 @@
-             acting = acting_for(execution, source_stage, target_stage)
+@@ -288,7 +288,7 @@
+                 return
              is_self_loop = source_stage.id == target_stage.id
              is_backward_jump = acting.id == target_stage.id or acting in downstream_stages
 -            ahead = not is_backward_jump and is_behind(execution, source_stage, target_stage)

@@ -830,7 +830,9 @@ JUMP_TO - Dynamic routing to another stage:
     run it again. The jumping stage ends SUCCEEDED and the target keeps its
     result. A jump back, a jump to another path, and a jump after a restart run
     the target again. When a before-stage, after-stage or on-failure stage
-    jumps out of its parent, the parent makes the jump.
+    jumps out of its parent, the parent makes the jump. The jump is ignored
+    when the stage or a parent of it has been canceled, or when another
+    synthetic stage of that parent has failed.
 
     Jump count is tracked in the jumping stage's context["_jump_count"] and
     copied to the target, to prevent infinite loops (default max: 10 per

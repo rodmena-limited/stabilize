@@ -53,7 +53,7 @@ def _once(target: str) -> Callable[[int], TaskResult]:
 
 
 class Runs:
-    def __init__(self, store: Any, queue: Any) -> None:
+    def __init__(self, store: Any, queue: Any, **more: Any) -> None:
         register_builder(Family())
         self.ran: list[str] = []
         acts: dict[str, Callable[[int], TaskResult]] = {
@@ -65,7 +65,7 @@ class Runs:
             **{f"to_{target}": _once(target) for target in ("first", "parent", "last", "other", "third")},
         }
         waits = {"waits": Until(store, never, TaskResult.success())}
-        self.engine = Engine(store, queue, waits | {name: Acts(self.ran, act) for name, act in acts.items()})
+        self.engine = Engine(store, queue, waits | more | {name: Acts(self.ran, act) for name, act in acts.items()})
 
     def flow(self, work: str = "ok", *more: StageExecution, **family: Any) -> Workflow:
         parent = stage("parent", work, {"first"}, dict(family), type=Family.type)

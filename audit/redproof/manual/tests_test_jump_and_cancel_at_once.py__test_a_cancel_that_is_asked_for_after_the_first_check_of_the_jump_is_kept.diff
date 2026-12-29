@@ -1,0 +1,13 @@
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_cancel_that_is_asked_for_after_the_first_check_of_the_jump_is_kept[sqlite]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_cancel_that_is_asked_for_after_the_first_check_of_the_jump_is_kept[postgres]
+--- a/src/stabilize/handlers/jump_to_stage/handler.py
++++ b/src/stabilize/handlers/jump_to_stage/handler.py
+@@ -176,8 +176,6 @@
+                         continue
+                     txn.purge_stage_messages(stage_id, except_message_id=message.message_id)
+                     requested = not before.is_complete and is_requested(txn, message, stage_id)
+-                    if requested and stage_id in line:
+-                        raise SourceCanceled
+                     txn.release_claims(message.execution_id, stage_id)
+                     if requested:
+                         ask_again(txn, message, stage_id)

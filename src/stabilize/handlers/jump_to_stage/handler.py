@@ -32,6 +32,16 @@ from stabilize.handlers.jump_to_stage.arrival import (
     old_followers,
     reset_follower,
     reset_target,
+    with_parents,
+)
+from stabilize.handlers.jump_to_stage.canceled import (
+    SiblingFailed,
+    SourceCanceled,
+    ask_again,
+    cancel_of,
+    has_left,
+    is_requested,
+    require_live,
 )
 from stabilize.handlers.jump_to_stage.detach import (
     INSTANCE_JUMPS,
@@ -45,6 +55,7 @@ from stabilize.handlers.jump_to_stage.detach import (
 from stabilize.handlers.jump_to_stage.outward import (
     REMOVED,
     acting_for,
+    deciding_siblings,
     ending_of,
     synthetic_ends,
     synthetic_resets,
@@ -70,6 +81,8 @@ from stabilize.queue.messages import JumpToStage, StartStage
 from stabilize.tasks.loop import JUMP_COUNT, LOOP_ITERATION
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from stabilize.events.recorder import EventRecorder
     from stabilize.models.stage import StageExecution
     from stabilize.persistence.store import WorkflowStore
@@ -81,10 +94,6 @@ logger = logging.getLogger(__name__)
 
 JUMP_HISTORY_LIMIT = 100
 FIRST_RECHECK_SECONDS = 0.5
-
-
-class _SourceCanceled(Exception):  # noqa: N818
-    """Raised inside the transaction of a jump whose stage has been canceled since the jump was read."""
 
 
 def _note(stage: StageExecution, updates: dict[str, Any]) -> None:
@@ -134,6 +143,8 @@ class JumpToStageHandler(RefusedJumpsMixin, StabilizeHandler[JumpToStage]):
         message: JumpToStage,
         messages_to_push: list[Any],
         jump_event: tuple[str, str, str] | None = None,
+        parents: Sequence[str] = (),
+        siblings: Sequence[str] = (),
     ) -> None:
         """Apply every stage mutation of a jump and its follow-on messages in one transaction.
 
@@ -142,14 +153,22 @@ class JumpToStageHandler(RefusedJumpsMixin, StabilizeHandler[JumpToStage]):
         recovery then starts, contrary to the jump's semantics. Each attempt
         reloads fresh rows so optimistic-lock retries operate on current
         versions; the whole transaction rolls back and retries on conflict.
+
+        *parents* are the stages that the jumping stage is a synthetic stage of, directly or through others.
+        A failure of one of *siblings* ends a parent that the jump leaves.
         """
+        line = {message.stage_id, *parents}
 
         def attempt() -> None:
             with self.repository.transaction(self.queue) as txn:
+                for parent_id in parents:
+                    require_live(txn, message, self.repository.retrieve_stage(parent_id))
                 for stage_id, mutate in mutations:
                     fresh = self.repository.retrieve_stage(stage_id)
-                    if stage_id == message.stage_id and fresh.status == WorkflowStatus.CANCELED:
-                        raise _SourceCanceled
+                    if stage_id in line:
+                        require_live(txn, message, fresh)
+                    if stage_id in siblings and fresh.status.is_halt:
+                        raise SiblingFailed
                     if mutate is REMOVED:
                         txn.discard_signals(message.execution_id, fresh.ref_id)
                         txn.remove_stage(stage_id, except_message_id=message.message_id)
@@ -163,7 +182,12 @@ class JumpToStageHandler(RefusedJumpsMixin, StabilizeHandler[JumpToStage]):
                     if goes_on:
                         continue
                     txn.purge_stage_messages(stage_id, except_message_id=message.message_id)
+                    requested = not before.is_complete and is_requested(txn, message, stage_id)
+                    if requested and stage_id in line:
+                        raise SourceCanceled
                     txn.release_claims(message.execution_id, stage_id)
+                    if requested:
+                        ask_again(txn, message, stage_id)
                     txn.discard_signals(message.execution_id, fresh.ref_id)
                 if message.message_id:
                     txn.mark_message_processed(
@@ -187,10 +211,12 @@ class JumpToStageHandler(RefusedJumpsMixin, StabilizeHandler[JumpToStage]):
 
         try:
             self.retry_on_concurrency_error(attempt, "applying jump atomically")
-        except _SourceCanceled:
+        except SourceCanceled:
             self._ignore(message)
         except TargetStarted:
             logger.info("Stage %s started while a jump to it was handled", message.target_stage_ref_id)
+            self._handle_with_retry(message)
+        except SiblingFailed:
             self._handle_with_retry(message)
 
     def _wait_for_the_firing(self, message: JumpToStage) -> None:
@@ -204,11 +230,19 @@ class JumpToStageHandler(RefusedJumpsMixin, StabilizeHandler[JumpToStage]):
 
     def _ignore(self, message: JumpToStage) -> None:
         logger.info(
-            "Ignoring the jump to %s: its stage, or workflow %s, has been canceled or has ended",
+            "Ignoring the jump to %s: its stage, a parent of it, or workflow %s, has been canceled or has ended",
             message.target_stage_ref_id,
             message.execution_id,
         )
         self.push_marked(message, "JumpToStage")
+
+    def _give_way(self, message: JumpToStage, source_stage: StageExecution) -> None:
+        logger.info(
+            "Ignoring the jump of %s to %s: another synthetic stage of its parent has failed",
+            source_stage.ref_id,
+            message.target_stage_ref_id,
+        )
+        self.push_marked(message, "JumpToStage", cancel_of(message, source_stage.id))
 
     def _handle_with_retry(self, message: JumpToStage) -> None:
         """Handle jump with concurrency retry support."""
@@ -233,7 +267,9 @@ class JumpToStageHandler(RefusedJumpsMixin, StabilizeHandler[JumpToStage]):
                 )
                 return
 
-            if execution.is_canceled or execution.status.is_complete or source_stage.status == WorkflowStatus.CANCELED:
+            family = with_parents(execution, source_stage)
+            left = any(has_left(stage, source_stage.id) for stage in family)
+            if execution.is_canceled or execution.status.is_complete or left:
                 self._ignore(message)
                 return
 
@@ -246,6 +282,10 @@ class JumpToStageHandler(RefusedJumpsMixin, StabilizeHandler[JumpToStage]):
 
             downstream_stages = get_downstream_stages(execution, target_stage.ref_id)
             acting = acting_for(execution, source_stage, target_stage)
+            siblings = deciding_siblings(execution, source_stage, acting)
+            if any(sibling.status.is_halt for sibling in siblings):
+                self._give_way(message, source_stage)
+                return
             is_self_loop = source_stage.id == target_stage.id
             is_backward_jump = acting.id == target_stage.id or acting in downstream_stages
             ahead = not is_backward_jump and is_behind(execution, source_stage, target_stage)
@@ -426,6 +466,8 @@ class JumpToStageHandler(RefusedJumpsMixin, StabilizeHandler[JumpToStage]):
                         "self_loop" if is_self_loop else ("backward" if is_backward_jump else "forward"),
                     )
                 ),
+                parents=[parent.id for parent in family[1:]],
+                siblings=[sibling.id for sibling in siblings],
             )
 
         self.with_stage(message, on_stage)

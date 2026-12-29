@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from stabilize.handlers.jump_to_stage.arrival import with_parents
 from stabilize.handlers.jump_to_stage.detach import end_unfinished
 from stabilize.handlers.jump_to_stage.reset import reset_stage_to_failed_continue, reset_stage_to_succeeded
-from stabilize.handlers.reentry import among, kept_and_removed
+from stabilize.handlers.reentry import ON_FAILURE_CHILD, among, kept_and_removed
 from stabilize.recovery_rules import core_ended_in_failure
 
 if TYPE_CHECKING:
@@ -26,6 +26,21 @@ def acting_for(execution: Workflow, source: StageExecution, target: StageExecuti
     """*source*, or the parent of it that has to be left to reach *target*."""
     levels = {stage.parent_stage_id for stage in with_parents(execution, target)}
     return next((stage for stage in with_parents(execution, source) if stage.parent_stage_id in levels), source)
+
+
+def deciding_siblings(execution: Workflow, source: StageExecution, acting: StageExecution) -> list[StageExecution]:
+    """The other synthetic stages of the parents that a jump leaves, whose failure ends the parent.
+
+    For an on-failure stage these are the other on-failure stages. It handles the failure of the rest.
+    """
+    found: list[StageExecution] = []
+    for child in with_parents(execution, source):
+        if child.id == acting.id:
+            break
+        handles = bool(child.context.get(ON_FAILURE_CHILD))
+        beside = (s for s in execution.stages if s.parent_stage_id == child.parent_stage_id and s.id != child.id)
+        found += [stage for stage in beside if stage.context.get(ON_FAILURE_CHILD) or not handles]
+    return found
 
 
 def synthetic_resets(execution: Workflow, stage_id: str, reset: Callable[[StageExecution], Any]) -> Mutations:

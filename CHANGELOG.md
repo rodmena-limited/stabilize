@@ -3,7 +3,7 @@
 ## [0.43.0] - 2026-12-29
 
 This release fixes the faults that the users of 0.42.0 reported and those that a second audit found with a demo
-application (#178 to #185). The rules for four parts of flow control have changed: joins whose branches have all
+application (#178 to #186). The rules for four parts of flow control have changed: joins whose branches have all
 stopped, canceled regions, jumps past a join, and jumps to a stage that has already started. With the first two a
 workflow can end with another status than under 0.42.0. **Read the upgrade notes first.**
 
@@ -53,7 +53,12 @@ No schema change is needed, and 0.42.0 and 0.43.0 processors can share a queue d
 - **A before-stage, after-stage or on-failure stage can jump out of its parent (#185).** After a jump ahead the parent
   stayed `RUNNING` until a recovery sweep. After a jump back to a stage before the parent, the child that had jumped did
   not run in the next pass, and an on-failure stage that always jumped back had no limit. Such a jump now counts as one
-  of the parent. A jump back runs the parent and its children again, and any other jump ends the parent.
+  of the parent. A jump back runs the parent and its children again, and any other jump ends the parent. When another
+  such stage of the same parent has failed, the failure decides and the jump is not carried out (#186).
+- **A jump does not undo a cancel (#186).** When a region was canceled and one of its stages jumped before it had handled
+  the cancel, the jump deleted the waiting cancel, and the stage ran on. The same happened to a stage that the jump reset.
+  The cancel now wins. A jump of a before-stage, after-stage or on-failure stage is also ignored when its parent has been
+  canceled or has ended.
 - Canceling a `SubWorkflowTask`, or its timeout, no longer logs a handler defect and no longer fails the workflow with
   strict delivery checks. The same holds for a hook of your own (`on_cancel`, `on_timeout`, `on_cleanup`, a finalizer)
   that sends a message (#183).
