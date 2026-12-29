@@ -74,6 +74,32 @@ def test_a_region_of_two_stages_in_a_row_leaves_the_workflow_succeeded(file_repo
     assert wf.status == S.SUCCEEDED, show(wf, engine)
 
 
+def test_a_workflow_that_ends_before_the_last_cancel_of_its_region_is_succeeded(
+    file_repository: Any, file_queue: Any, monkeypatch: Any
+) -> None:
+    late: list[CancelStage] = []
+    poll = file_queue.poll_one
+
+    def poll_one() -> Any:
+        message = poll()
+        if late or not isinstance(message, CancelStage):
+            return message
+        if file_repository.retrieve_stage(message.stage_id).ref_id != "behind":
+            return message
+        late.append(message)
+        file_queue.ack(message)
+        return poll()
+
+    monkeypatch.setattr(file_queue, "poll_one", poll_one)
+    wf, engine = _run(file_repository, file_queue, [hot(), hot("behind", {"hot"}), stage("safe", "after_hot")])
+    assert len(late) == 1, show(wf, engine)
+    assert by_ref(wf, "behind").status == S.NOT_STARTED, show(wf, engine)
+    assert wf.status == S.SUCCEEDED, show(wf, engine)
+    file_queue.push(CancelStage(execution_type="PIPELINE", execution_id=wf.id, stage_id=late[0].stage_id))
+    engine.processor.process_all(timeout=10)
+    assert file_repository.retrieve(wf.id).status == S.SUCCEEDED
+
+
 def test_a_stopped_branch_beside_the_region_leaves_the_workflow_succeeded(
     file_repository: Any, file_queue: Any
 ) -> None:
