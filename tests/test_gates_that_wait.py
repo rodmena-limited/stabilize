@@ -62,10 +62,26 @@ def test_a_stage_that_waits_for_a_join_that_will_fail_is_not_skipped(
     assert engine.mark.ran == []
 
 
-def test_a_stage_is_skipped_when_no_branch_reaches_the_join_it_waits_for(repository: Any, queue: Any) -> None:
+def test_a_stage_does_not_run_when_each_branch_of_the_join_it_waits_for_stops(repository: Any, queue: Any) -> None:
     stages = [
         stage("first", "polls", context=_stops()),
         stage("later", "polls", context=_stops(4)),
+        stage("join", "mark", {"first", "later"}, join_type=JoinType.N_OF_M, join_threshold=2),
+        stage("gated", "mark", milestone_ref_id="join", milestone_status="RUNNING"),
+        stage("after", "mark", {"gated"}),
+    ]
+    workflow, engine = _run(repository, queue, stages)
+    assert workflow.status == S.TERMINAL, show(workflow, engine)
+    assert by_ref(workflow, "join").status == S.TERMINAL, show(workflow, engine)
+    assert by_ref(workflow, "gated").status == S.NOT_STARTED, show(workflow, engine)
+    assert engine.mark.ran == []
+
+
+def test_a_stage_is_skipped_when_no_branch_reaches_the_join_it_waits_for(repository: Any, queue: Any) -> None:
+    stages = [
+        stage("stops", "polls", context=_stops(4)),
+        stage("first", "mark", {"stops"}),
+        stage("later", "mark", {"stops"}),
         stage("join", "mark", {"first", "later"}, join_type=JoinType.N_OF_M, join_threshold=2),
         stage("gated", "mark", milestone_ref_id="join", milestone_status="RUNNING"),
         stage("after", "mark", {"gated"}),

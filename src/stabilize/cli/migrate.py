@@ -324,7 +324,8 @@ def _tell_about_breaker_table(conn: Any) -> None:
         "Note: this database has no table rc_circuit_breakers. Workers that have MG_DATABASE_URL in their "
         "environment share the state of their circuit breakers there. Without the table each worker logs an error "
         "and keeps a state of its own. To create it, run this with the URL of this database:\n"
-        "  RC_DB_DSN='<database URL>' resilient-circuit-cli pg-setup --yes --grant-to <role of the workers>"
+        "  RC_DB_DSN='<database URL>' resilient-circuit-cli pg-setup --yes\n"
+        "If the workers connect with another role than this URL, add --grant-to with that role to the command."
     )
 
 

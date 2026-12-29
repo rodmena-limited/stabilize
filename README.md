@@ -462,8 +462,11 @@ Workers that have `MG_DATABASE_URL` in their environment share the state of thei
 table `rc_circuit_breakers`. A second command creates it, and `mg-up` prints it while the table is missing:
 
 ```bash
-RC_DB_DSN=postgres://user:pass@host:5432/dbname resilient-circuit-cli pg-setup --yes --grant-to <role of the workers>
+RC_DB_DSN=postgres://user:pass@host:5432/dbname resilient-circuit-cli pg-setup --yes
 ```
+
+If the workers connect with another role than this URL, add `--grant-to` with that role. For the role that owns
+the table the command refuses the option.
 
 `mg-up` runs [migretti](https://pypi.org/project/migretti/) (`mg verify`, then `mg apply`)
 on the migration files shipped in the package, and migretti records them in `_migrations`

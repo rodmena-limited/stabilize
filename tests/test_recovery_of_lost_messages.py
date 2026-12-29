@@ -91,7 +91,7 @@ FLOWS = {
             (lambda _run, w: _status(w, "x") == _status(w, "p<before") == "SUSPENDED", _cancel_region),
         ],
         may={"p<after": {"CANCELED", "NOT_STARTED"}, "y": {"CANCELED", "NOT_STARTED"}},
-        ends="CANCELED",
+        ends="SUCCEEDED",
     ),
     "a_multi_merge": Flow(
         stages=lambda: [

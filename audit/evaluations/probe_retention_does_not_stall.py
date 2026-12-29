@@ -13,7 +13,8 @@ unique to this run) inserted directly, the way the "manipulate the input" rule p
 retention paths; every assertion goes through the store's own API.
 
   A  a workflow started 50 ms after the first sweep is due completes within 2.0 s
-  B  repeated sweeps remove the backlog: sampled stale ids are no longer processed
+  B  repeated sweeps remove the backlog: 201 sampled stale ids are no longer processed. It fails when
+     no further sample goes within 45 s, or after 480 s
   C  CONTROL a message marked processed just now is still processed
   F  a stale record whose message is still in the queue is kept (only gone messages are removed)
   D  store.cleanup_old_processed_messages(max_age_hours=168) (int) succeeds
@@ -49,6 +50,9 @@ class Ok(Task):
 
 
 BASE = 10**15 + (int(time.time()) % 10**6) * 10**7
+SAMPLES = 200
+NO_PROGRESS_S = 45.0
+LONGEST_S = 480.0
 
 
 def _key(i: int) -> str:
@@ -118,6 +122,19 @@ def _seed_live_record(store: Any, queue: Any) -> str:
     return str(row_id)
 
 
+def _drains(store: Any, samples: list[str]) -> bool:
+    left = [sample for sample in samples if store.is_message_processed(sample)]
+    began = progressed = time.monotonic()
+    while left and time.monotonic() - progressed < NO_PROGRESS_S and time.monotonic() - began < LONGEST_S:
+        time.sleep(0.5)
+        still = [sample for sample in left if store.is_message_processed(sample)]
+        if len(still) < len(left):
+            progressed = time.monotonic()
+        left = still
+    print(f"[INFO] {len(samples) - len(left)} of {len(samples)} samples gone after {time.monotonic() - began:.0f} s")
+    return not left
+
+
 def _case(store: Any, queue: Any, n: int) -> tuple[float, bool, bool, bool]:
     warnings = _Warnings()
     proc_logger = logging.getLogger("stabilize.queue.processor.processor")
@@ -145,11 +162,7 @@ def _case(store: Any, queue: Any, n: int) -> tuple[float, bool, bool, bool]:
                 latency = time.monotonic() - t0
                 break
             time.sleep(0.01)
-        samples = [_key(i) for i in (1, n // 2, n)]
-        deadline = time.monotonic() + 120
-        while time.monotonic() < deadline and any(store.is_message_processed(s) for s in samples):
-            time.sleep(0.5)
-        drained = not any(store.is_message_processed(s) for s in samples)
+        drained = _drains(store, [_key(max(1, n * part // SAMPLES)) for part in range(SAMPLES + 1)])
         live_kept = store.is_message_processed(live_key)
     finally:
         proc.stop(wait=True, timeout=30)

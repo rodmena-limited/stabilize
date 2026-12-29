@@ -172,7 +172,8 @@ def configure_event_sourcing(
     setting up the global instances for use throughout the application.
 
     A process that runs several tenants calls it once for each of them. The event bus of the
-    first call and its subscriptions stay for the tenants that follow.
+    first tenant and its subscriptions stay for the tenants that follow, and for a further call
+    with a tenant that has a recorder already.
 
     Args:
         event_store: The event store for persisting events.
@@ -189,8 +190,7 @@ def configure_event_sourcing(
         recorder = configure_event_sourcing(event_store)
     """
     tenant = getattr(event_store, "tenant", None)
-    others = set(tenants_with_recorder()) - {None, tenant}
-    if not isinstance(tenant, str) or not others:
+    if not isinstance(tenant, str) or not set(tenants_with_recorder()) - {None}:
         configure_event_bus(max_workers=bus_max_workers)
 
     return configure_event_recorder(event_store, publish_to_bus=publish_to_bus)

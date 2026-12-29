@@ -70,17 +70,16 @@ def test_a_running_workflow_with_a_store_is_left_alone(file_repository: Workflow
 
 
 def test_the_command_that_mg_up_prints_creates_the_table(postgres_container: Any) -> None:
-    psycopg = pytest.importorskip("psycopg")
+    pytest.importorskip("psycopg")
     with scratch_database(postgres_container, "mgrc") as url:
         first = stabilize("mg-up", "--db-url", url)
         assert first.returncode == 0, output(first)
         assert TABLE in first.stdout
         lines = [line.strip() for line in first.stdout.splitlines() if "resilient-circuit-cli" in line]
         assert len(lines) == 1, first.stdout
-        with psycopg.connect(url) as conn:
-            role = conn.execute("SELECT current_user").fetchone()[0]
-        command = lines[0].replace("<database URL>", url).replace("<role of the workers>", role)
+        command = lines[0].replace("<database URL>", url)
         assert "<" not in command
+        assert "add --grant-to with that role" in first.stdout
         path = f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"
         created = subprocess.run(
             ["bash", "-c", command],
