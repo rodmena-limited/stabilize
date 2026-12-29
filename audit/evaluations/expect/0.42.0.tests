@@ -6,6 +6,12 @@ tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initi
 tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-1-numbers1-message]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
 tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-2-numbers2-call]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
 tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-2-numbers2-message]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_circuit_factory_of_a_project.py::test_a_factory_with_the_tenant_gets_the_one_of_the_workflow[postgres-AnyKeyword]|assert [] == [(
+tests/test_circuit_factory_of_a_project.py::test_a_factory_with_the_tenant_gets_the_one_of_the_workflow[sqlite-AnyKeyword]|assert [] == [(
+tests/test_circuit_factory_of_a_project.py::test_a_factory_without_the_tenant_runs_and_clears_as_before[postgres]|TERMINAL a=TERMINAL b=NOT_STARTED c=NOT_STARTED ran=[]
+tests/test_circuit_factory_of_a_project.py::test_a_factory_without_the_tenant_runs_and_clears_as_before[sqlite]|TERMINAL a=TERMINAL b=NOT_STARTED c=NOT_STARTED ran=[]
+tests/test_circuit_factory_of_a_project.py::test_an_error_of_the_factory_ends_the_task_with_its_text[postgres]|got an unexpected keyword argument
+tests/test_circuit_factory_of_a_project.py::test_an_error_of_the_factory_ends_the_task_with_its_text[sqlite]|got an unexpected keyword argument
 tests/test_cost_of_a_completion.py::test_a_completion_walks_through_the_stages_once_for_all_its_joins[postgres]|walks through all stages
 tests/test_cost_of_a_completion.py::test_a_completion_walks_through_the_stages_once_for_all_its_joins[sqlite]|walks through all stages
 tests/test_cost_of_a_completion.py::test_a_workflow_without_a_counting_join_is_not_searched_for_missed_joins[postgres]|walks through all stages
