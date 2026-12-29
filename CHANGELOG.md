@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- A circuit factory of a project whose methods have no parameter `tenant` works again. 0.42.0 passed the argument always,
+  and each task ended with a `TypeError` (#178).
+
 ## [0.42.0] - 2026-12-29
 
 An independent audit of 0.41.0 confirmed 32 faults in security, tenant separation, recovery, flow control and
@@ -12,6 +17,7 @@ relied on an old one ends `TERMINAL` with an error that names the setting. No sc
 | What changes | To keep the old behaviour |
 |---|---|
 | `ShellTask` ends the stage before the command runs if a value with a `$` or a backquote can reach text that the shell evaluates, such as `$(( ))`, or `eval` and `bash -c "…"` with a part that the command does not show. A value that the command itself puts into code still runs, as in `eval "echo {value}"` | give the value as an argument, as in `bash -c 'ls "$1"' _ {path}`, or through `env` in the stage if the command tests the value itself ([guide](https://stabilize.readthedocs.io/en/latest/guide/tasks.html)) |
+| The engine passes `tenant` to `get_circuit` and `clear_workflow_circuits` of the circuit factory. A factory class of your own with the methods of 0.41.0 raises `TypeError` on each task | add `tenant: str = ""` to both methods, which works with 0.41.0 too. The release after 0.42.0 calls such a factory without `tenant` (#178) |
 | `ShellTask` and `PythonTask` give their process a fixed list of the worker's environment variables | `STABILIZE_TASK_INHERIT_ENV=NAME,OTHER_*` on the worker, or `env` in the stage |
 | `upload_file`, `download_to`, `script_file`, `key_file`, the certificates of `HTTPTask`, host paths of Docker volumes, local build contexts and a `cwd` from an earlier stage have to lie in the worker's working directory | `STABILIZE_TASK_FILE_ROOTS=/srv/files:/var/exports` |
 | `python_path` may name the worker's own interpreter only | `STABILIZE_TASK_INTERPRETERS=/opt/venv/bin/python` |

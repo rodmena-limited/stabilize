@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from stabilize.persistence.tenancy import bind_tenant
+from stabilize.resilience.circuits import circuit_for
 from stabilize.resilience.executor import execute_with_resilience
 from stabilize.tasks.registry import TaskNotFoundError
 
@@ -85,11 +86,7 @@ def execute_with_timeout(
     execution_id = stage.execution.id
 
     # Get circuit breaker for this workflow + task type
-    circuit = circuit_factory.get_circuit(
-        workflow_execution_id=execution_id or "unknown",
-        task_type=message.task_type,
-        tenant=stage.execution.tenant,
-    )
+    circuit = circuit_for(circuit_factory, execution_id or "unknown", message.task_type, stage.execution.tenant)
 
     # Define the execution function (process-isolated or direct)
     def execute_task(s: StageExecution) -> TaskResult:

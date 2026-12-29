@@ -27,6 +27,7 @@ from stabilize.queue.messages import (
     StartStage,
     StartWaitingWorkflows,
 )
+from stabilize.resilience.circuits import clear_circuits
 
 if TYPE_CHECKING:
     from datetime import timedelta
@@ -197,7 +198,7 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
             if task.generation or task.status not in _WITHOUT_FAILURE
         }
         try:
-            self.circuit_factory.clear_workflow_circuits(execution.id, failed, execution.tenant)
+            clear_circuits(self.circuit_factory, execution.id, failed, execution.tenant)
         except Exception:
             logger.warning("The circuit breaker state of workflow %s was not deleted", execution.id, exc_info=True)
 

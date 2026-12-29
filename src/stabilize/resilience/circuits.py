@@ -6,6 +6,7 @@ from resilient_circuit.
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import re
@@ -25,9 +26,34 @@ from stabilize.resilience.circuit_limit import WindowedLimit
 from stabilize.resilience.circuit_storage import WorkflowCircuitStorage, stored_key
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
+    from typing import Any
 
     from stabilize.resilience.config import ResilienceConfig
+
+
+def _takes_tenant(method: Callable[..., Any]) -> bool:
+    try:
+        parameters = inspect.signature(method).parameters.values()
+    except (TypeError, ValueError):
+        return True
+    return any(parameter.name == "tenant" or parameter.kind is parameter.VAR_KEYWORD for parameter in parameters)
+
+
+def circuit_for(
+    factory: WorkflowCircuitFactory, workflow_execution_id: str, task_type: str, tenant: str
+) -> CircuitProtectorPolicy:
+    """The circuit that *factory* gives. A factory whose method has no parameter ``tenant`` is called without it."""
+    known = {"tenant": tenant} if _takes_tenant(factory.get_circuit) else {}
+    return factory.get_circuit(workflow_execution_id=workflow_execution_id, task_type=task_type, **known)
+
+
+def clear_circuits(
+    factory: WorkflowCircuitFactory, workflow_execution_id: str, failed_task_types: Iterable[str], tenant: str
+) -> None:
+    """Let *factory* remove the circuits of a workflow, with the same rule for ``tenant`` as ``circuit_for``."""
+    known = {"tenant": tenant} if _takes_tenant(factory.clear_workflow_circuits) else {}
+    factory.clear_workflow_circuits(workflow_execution_id, failed_task_types, **known)
 
 
 def _should_trip_circuit(error: Exception | None) -> bool:
