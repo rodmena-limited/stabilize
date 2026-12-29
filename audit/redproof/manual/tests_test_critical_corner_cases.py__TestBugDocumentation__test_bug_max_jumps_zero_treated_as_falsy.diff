@@ -1,9 +1,9 @@
 test-id: tests/test_critical_corner_cases.py::TestBugDocumentation::test_bug_max_jumps_zero_treated_as_falsy
---- a/src/stabilize/handlers/jump_to_stage/handler.py
-+++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -411,7 +411,7 @@
-         """The jump limit of the workflow, else of the jumping stage, else the default; 0 allows no jump."""
-         for context in (execution.context, source_stage.context):
+--- a/src/stabilize/handlers/jump_to_stage/refused.py
++++ b/src/stabilize/handlers/jump_to_stage/refused.py
+@@ -58,7 +58,7 @@
+         """
+         for context in (execution.context, *(stage.context for stage in stages)):
              limit = context.get("_max_jumps")
 -            if limit is not None:
 +            if limit:

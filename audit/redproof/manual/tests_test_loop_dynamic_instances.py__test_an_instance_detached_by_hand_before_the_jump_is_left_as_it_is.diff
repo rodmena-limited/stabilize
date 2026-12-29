@@ -2,16 +2,17 @@ test-id: tests/test_loop_dynamic_instances.py::test_an_instance_detached_by_hand
 test-id: tests/test_loop_dynamic_instances.py::test_an_instance_detached_by_hand_before_the_jump_is_left_as_it_is[postgres]
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -221,15 +221,7 @@
-             readers = readers_outside(execution, scope)
+@@ -276,16 +276,7 @@
+             arrived = {s.ref_id for s in execution.stages if s.ref_id not in scope and has_passed(s)}
  
              def reset_of(stage: StageExecution) -> Any:
 -                steps: list[Any] = [
 -                    partial(
 -                        reset_for_jump,
--                        source_id=source_stage.id,
+-                        source_id=acting.id,
 -                        scope=scope,
 -                        readers=readers.get(stage.ref_id, set()),
+-                        arrived=arrived,
 -                        task_registry=self.task_registry,
 -                    )
 -                ]

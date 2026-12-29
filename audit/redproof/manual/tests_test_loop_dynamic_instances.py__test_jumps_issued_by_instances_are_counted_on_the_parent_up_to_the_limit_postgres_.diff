@@ -1,12 +1,12 @@
 test-id: tests/test_loop_dynamic_instances.py::test_jumps_issued_by_instances_are_counted_on_the_parent_up_to_the_limit[postgres]
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -205,7 +205,7 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
-             resettable = get_resettable_downstream_stages(execution, target_stage.ref_id, source_stage.ref_id)
+@@ -257,7 +257,7 @@
+                 resettable = [] if late else old_followers(resettable, target_stage, restarted_at)
              scope = {target_stage.ref_id, *(s.ref_id for s in resettable)}
              detached = detached_refs(resettable, scope)
--            counted_on = added_to(source_stage, scope) if source_stage.ref_id in detached else None
+-            counted_on = added_to(acting, scope) if acting.ref_id in detached else None
 +            counted_on = None
              if counted_on is None:
-                 jump_count = source_stage.context.get("_jump_count", 0)
+                 jump_count = acting.context.get("_jump_count", 0)
              else:

@@ -1,0 +1,15 @@
+test-id: tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[sqlite-after_to_parent]
+test-id: tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[sqlite-before_to_parent]
+test-id: tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[postgres-after_to_parent]
+test-id: tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[postgres-before_to_parent]
+--- a/src/stabilize/handlers/jump_to_stage/handler.py
++++ b/src/stabilize/handlers/jump_to_stage/handler.py
+@@ -400,8 +400,6 @@
+                     to_target = in_turn(to_target, partial(count_instance_jump, count=new_jump_count))
+                 mutations.append((target_stage.id, reset_target(to_target, restarted_at) if ahead else to_target))
+ 
+-                # Reset synthetic stages for target
+-                mutations.extend(synthetic_resets(execution, target_stage.id, self._reset))
+ 
+             # Apply every mutation + mark processed + StartStage push in ONE
+             # transaction: a crash rolls the whole jump back to a consistent

@@ -1,12 +1,12 @@
 test-id: tests/test_loop_dynamic_instances.py::test_an_instance_that_jumps_back_to_its_parent_succeeds_and_does_not_run_again[sqlite]
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -292,7 +292,7 @@
-                     "_jump_count": new_jump_count,
-                     "_jump_history": jump_history,
-                 }
--                if source_stage.ref_id in detached:
-+                if False and source_stage.ref_id in detached:
+@@ -363,7 +363,7 @@
+             )
  
-                     def mutate_source(s: StageExecution, updates: dict[str, Any] = source_context_updates) -> None:
-                         detach(s, now, issued_the_jump=True)
+             if acting.id != target_stage.id:
+-                if acting.ref_id in detached:
++                if False and acting.ref_id in detached:
+                     leave: Any = partial(detach, end_time=now, issued_the_jump=True)
+                 elif is_backward_jump:
+                     leave = reset_of(acting)

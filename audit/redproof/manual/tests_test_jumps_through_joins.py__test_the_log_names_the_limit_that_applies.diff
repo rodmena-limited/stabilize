@@ -2,11 +2,11 @@ test-id: tests/test_jumps_through_joins.py::test_the_log_names_the_limit_that_ap
 test-id: tests/test_jumps_through_joins.py::test_the_log_names_the_limit_that_applies[postgres-plain]
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -295,7 +295,7 @@
+@@ -354,7 +354,7 @@
              if JUMP_COUNT in message.jump_context:
                  counted = f"loop iteration {message.jump_context.get(LOOP_ITERATION)}, bounded by max_iterations"
              else:
--                counted = f"jump #{new_jump_count}/{self._max_jumps(execution, source_stage)}"
+-                counted = f"jump #{new_jump_count}/{self._max_jumps(execution, source_stage, acting)}"
 +                counted = f"jump #{new_jump_count}"
              logger.info(
                  "Jumping from stage %s to %s (%s)",

@@ -165,9 +165,10 @@ def test_jump_is_recorded(engine) -> None:
 
 def test_a_jump_to_a_stage_that_has_gone_on_is_not_recorded(engine) -> None:
     store, _q, processor, runner, event_store = engine
-    stages = [_stage("late", "jumponce"), _stage("beside", "plain"), _stage("head", "plain", {"late", "beside"})]
-    stages[-1].join_type = JoinType.DISCRIMINATOR
-    stages[0].tasks.insert(0, TaskExecution.create("t0", "flaky", stage_start=True))
+    way = [_stage("s0", "plain"), *(_stage(f"s{i}", "plain", {f"s{i - 1}"}) for i in range(1, 6))]
+    head = _stage("head", "plain", {"late", "beside"})
+    head.join_type = JoinType.DISCRIMINATOR
+    stages = [*way, _stage("late", "jumponce", {"s5"}), _stage("beside", "plain"), head]
     wf = Workflow.create(application="c30", name="late", stages=stages)
     store.store(wf)
     runner.start(wf)
@@ -175,7 +176,7 @@ def test_a_jump_to_a_stage_that_has_gone_on_is_not_recorded(engine) -> None:
 
     kinds = [e.event_type for e in event_store.get_events_for_workflow(wf.id)]
     assert JumpOnce.jumped and store.retrieve(wf.id).status.name == "SUCCEEDED"
-    assert kinds.count(EventType.STAGE_COMPLETED) == 3
+    assert kinds.count(EventType.STAGE_COMPLETED) == len(stages)
     assert EventType.JUMP_EXECUTED not in kinds
 
 

@@ -89,24 +89,20 @@ tests/test_jump_out_of_a_child_stage.py::test_a_jump_ahead_ends_the_parent[postg
 tests/test_jump_out_of_a_child_stage.py::test_a_jump_ahead_ends_the_parent[sqlite-after-ok-ran1-SUCCEEDED]|assert wf.status == S.SUCCEEDED
 tests/test_jump_out_of_a_child_stage.py::test_a_jump_ahead_ends_the_parent[sqlite-before-ok-ran0-SUCCEEDED]|assert wf.status == S.SUCCEEDED
 tests/test_jump_out_of_a_child_stage.py::test_a_jump_ahead_ends_the_parent[sqlite-on_failure-fails-ran2-FAILED_CONTINUE]|assert wf.status == S.SUCCEEDED
-tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[postgres-after-ok]|assert wf.status == S.SUCCEEDED
-tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[postgres-before-ok]|assert wf.status == S.SUCCEEDED
-tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[postgres-on_failure-fails]|assert wf.status == S.SUCCEEDED
-tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[sqlite-after-ok]|assert wf.status == S.SUCCEEDED
-tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[sqlite-before-ok]|assert wf.status == S.SUCCEEDED
-tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[sqlite-on_failure-fails]|assert wf.status == S.SUCCEEDED
+tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[postgres-after-ok]|assert by_ref(wf, "last").status == S.SKIPPED
+tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[postgres-before-ok]|assert by_ref(wf, "last").status == S.SKIPPED
+tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[postgres-on_failure-fails]|assert by_ref(wf, "last").status == S.SKIPPED
+tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[sqlite-after-ok]|assert by_ref(wf, "last").status == S.SKIPPED
+tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[sqlite-before-ok]|assert by_ref(wf, "last").status == S.SKIPPED
+tests/test_jump_out_of_a_child_stage.py::test_a_jump_aside_ends_the_parent_and_skips_what_is_behind_it[sqlite-on_failure-fails]|assert by_ref(wf, "last").status == S.SKIPPED
 tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_from_an_on_failure_stage_runs_the_parent_again[postgres]|assert runs.ran == ["first", "parent", "rollback"
 tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_from_an_on_failure_stage_runs_the_parent_again[sqlite]|assert runs.ran == ["first", "parent", "rollback"
 tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[postgres-after_to_first]|assert runs.ran == [*until_the_jump
-tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[postgres-after_to_parent]|assert runs.ran == [*until_the_jump
 tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[postgres-before_to_first]|assert runs.ran == [*until_the_jump
-tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[postgres-before_to_parent]|assert runs.ran == [*until_the_jump
 tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[sqlite-after_to_first]|assert runs.ran == [*until_the_jump
 tests/test_jump_out_of_a_child_stage.py::test_a_jump_back_runs_the_parent_and_its_children_again[sqlite-before_to_first]|assert runs.ran == [*until_the_jump
 tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[postgres-after-ok-first]|assert runs.ran.count("child") == 4
-tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[postgres-after-ok-parent]|assert runs.ran.count("child") == 4
 tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[postgres-before-ok-first]|assert runs.ran.count("child") == 4
-tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[postgres-before-ok-parent]|assert runs.ran.count("child") == 4
 tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[postgres-on_failure-fails-first]|assert runs.ran.count("child") == 4
 tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[postgres-on_failure-fails-parent]|assert runs.ran.count("child") == 4
 tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[sqlite-after-ok-first]|assert runs.ran.count("child") == 4
@@ -119,6 +115,8 @@ tests/test_jump_to_a_started_stage.py::test_a_finished_target_and_the_stages_beh
 tests/test_jump_to_a_started_stage.py::test_a_finished_target_and_the_stages_behind_it_do_not_run_again[sqlite-N_OF_M]|assert sorted(engine.mark.ran) == ["after", "b", "c", "join", "target"]
 tests/test_jump_to_a_started_stage.py::test_a_jump_to_a_merge_waits_for_the_end_of_its_present_run[postgres]|assert merges.done == ["quick", None]
 tests/test_jump_to_a_started_stage.py::test_a_jump_to_a_merge_waits_for_the_end_of_its_present_run[sqlite]|assert merges.done == ["quick", None]
+tests/test_jump_to_a_started_stage.py::test_a_restart_beside_a_running_stage_does_not_count_for_its_jump[postgres]|assert engine.mark.ran.count("target") == 1
+tests/test_jump_to_a_started_stage.py::test_a_restart_beside_a_running_stage_does_not_count_for_its_jump[sqlite]|assert engine.mark.ran.count("target") == 1
 tests/test_jump_to_a_started_stage.py::test_a_running_target_is_not_interrupted[postgres]|assert by_ref(wf, "target").tasks[0].generation == 0
 tests/test_jump_to_a_started_stage.py::test_a_running_target_is_not_interrupted[sqlite]|assert by_ref(wf, "target").tasks[0].generation == 0
 tests/test_jump_to_a_started_stage.py::test_a_stage_behind_the_target_that_has_run_does_not_run_again[postgres]|assert engine.mark.ran == ["after", "target", "report"]

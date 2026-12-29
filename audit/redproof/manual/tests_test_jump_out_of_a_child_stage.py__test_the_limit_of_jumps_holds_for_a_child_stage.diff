@@ -1,0 +1,15 @@
+test-id: tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[sqlite-after-ok-parent]
+test-id: tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[sqlite-before-ok-parent]
+test-id: tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[postgres-after-ok-parent]
+test-id: tests/test_jump_out_of_a_child_stage.py::test_the_limit_of_jumps_holds_for_a_child_stage[postgres-before-ok-parent]
+--- a/src/stabilize/handlers/jump_to_stage/refused.py
++++ b/src/stabilize/handlers/jump_to_stage/refused.py
+@@ -72,7 +72,7 @@
+     ) -> bool:
+         """Check if the jump count of *acting* is within limits. Returns False if exceeded."""
+         max_jumps = self._max_jumps(execution, source_stage, acting)
+-        if jump_count < max_jumps:
++        if jump_count < max_jumps - 1:
+             return True
+         logger.error("Max jump count exceeded (%d) for execution %s", max_jumps, message.execution_id)
+         self._refuse(message, source_stage, f"Max jump count exceeded: {jump_count}/{max_jumps}")

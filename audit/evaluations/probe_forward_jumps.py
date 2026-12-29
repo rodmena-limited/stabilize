@@ -5,7 +5,7 @@ handled in a random order, with the result of a task delayed at random. A third 
 an after-stage or an on-failure stage of the jumping stage. In half of the workflows a recovery sweep comes by now and
 then. A jump can arrive before its target has started, while it runs and after it has ended.
 
-  ONCE     each stage runs at most once, and a multi-merge at most once for each upstream and jump
+  ONCE     each stage runs at most once. A multi-merge and its child run at most once for each upstream and jump
   ENDS     each workflow ends SUCCEEDED, no stage is left open, and each stage that is not SKIPPED has run
   CONTROL  a jump to a stage on another path runs it again, and the check for ONCE reports that
 
@@ -168,14 +168,12 @@ def play(shape: Shape, rng: random.Random, sweeps: bool) -> tuple[Workflow, dict
 
 def twice(shape: Shape, runs: dict[str, int]) -> list[str]:
     """The stages that ran more often than the workflow gives a reason for."""
-    jumps = collections.Counter(node["to"] for node in shape.values() if "to" in node)
-    found = []
-    for ref, count in runs.items():
-        node = shape.get(ref, {"join": JoinType.AND})
-        most = len(node["needs"]) + jumps[ref] if node["join"] == JoinType.MULTI_MERGE else 1
-        if count > most:
-            found.append(f"{ref} ran {count} times, at most {most} expected")
-    return found
+    most: dict[str, int] = {}
+    for ref, node in shape.items():
+        jumps = sum(most[one] for one, other in shape.items() if other.get("to") == ref and one in most)
+        most[ref] = len(node["needs"]) + jumps if node["join"] == JoinType.MULTI_MERGE else 1
+    allowed = {ref: most[ref.removesuffix(".c")] for ref in runs}
+    return [f"{ref} ran {runs[ref]} times, at most {allowed[ref]} expected" for ref in runs if runs[ref] > allowed[ref]]
 
 
 def wrong_end(shape: Shape, wf: Workflow, runs: dict[str, int]) -> list[str]:

@@ -2,11 +2,12 @@ test-id: tests/test_jumps_through_joins.py::test_a_forward_jump_does_not_strand_
 test-id: tests/test_jumps_through_joins.py::test_a_forward_jump_does_not_strand_a_join[postgres-False]
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -325,7 +325,6 @@
+@@ -368,7 +368,7 @@
+                 elif is_backward_jump:
+                     leave = reset_of(acting)
                  else:
+-                    leave = ending_of(acting, now)
++                    leave = in_turn()
+                 noted = partial(_note, updates={"_jump_count": new_jump_count, "_jump_history": jump_history})
+                 mutations.append((acting.id, in_turn(leave, noted)))
  
-                     def mutate_source(s: StageExecution, updates: dict[str, Any] = source_context_updates) -> None:
--                        reset_stage_to_succeeded(s, now)
-                         s.context.update(updates)
- 
-                 mutations.append((source_stage.id, mutate_source))

@@ -1,0 +1,13 @@
+test-id: tests/test_jump_out_of_a_child_stage.py::test_a_jump_to_a_stage_of_the_same_parent_stays_in_it[sqlite]
+test-id: tests/test_jump_out_of_a_child_stage.py::test_a_jump_to_a_stage_of_the_same_parent_stays_in_it[postgres]
+--- a/src/stabilize/handlers/jump_to_stage/outward.py
++++ b/src/stabilize/handlers/jump_to_stage/outward.py
+@@ -24,7 +24,7 @@
+ 
+ def acting_for(execution: Workflow, source: StageExecution, target: StageExecution) -> StageExecution:
+     """*source*, or the parent of it that has to be left to reach *target*."""
+-    levels = {stage.parent_stage_id for stage in with_parents(execution, target)}
++    levels = {None for _ in with_parents(execution, target)}
+     return next((stage for stage in with_parents(execution, source) if stage.parent_stage_id in levels), source)
+ 
+ 

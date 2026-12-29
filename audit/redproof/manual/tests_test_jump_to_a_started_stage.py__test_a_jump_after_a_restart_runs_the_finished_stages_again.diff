@@ -1,0 +1,13 @@
+test-id: tests/test_jump_to_a_started_stage.py::test_a_jump_after_a_restart_runs_the_finished_stages_again[sqlite]
+test-id: tests/test_jump_to_a_started_stage.py::test_a_jump_after_a_restart_runs_the_finished_stages_again[postgres]
+--- a/src/stabilize/handlers/jump_to_stage/arrival.py
++++ b/src/stabilize/handlers/jump_to_stage/arrival.py
+@@ -60,7 +60,7 @@
+         restarted_at = int(stage.context.get(RESTARTED_AT) or 0)
+         if source.start_time is None or restarted_at <= source.start_time:
+             found.append(restarted_at)
+-    return max(found) or None
++    return None
+ 
+ 
+ def is_firing(stage: StageExecution) -> bool:

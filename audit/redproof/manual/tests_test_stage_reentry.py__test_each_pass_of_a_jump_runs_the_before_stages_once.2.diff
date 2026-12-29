@@ -1,13 +1,13 @@
 test-id: tests/test_stage_reentry.py::test_each_pass_of_a_jump_runs_the_before_stages_once[sqlite-fixed]
 test-id: tests/test_stage_reentry.py::test_each_pass_of_a_jump_runs_the_before_stages_once[postgres-fixed]
---- a/src/stabilize/handlers/jump_to_stage/handler.py
-+++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -114,7 +114,7 @@
-     def _synthetic_reset_mutations(self, execution: Workflow, stage_id: str) -> list[tuple[str, Any]]:
-         """The mutations that prepare the synthetic stages under a stage for its next run."""
-         kept, removed = kept_and_removed(among(execution.stages), stage_id)
--        return [*((s.id, self._reset) for s in kept), *((s.id, REMOVED) for s in removed)]
-+        return [*((s.id, self._reset) for s in kept[1:]), *((s.id, REMOVED) for s in removed)]
+--- a/src/stabilize/handlers/jump_to_stage/outward.py
++++ b/src/stabilize/handlers/jump_to_stage/outward.py
+@@ -31,7 +31,7 @@
+ def synthetic_resets(execution: Workflow, stage_id: str, reset: Callable[[StageExecution], Any]) -> Mutations:
+     """The mutations that prepare the synthetic stages under a stage for its next run."""
+     kept, removed = kept_and_removed(among(execution.stages), stage_id)
+-    return [*((s.id, reset) for s in kept), *((s.id, REMOVED) for s in removed)]
++    return [*((s.id, reset) for s in kept[1:]), *((s.id, REMOVED) for s in removed)]
  
-     def _synthetic_end_mutations(self, execution: Workflow, stage_id: str, end_time: int) -> list[tuple[str, Any]]:
-         """The mutations that end the unfinished synthetic stages under a detached stage."""
+ 
+ def synthetic_ends(

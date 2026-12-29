@@ -2,10 +2,10 @@ test-id: tests/test_stage_reentry.py::test_a_restart_keeps_the_choice_of_the_spl
 test-id: tests/test_stage_reentry.py::test_a_restart_keeps_the_choice_of_the_split_before_a_merge[postgres-merge]
 --- a/src/stabilize/handlers/workflow_control.py
 +++ b/src/stabilize/handlers/workflow_control.py
-@@ -211,7 +211,7 @@
-             ended_with = {stage.id: stage.status}
+@@ -214,7 +214,7 @@
              reset_stage_for_retry(stage, task_registry=self.task_registry)
              stage.context.update(last)
+             stage.context[RESTARTED_AT] = self.current_time_millis()
 -            if left_out:
 +            if not left_out:
                  stage.context[PRUNED_FROM] = left_out
