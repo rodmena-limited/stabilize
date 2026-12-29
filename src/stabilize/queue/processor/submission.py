@@ -6,13 +6,15 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from stabilize.errors.delivery import DuplicateDeliveryError
+from stabilize.errors.delivery import DeliveryPostponedError, DuplicateDeliveryError
 from stabilize.errors.store_errors import is_store_unavailable
+from stabilize.persistence.save_window import SaveWindow, save_window
 from stabilize.persistence.stop_signal import bound_to
 from stabilize.persistence.tenancy import TenancyModeChanged
 from stabilize.queue.messages import Message, get_message_type_name
 from stabilize.queue.processor.continuation import run_chain
-from stabilize.queue.processor.lease_guard import start_lock_heartbeat
+from stabilize.queue.processor.lease_guard import lock_seconds, start_lock_heartbeat
+from stabilize.queue.processor.poll_loop import postpone
 from stabilize.queue.processor.redelivery import redelivery_delay
 from stabilize.threads import in_context
 
@@ -30,8 +32,6 @@ class MessageSubmissionMixin:
     config: Any
     _lock: threading.Lock
     _active_count: int
-    _in_flight: set[str]
-    _in_flight_lock: threading.Lock
     _executor: ThreadPoolExecutor | None
     _stopping: bool
     _fault: BaseException | None
@@ -46,10 +46,6 @@ class MessageSubmissionMixin:
         def _worker_finished(self) -> None: ...
 
         def _settle_or_ack(self, message: Message) -> None: ...
-
-    def _start_lock_heartbeat(self, message: Message) -> threading.Event | None:
-        """Renew this message's queue lock while its handler executes."""
-        return start_lock_heartbeat(self.queue, self.config, message)
 
     def _submit_message(self, message: Message) -> None:
         """Submit a message to the thread pool for processing.
@@ -83,15 +79,16 @@ class MessageSubmissionMixin:
             raise
 
     def _deliver(self, message: Message) -> bool:
-        """Handle one message and acknowledge, reschedule or latch as its outcome asks; True when it ended cleanly."""
-        msg_id = getattr(message, "message_id", None)
-        if msg_id:
-            with self._in_flight_lock:
-                self._in_flight.add(msg_id)
-        heartbeat_stop = self._start_lock_heartbeat(message)
+        """Handle one message, then acknowledge, reschedule, postpone or latch; True when it ended cleanly."""
+        window = SaveWindow(lock_seconds(self.queue))
+        heartbeat_stop = start_lock_heartbeat(self.queue, self.config, message, window)
         try:
-            self._handle_message(message)
+            with save_window(window):
+                self._handle_message(message)
             self._settle_or_ack(message)
+        except DeliveryPostponedError as e:
+            logger.info("%s; the message returns in %.2f s", e, e.delay.total_seconds())
+            postpone(self.queue, message, e.delay)
         except DuplicateDeliveryError as e:
             logger.info("%s; acknowledged without a second push", e)
             self.queue.ack(message)
@@ -111,7 +108,4 @@ class MessageSubmissionMixin:
         finally:
             if heartbeat_stop is not None:
                 heartbeat_stop.set()
-            if msg_id:
-                with self._in_flight_lock:
-                    self._in_flight.discard(msg_id)
         return False

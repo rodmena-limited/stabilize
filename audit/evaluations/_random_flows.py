@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import copy
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 DONE = {"SUCCEEDED", "FAILED_CONTINUE", "SKIPPED"}
 HALTS = {"STOPPED", "CANCELED", "NOT_STARTED"}
@@ -37,6 +37,8 @@ class Node:
     region: str | None = None
     grows: tuple[int, int, int] | None = None
     role: str = ""
+    writes: bool = False
+    reduces: bool = False
 
 
 @dataclass
@@ -60,6 +62,44 @@ def _ancestors(nodes: dict[str, Node], ref: str) -> set[str]:
 
 
 def spec(seed: int, loops: bool = False, stops: bool = False, grows: bool = False) -> dict[str, Node]:
+    nodes = _drawn(seed, loops, stops, grows)
+    more = random.Random(f"more {seed}")
+    for node in nodes.values():
+        node.writes = more.random() < 0.5 and not node.role
+        node.reduces = len(node.needs) > 1 and more.random() < 0.7 and not node.role
+    merges = [n for n in nodes.values() if n.join == "MULTI_MERGE"]
+    if merges and not loops and not any(n.milestone for n in nodes.values()) and more.random() < 0.4:
+        gated = more.choice(merges)
+        others = [r for r in nodes if r != gated.ref and gated.ref not in _ancestors(nodes, r) and not nodes[r].role]
+        if others:
+            gated.milestone = (more.choice(others), "SUCCEEDED")
+    if loops and stops:
+        more.choice([n for n in nodes.values() if not n.group]).region = "r"
+    if not loops and more.random() < 0.5:
+        _add_a_second_gate(more, nodes)
+    return nodes
+
+
+def _add_a_second_gate(rng: random.Random, nodes: dict[str, Node]) -> None:
+    """Let another stage of a workflow with a milestone wait for one, unless the two gates wait for each other."""
+    if not any(n.milestone for n in nodes.values()):
+        return
+    able = [n for n in nodes.values() if not (n.milestone or n.group or n.role or n.join == "MULTI_MERGE")]
+    if not able:
+        return
+    gated = rng.choice(able)
+    others = [r for r in nodes if r != gated.ref and gated.ref not in _ancestors(nodes, r) and not nodes[r].role]
+    if not others:
+        return
+    gated.milestone = (rng.choice(others), rng.choice(["SUCCEEDED", "RUNNING"]))
+    fates: dict[str, Fate] = {}
+    while found := [n.ref for n in nodes.values() if n.ref not in fates and _known(nodes, n, fates)]:
+        fates.update((ref, Fate(set(), 0, 0)) for ref in found)
+    if len(fates) < len(nodes):
+        gated.milestone = None
+
+
+def _drawn(seed: int, loops: bool, stops: bool, grows: bool) -> dict[str, Node]:
     rng = random.Random(seed)
     nodes: dict[str, Node] = {}
     refs = [f"s{i}" for i in range(rng.randint(3, 9))]
@@ -85,6 +125,8 @@ def spec(seed: int, loops: bool = False, stops: bool = False, grows: bool = Fals
         if after and not nodes[ref].disabled and rng.random() < 0.35:
             nodes[ref].split = {s: rng.random() < 0.6 for s in after if rng.random() < 0.8}
     if loops:
+        if stops:
+            _stop_a_branch(random.Random(f"stop {seed}"), nodes)
         _add_loop(rng, nodes)
         return _with_a_looped_choice(rng, nodes)
     _add_choice(rng, nodes)
@@ -104,7 +146,23 @@ def spec(seed: int, loops: bool = False, stops: bool = False, grows: bool = Fals
     if members and not stops and rng.random() < 0.15:
         for member in members:
             member.body = "fail"
+    elif members and not stops:
+        _fail_some_of_the_choice(random.Random(f"mixed {seed}"), members)
     return nodes
+
+
+def _fail_some_of_the_choice(rng: random.Random, members: list[Node]) -> None:
+    """Let some members of a deferred choice fail and keep one that can win it."""
+    able = [n for n in members if not n.disabled]
+    if len(able) > 1 and rng.random() < 0.5:
+        for member in rng.sample(able, rng.randint(1, len(able) - 1)):
+            member.body = "fail"
+
+
+def _stop_a_branch(rng: random.Random, nodes: dict[str, Node]) -> None:
+    """Let one stage of a workflow with a loop stop its branch, in two of three workflows."""
+    if rng.random() < 0.67:
+        rng.choice([n for n in nodes.values() if not n.disabled] or list(nodes.values())).body = "stop"
 
 
 def _add_instances(rng: random.Random, nodes: dict[str, Node]) -> None:
@@ -157,7 +215,7 @@ def _add_loop(rng: random.Random, nodes: dict[str, Node]) -> None:
     for source, target in pairs:
         fates = expected(nodes, {})
         ends = nodes[source], nodes[target]
-        dead = [n for n in ends if fates[n.ref].pruned or "TERMINAL" in fates[n.ref].status]
+        dead = [n for n in ends if not fates[n.ref].high or fates[n.ref].status & {"TERMINAL", "STOPPED"}]
         if dead or any(n.disabled or n.join == "MULTI_MERGE" for n in ends):
             continue
         nodes[source].jump, nodes[source].body = (target, rng.randint(1, 3)), "ok"
@@ -172,7 +230,7 @@ def _with_a_looped_choice(rng: random.Random, nodes: dict[str, Node]) -> dict[st
     trial = copy.deepcopy(nodes)
     _add_choice(rng, trial)
     ends = {ref for n in trial.values() if n.jump for ref in (n.ref, n.jump[0])}
-    if not ends or any(trial[ref].group for ref in ends):
+    if not ends or any(trial[ref].group for ref in ends) or any(n.group and n.body == "stop" for n in trial.values()):
         return nodes
     for won in _outcomes(trial, {}):
         fates = _one_pass(trial, won)
@@ -199,32 +257,17 @@ def _region(nodes: dict[str, Node]) -> tuple[set[str], set[str], int]:
 
 
 def expected(nodes: dict[str, Node], seen: dict[str, str]) -> dict[str, Fate]:
-    """What each stage must come to; *seen* holds the observed statuses that decide an open choice.
+    """What each stage must come to, also with the passes of a loop.
 
-    A merge can fire once, and be canceled before it fires again. What is behind it may then have started.
+    *seen* holds the observed statuses that decide an open choice.
     """
-    fates = _looped(nodes, seen)
-    again = {n.ref for n in nodes.values() if n.region and n.join == "MULTI_MERGE" and seen.get(n.ref) == "CANCELED"}
-    if again:
-        fired = _looped(nodes, {ref: status for ref, status in seen.items() if ref not in again})
-        for ref in nodes.keys() - again:
-            if seen.get(ref) != "TERMINAL":
-                fired[ref].status -= {"TERMINAL"}
-            fates[ref] = _either(fates[ref], fired[ref])
-    return fates
-
-
-def _either(one: Fate, other: Fate) -> Fate:
-    sees = one.sees & other.sees if one.high and other.high else (one if one.high else other).sees
-    return Fate(one.status | other.status, min(one.low, other.low), max(one.high, other.high), one.pruned, sees)
-
-
-def _looped(nodes: dict[str, Node], seen: dict[str, str]) -> dict[str, Fate]:
-    """What each stage comes to with the passes of a loop."""
     fates = _one_pass(nodes, seen)
     region, behind, times = _region(nodes)
     if not times:
         return fates
+    if ref := _started_by_the_jump(nodes, fates, seen):
+        nodes = nodes | {ref: replace(nodes[ref], needs=[])}
+        fates = _one_pass(nodes, seen)
     loose = any(nodes[r].join not in ("AND", "OR") for r in region)
     before = {a for r in behind for a in _ancestors(nodes, r)} - behind if loose else set()
     passes = [_one_pass(nodes, won) for won in _outcomes(nodes, seen)]
@@ -241,7 +284,67 @@ def _looped(nodes: dict[str, Node], seen: dict[str, str]) -> dict[str, Fate]:
             if loose:
                 fate.high += times
                 fate.sees -= before
+    for ref in _on_every_pass(nodes, fates):
+        fates[ref].low = max(fates[ref].low, times + 1)
+    if any(node.region for node in nodes.values()):
+        _loosen(nodes, {ref: status for ref, status in seen.items() if status != "CANCELED"}, fates, behind, seen)
     return fates
+
+
+def _on_every_pass(nodes: dict[str, Node], fates: dict[str, Fate]) -> set[str]:
+    """The stages without which the source of the loop does not run, so that each jump needs one run of them."""
+    region = _region(nodes)[0]
+    found: set[str] = set()
+    pending = [n.ref for n in nodes.values() if n.jump and fates[n.ref].high]
+    while pending:
+        node = nodes[pending.pop()]
+        if node.ref in found or node.ref not in region:
+            continue
+        if not node.disabled and node.join != "MULTI_MERGE":
+            found.add(node.ref)
+        live = [u for u in node.needs if carries(nodes, fates, u, node.ref)]
+        if node.join in ("AND", "OR") or (node.join == "N_OF_M" and node.threshold == len(live)) or len(live) == 1:
+            pending += live
+    return {ref for ref in found if not nodes[ref].group}
+
+
+def _started_by_the_jump(nodes: dict[str, Node], fates: dict[str, Fate], seen: dict[str, str]) -> str | None:
+    """The target of the loop if it ran behind a stage that halted: a jump starts it without its upstreams."""
+    for node in nodes.values():
+        if node.jump and node.jump[0] != node.ref and fates[node.ref].high:
+            target = node.jump[0]
+            return target if fates[target].status == {"NOT_STARTED"} and seen.get(target) in DONE else None
+    return None
+
+
+def _reset_by_the_jump(nodes: dict[str, Node]) -> set[str]:
+    """The stages on the path of the loop, and those behind them whose upstreams all run again."""
+    again = _region(nodes)[0]
+    while more := {n.ref for n in nodes.values() if n.needs and n.ref not in again and set(n.needs) <= again}:
+        again |= more
+    return again
+
+
+def _loosen(
+    nodes: dict[str, Node], without: dict[str, str], fates: dict[str, Fate], behind: set[str], seen: dict[str, str]
+) -> None:
+    """Allow for a region that was canceled in any pass: a stage can have run in the passes before it, or in none."""
+    whole = expected(nodes, without) if without != seen else fates
+    again = _reset_by_the_jump(nodes)
+    source = next(n.ref for n in nodes.values() if n.jump)
+    canceled = {n.ref for n in nodes.values() if n.region}
+    jumps_less = bool(canceled & (_ancestors(nodes, source) | {source}))
+    first = _one_pass(nodes, without)
+    canceled_in_a_pass = any(seen.get(ref) == "CANCELED" for ref in again)
+    for ref in behind:
+        if ref not in again and canceled_in_a_pass:
+            fates[ref].status |= whole[ref].status & DONE
+        if canceled & (_ancestors(nodes, ref) | {ref}):
+            fates[ref].low = 0
+        elif jumps_less:
+            fates[ref].low = min(fates[ref].low, first[ref].low)
+        fates[ref].high = max(fates[ref].high, whole[ref].high)
+        fates[ref].sees &= whole[ref].sees
 
 
 def _one_pass(nodes: dict[str, Node], seen: dict[str, str]) -> dict[str, Fate]:
@@ -253,6 +356,30 @@ def _one_pass(nodes: dict[str, Node], seen: dict[str, str]) -> dict[str, Fate]:
         pending.remove(ref)
         fates[ref] = _fate(nodes, nodes[ref], fates, seen)
     return fates
+
+
+def collected(nodes: dict[str, Node], fates: dict[str, Fate], ref: str) -> list[str] | None:
+    """The stages whose value a reducer of *ref* takes, in the order of their names.
+
+    None if the way back leads through a stage that may have started before all its branches ended.
+    """
+    early = []
+
+    def has(one: str) -> bool:
+        return nodes[one].writes and fates[one].high > 0 and bool(fates[one].status & {"SUCCEEDED", "FAILED_CONTINUE"})
+
+    def nearest(one: str) -> set[str]:
+        early.append(nodes[one].join not in ("AND", "OR"))
+        before = [u for u in nodes[one].needs if carries(nodes, fates, u, one)]
+        return {u for u in before if has(u)}.union(*(nearest(u) for u in before if not has(u)))
+
+    direct = {u for u in nodes[ref].needs if has(u)}
+    led = [u for u in nodes[ref].needs if u not in direct and carries(nodes, fates, u, ref)]
+    behind = set().union(*(nearest(u) for u in led)) - direct
+    if any(early):
+        return None
+    given = direct | behind
+    return sorted(direct | {u for u in behind if not any(u in _ancestors(nodes, other) for other in given)})
 
 
 def _known(nodes: dict[str, Node], node: Node, fates: dict[str, Fate]) -> bool:
@@ -287,19 +414,22 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
     if full:
         for u in live:
             sees |= fates[u].sees | ({u} if fates[u].low else set())
-    if blocked and _waits_for_good(node, len(live), blocked) and seen.get(node.ref) != "TERMINAL":
-        return Fate({"NOT_STARTED"}, 0, 0, sees=sees)
+    if blocked and _waits_for_good(node, len(live), blocked):
+        reached = node.join == "N_OF_M" and blocked < len(live)
+        return Fate({"TERMINAL" if reached else "NOT_STARTED"}, 0, 0, sees=sees)
     if node.join == "N_OF_M" and node.threshold > len(live):
         return Fate({"TERMINAL"}, 0, 0, sees=sees)
     if node.disabled:
         return Fate({"SKIPPED"}, 0, 0, sees=sees)
     if node.milestone:
         ref, status = node.milestone
-        if behind_a_failure(nodes, fates, node):
+        if behind_a_failure(nodes, seen, fates, node):
             return Fate({"SKIPPED" if seen.get(node.ref) == "SKIPPED" else "NOT_STARTED"}, 0, 0, sees=sees)
         reachable = "SUCCEEDED" in fates[ref].status if status == "SUCCEEDED" else fates[ref].high > 0
         if not reachable or (status == "RUNNING" and seen.get(node.ref) == "SKIPPED"):
             return Fate({"SKIPPED"}, 0, 0, sees=sees)
+    if node.group and node.claim == "on_complete" and node.body == "fail" and _another_can_win(nodes, node):
+        return Fate({"SKIPPED"}, 0, 1, pruned=True)
     if node.group and seen.get(node.ref) == "SKIPPED":
         return Fate({"SKIPPED"}, 0, 1 if node.claim == "on_complete" else 0, pruned=True)
     if node.role == "join":
@@ -309,11 +439,18 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
     return Fate({status}, runs, runs, sees=sees)
 
 
-def behind_a_failure(nodes: dict[str, Node], fates: dict[str, Fate], node: Node) -> bool:
-    """Whether only a stage that ends TERMINAL keeps *node* from its milestone."""
+def _another_can_win(nodes: dict[str, Node], node: Node) -> bool:
+    others = [n for n in nodes.values() if n.group and n.ref != node.ref]
+    return any(not n.disabled and n.body not in ("fail", "stop") for n in others)
+
+
+def behind_a_failure(nodes: dict[str, Node], seen: dict[str, str], fates: dict[str, Fate], node: Node) -> bool:
+    """Whether only a stage that ends TERMINAL keeps *node* from its milestone, which has not been canceled itself."""
     if not node.milestone:
         return False
     ref, status = node.milestone
+    if nodes[ref].region and seen.get(ref) == "CANCELED":
+        return False
     failed = fates[ref].status == {"TERMINAL"} and (status == "SUCCEEDED" or not fates[ref].high)
     return failed or (bool(fates[ref].high) and ref in halted(nodes, fates))
 

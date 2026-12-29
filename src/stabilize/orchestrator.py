@@ -263,9 +263,15 @@ class Orchestrator:
             return
         for stage_id in paused:
             txn.push_message(
-                ResumeStage(execution_type=execution.type.value, execution_id=execution.id, stage_id=stage_id)
+                ResumeStage(
+                    execution_type=execution.type.value,
+                    execution_id=execution.id,
+                    stage_id=stage_id,
+                    lift_pause=False,
+                )
             )
         if status == WorkflowStatus.PAUSED.name:
+            txn.push_message(CompleteWorkflow(execution_type=execution.type.value, execution_id=execution.id))
             execution.resume()
             txn.update_workflow_status(execution, expected_status=WorkflowStatus.PAUSED.name)
             self._record_resumed(execution)

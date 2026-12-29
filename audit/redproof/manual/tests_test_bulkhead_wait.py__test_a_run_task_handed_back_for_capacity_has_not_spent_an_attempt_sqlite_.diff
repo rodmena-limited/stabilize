@@ -1,12 +1,12 @@
 test-id: tests/test_bulkhead_wait.py::test_a_run_task_handed_back_for_capacity_has_not_spent_an_attempt[sqlite]
 --- a/src/stabilize/queue/sqlite/claim.py
 +++ b/src/stabilize/queue/sqlite/claim.py
-@@ -200,7 +200,7 @@
-         msg_id = row_id(message.message_id)
+@@ -216,7 +216,7 @@
+             params["deliver_at"] = (datetime.now(UTC) + delay).isoformat()
          conn = self._get_connection()
          cursor = conn.execute(
--            f"UPDATE {self.table_name} SET locked_until = NULL, attempts = MAX(attempts - 1, 0), "
-+            f"UPDATE {self.table_name} SET locked_until = NULL, attempts = MAX(attempts, 0), "
+-            f"UPDATE {self.table_name} SET locked_until = NULL, attempts = MAX(attempts - 1, 0), {later}"
++            f"UPDATE {self.table_name} SET locked_until = NULL, attempts = MAX(attempts, 0), {later}"
              "version = version + 1 WHERE id = :id AND (:attempts IS NULL OR attempts = :attempts) "
              "AND stabilize_tenant = :tenant",
-             {"id": msg_id, "attempts": getattr(message, "attempts", None), "tenant": self.tenant},
+             params,

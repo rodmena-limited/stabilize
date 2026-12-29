@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from stabilize.persistence.tenancy import scope_of
 from stabilize.queue.interface import QueueCounts
 from stabilize.queue.pending_targets import PendingTargets
 
@@ -94,19 +95,27 @@ class PostgresQueueLookupsMixin:
             return cur.fetchone() is not None
 
     def pending_targets(self, execution_ids: list[str]) -> PendingTargets:
-        """The execution, stage and task ids named by the queued messages of *execution_ids*."""
+        """What the queued messages of *execution_ids* name."""
         targets = PendingTargets()
         if not execution_ids:
             return targets
-        with self._borrow() as conn, conn.cursor() as cur:
+        with self._reading() as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT payload ->> 'execution_id' AS execution_id, payload ->> 'stage_id' AS stage_id, "
-                f"payload ->> 'task_id' AS task_id FROM {self.table_name} "
+                "payload ->> 'task_id' AS task_id, message_type, payload ->> 'signal_row_id' AS signal_row_id, "
+                f"payload -> 'signal_data' ->> '_wake_id' AS wake_id FROM {self.table_name} "
                 "WHERE payload ->> 'execution_id' = ANY(%(ids)s) AND stabilize_tenant = %(tenant)s",
                 {"ids": list(execution_ids), "tenant": self.tenant},
             )
             for row in cur.fetchall():
-                targets.add(row["execution_id"], row["stage_id"], row["task_id"])
+                targets.add(
+                    row["execution_id"],
+                    row["stage_id"],
+                    row["task_id"],
+                    row["message_type"],
+                    row["signal_row_id"],
+                    row["wake_id"],
+                )
         return targets
 
     def purge_workflow(self, execution_id: str) -> int:
@@ -127,7 +136,7 @@ class PostgresQueueLookupsMixin:
     # ========== Dead Letter Queue Methods ==========
 
     def counts(self, stuck_after_seconds: int = 300, *, every_tenant: bool = False) -> QueueCounts:
-        scope = "" if every_tenant else " AND stabilize_tenant = %(tenant)s"
+        scope = "" if scope_of(self, every_tenant=every_tenant) else " AND stabilize_tenant = %(tenant)s"
         with self._borrow() as conn:
             with conn.cursor() as cur:
                 cur.execute(

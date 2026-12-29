@@ -7,6 +7,8 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlsplit
 
+from stabilize.persistence.pool_recovery import DEFAULT_RECONNECT_TIMEOUT, validate_reconnect_timeout
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -32,9 +34,8 @@ class PoolOptions:
     one live process may use a given id for a queue table and tenant (a
     supervisor's program slot, a systemd unit). The pool's sessions then carry
     the id and this process's incarnation in ``application_name``, the queue
-    records the id on each message it leases, and a processor that starts
-    releases the leases its predecessor held once no session of another
-    incarnation remains. It needs the ``locked_by`` column on the queue table
+    records the id and the incarnation on each message it leases, and a processor that starts
+    releases the leases whose holder has no session any more. It needs the ``locked_by`` column on the queue table
     and the engine's own ``application_name``.
 
     ``acquire_timeout`` bounds how long a borrow waits for a free connection.
@@ -55,6 +56,10 @@ class PoolOptions:
     connection is handed out, ``reset`` each time one is returned.
     ``max_idle`` is the seconds an idle connection above ``min_size`` is kept
     (psycopg_pool's default is 600).
+
+    ``reconnect_timeout`` is the length in seconds of one series of connection
+    attempts while PostgreSQL is away. The attempts of a series follow each
+    other after 1, 2, 4, 8 s and so on, and the next series begins when one ends.
 
     ``on_borrow`` runs on the connection each time the engine borrows one,
     before any engine statement, for reads and transactions alike. It must
@@ -80,6 +85,7 @@ class PoolOptions:
     statement_timeout: float | None = None
     idle_in_transaction_session_timeout: float | None = None
     worker_id: str | None = None
+    reconnect_timeout: float = DEFAULT_RECONNECT_TIMEOUT
 
     def __post_init__(self) -> None:
         from stabilize.persistence.pool_timeouts import TIMEOUT_SETTINGS, validate_timeout
@@ -88,6 +94,7 @@ class PoolOptions:
         for name in TIMEOUT_SETTINGS:
             validate_timeout(name, getattr(self, name))
         validate_worker_id(self.worker_id)
+        validate_reconnect_timeout(self.reconnect_timeout)
         if self.max_idle is not None and (
             isinstance(self.max_idle, bool) or not isinstance(self.max_idle, (int, float)) or not self.max_idle > 0
         ):
@@ -117,6 +124,7 @@ class PoolOptions:
             self.statement_timeout,
             self.idle_in_transaction_session_timeout,
             self.worker_id,
+            self.reconnect_timeout,
         )
 
 

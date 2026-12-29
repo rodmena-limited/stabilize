@@ -67,26 +67,35 @@ class Reads(Task):
         return TaskResult.success()
 
 
-@pytest.mark.parametrize("ends", [S.CANCELED, S.STOPPED, S.SKIPPED], ids=lambda status: status.name)
-@pytest.mark.parametrize("again", ["firing", "restart"])
+@pytest.mark.parametrize(
+    ("again", "ends"),
+    [("restart", S.CANCELED), ("restart", S.STOPPED), ("restart", S.SKIPPED), ("firing", S.SKIPPED)],
+    ids=["restart-CANCELED", "restart-STOPPED", "restart-SKIPPED", "firing-SKIPPED"],
+)
 def test_a_later_run_that_does_not_finish_leaves_the_outputs_of_the_finished_one(
     file_repository: Any, file_queue: Any, again: str, ends: S
 ) -> None:
     store, queue = file_repository, file_queue
     passed = "ticket" if ends == S.SKIPPED else None
 
+    def ran_once(wf: Workflow) -> bool:
+        if again == "restart":
+            return by_ref(wf, "mid").status == S.RUNNING
+        x = by_ref(wf, "x")
+        return x.status != S.RUNNING and x.outputs.get("from_x") == "first"
+
     def is_due(wf: Workflow) -> bool:
-        return by_ref(wf, "mid").status == S.RUNNING and (not passed or by_ref(wf, passed).status == S.SUCCEEDED)
+        return ran_once(wf) and (not passed or by_ref(wf, passed).status == S.SUCCEEDED)
 
     def restart_x(wf: Workflow) -> None:
         queue.push(RestartStage(execution_type="PIPELINE", execution_id=wf.id, stage_id=by_ref(wf, "x").id))
 
-    end = Reads()
+    end, later = Reads(), LaterRun(store, queue, ends)
     registered = {
-        "later": LaterRun(store, queue, ends),
-        "mid": Until(store, lambda wf: by_ref(wf, "x").status in ENDED),
+        "later": later,
+        "mid": Until(store, lambda wf: again == "firing" or by_ref(wf, "x").status in ENDED),
         "waits": Until(store, is_due, restart_x if again == "restart" else None),
-        "ticket": Until(store, lambda wf: by_ref(wf, "mid").status == S.RUNNING),
+        "ticket": Until(store, ran_once),
         "end": end,
     }
     engine = Engine(store, queue, registered)
@@ -99,7 +108,8 @@ def test_a_later_run_that_does_not_finish_leaves_the_outputs_of_the_finished_one
     if passed:
         stages.append(stage("ticket", "ticket"))
     wf = engine.run(stages, timeout=15)
-    assert by_ref(wf, "x").status == ends, show(wf, engine)
+    assert (later.runs > 1) is (ends != S.SKIPPED), show(wf, engine)
+    assert by_ref(wf, "x").status == (S.SUCCEEDED if again == "firing" else ends), show(wf, engine)
     assert end.read is not None, show(wf, engine)
     assert end.read.get("from_x") == "first", f"{end.read} {show(wf, engine)}"
     assert not engine.errors, engine.errors

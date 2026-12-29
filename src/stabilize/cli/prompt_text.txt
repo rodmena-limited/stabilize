@@ -137,6 +137,36 @@ if __name__ == "__main__":
     main()
 
 ===============================================================================
+1.0 WHAT A BUILT-IN TASK MAY USE ON ITS WORKER (from 0.42.0)
+===============================================================================
+The person who runs the worker allows these things with environment variables of
+the worker. A stage that needs one that is not allowed ends TERMINAL, and its
+error names the variable. Tell the user which ones a workflow needs.
+
+  STABILIZE_TASK_INHERIT_ENV     Variables of the worker that a ShellTask or
+                                 PythonTask process receives. PATH, HOME, LANG and
+                                 a few others are passed without it. The "env" of
+                                 the stage is always passed.
+  STABILIZE_TASK_FILE_ROOTS      Directories for upload_file, download_to,
+                                 script_file, key_file, HTTP certificates, Docker
+                                 volumes and builds, and for a "cwd" from an upstream
+                                 stage. Default: the working directory of the worker.
+  STABILIZE_TASK_INTERPRETERS    Programs that python_path may name.
+  STABILIZE_TASK_PRIVATE_HOSTS   Private hosts for SSHTask and for an LLM base_url
+                                 in a stage.
+  STABILIZE_TASK_DOCKER_ALLOW    privileged, capabilities, host-network,
+                                 container-network, security-opt, gpus,
+                                 remote-build
+  STABILIZE_TASK_SSH_CONFIG      The configuration file that ssh reads.
+
+A stage has to declare its own "env", "shell", "python_path", "verify_ssl",
+"allow_private_urls", "volumes", "privileged", "strict_host_key" and "base_url".
+The task ignores one of these when only an upstream stage's output supplies it.
+
+A secret in a stage context is stored in the database as written. Pass it through
+the environment of the worker, or in a task class of your own.
+
+===============================================================================
 1.1 SHELL PIPELINE TEMPLATE - USE FOR ANY SHELL/COMMAND WORKFLOWS
 ===============================================================================
 For shell commands, IMPORT the built-in ShellTask (do NOT define your own):
@@ -155,7 +185,8 @@ ShellTask Context Parameters:
   stdin (str)           - Input to send to command stdin
   max_output_size (int) - Max bytes for output (default: 10MB)
   expected_codes (list) - Exit codes treated as success (default: [0])
-  secrets (list)        - Context keys to mask in logs
+  secrets (list)        - Context keys whose values are masked in logs and outputs
+                          (the stage context itself is stored as written)
   binary (bool)         - Capture output as bytes (default: False)
   continue_on_failure   - Return failed_continue instead of terminal
 
@@ -180,8 +211,9 @@ stages=[
 # Example: With environment and working directory
 context={"command": "npm install", "cwd": "/app", "env": {"NODE_ENV": "production"}}
 
-# Example: With secrets masking
-context={"command": "curl -H 'Auth: {token}' api.com", "token": "secret", "secrets": ["token"]}
+# Example: A secret from the worker's environment
+# (the worker sets STABILIZE_TASK_INHERIT_ENV=API_TOKEN)
+context={"command": "curl -H \"Authorization: Bearer $API_TOKEN\" https://api.example.com"}
 
 # Example: Allow grep's exit code 1 (no match found)
 context={"command": "grep pattern file.txt", "expected_codes": [0, 1]}
@@ -211,12 +243,13 @@ HTTPTask Context Parameters:
     bearer_token (str)  - Bearer token for Authorization header
 
   File Upload:
-    upload_file (str)   - Path to file to upload (multipart/form-data)
+    upload_file (str)   - Path to file to upload (multipart/form-data), in a
+                          directory the worker allows (1.0)
     upload_field (str)  - Form field name (default: "file")
     upload_form (dict)  - Additional form fields with upload
 
   File Download:
-    download_to (str)   - Path to save response body
+    download_to (str)   - Path to save response body, in a directory the worker allows
 
   Timeouts & Retries:
     timeout (int)       - Request timeout in seconds (default: 30)
@@ -231,6 +264,8 @@ HTTPTask Context Parameters:
 
   Other:
     verify_ssl (bool)   - Verify SSL certs (default: True)
+    allow_private_urls (bool) - Allow a private or loopback address (default: False)
+    secrets (list)      - Context keys whose values are masked in logs and outputs
     continue_on_failure - Return failed_continue instead of terminal
 
 HTTPTask Outputs:
@@ -246,10 +281,10 @@ context={"url": "https://api.example.com/users", "method": "POST", "json": {"nam
 context={"url": "https://api.example.com/private", "bearer_token": "my-token"}
 
 # Example: File upload
-context={"url": "https://api.example.com/upload", "method": "POST", "upload_file": "/path/to/file.pdf"}
+context={"url": "https://api.example.com/upload", "method": "POST", "upload_file": "reports/file.pdf"}
 
 # Example: Download file
-context={"url": "https://example.com/report.pdf", "download_to": "/tmp/report.pdf"}
+context={"url": "https://example.com/report.pdf", "download_to": "downloads/report.pdf"}
 
 # Example: With retries for unreliable endpoints
 context={"url": "https://api.example.com/data", "retries": 3, "retry_delay": 2.0}
@@ -276,7 +311,7 @@ PythonTask Context Parameters:
   args (list)           - Command line arguments
 
   # Execution:
-  python_path (str)     - Python interpreter (default: current)
+  python_path (str)     - Python interpreter the worker allows (default: current)
   timeout (int)         - Timeout in seconds (default: 60)
   cwd (str)             - Working directory
   env (dict)            - Additional environment variables
@@ -359,9 +394,11 @@ DockerTask Context Parameters (run action):
   hostname (str)        - Container hostname
 
   # Mounts & Network:
-  volumes (list)        - Volume mounts as "host:container"
+  volumes (list)        - Volume mounts as "/host/path:/container/path"; the host path
+                          has to lie in a directory the worker allows (1.0)
   ports (list)          - Port mappings as "host:container"
-  network (str)         - Docker network name
+  network (str)         - Docker network name ("host" and "container:NAME" need
+                          the worker's permission)
   dns (list)            - Custom DNS servers
   extra_hosts (list)    - Add host mappings as "host:ip"
 
@@ -373,14 +410,17 @@ DockerTask Context Parameters (run action):
   memory (str)          - Memory limit (e.g., "512m", "2g")
   memory_swap (str)     - Memory + swap limit
   cpus (str)            - CPU limit (e.g., "0.5", "2")
-  gpus (str)            - GPU access (e.g., "all", "device=0")
+  gpus (str)            - GPU access (e.g., "all", "device=0"); needs the worker's
+                          permission
   shm_size (str)        - Shared memory size
 
   # Security:
-  privileged (bool)     - Privileged mode
-  cap_add (list)        - Add Linux capabilities
+  privileged (bool)     - Privileged mode; also needs allow_privileged=True and
+                          the worker's permission
+  cap_add (list)        - Add Linux capabilities; dangerous ones also need
+                          allow_dangerous_capabilities=True and the worker's permission
   cap_drop (list)       - Drop Linux capabilities
-  security_opt (list)   - Security options
+  security_opt (list)   - Security options; need the worker's permission
   read_only (bool)      - Read-only root filesystem
 
   # Other:
@@ -403,7 +443,7 @@ context={"action": "run", "image": "python:3.11", "command": "python -c 'print(1
 context={
     "action": "run",
     "image": "node:18",
-    "volumes": ["/app:/app"],
+    "volumes": ["/srv/app:/app"],          # the worker sets STABILIZE_TASK_FILE_ROOTS=/srv
     "environment": {"NODE_ENV": "production"},
     "workdir": "/app",
     "command": "npm test"
@@ -416,7 +456,7 @@ context={
     "gpus": "all",
     "memory": "8g",
     "shm_size": "2g",
-    "volumes": ["/data:/data"],
+    "volumes": ["/srv/data:/data"],
     "command": "python train.py"
 }
 
@@ -434,14 +474,16 @@ registry = TaskRegistry()
 registry.register("ssh", SSHTask)
 
 SSHTask Context Parameters:
-  host (str)              - Remote hostname or IP address (required)
+  host (str)              - Remote hostname or IP address (required); a private
+                            address needs the worker's permission (1.0)
   command (str)           - Command to execute on remote host (required)
   user (str)              - SSH username (default: current user)
   port (int)              - SSH port (default: 22)
-  key_file (str)          - Path to private key file (optional)
+  key_file (str)          - Path to private key file (optional), in a directory
+                            the worker allows
   timeout (int)           - Command timeout in seconds (default: 60)
   connect_timeout (int)   - SSH connection timeout in seconds (default: 10)
-  strict_host_key (bool)  - Strict host key checking (default: False)
+  strict_host_key (bool)  - Strict host key checking (default: True)
   continue_on_failure     - Return failed_continue instead of terminal on error
 
 SSHTask Outputs:
@@ -451,6 +493,7 @@ SSHTask Outputs:
 context={"host": "server.example.com", "command": "uptime"}
 
 # Example: With key file authentication
+# (the worker sets STABILIZE_TASK_FILE_ROOTS=/home/user/.ssh)
 context={
     "host": "server.example.com",
     "user": "deploy",
@@ -1140,6 +1183,7 @@ from stabilize import (
     Orchestrator, QueueProcessor, SqliteQueue, SqliteWorkflowStore,
     Task, TaskResult, TaskRegistry,
 )
+from stabilize.events import SqliteEventStore, configure_event_sourcing
 
 
 class ValidateTask(Task):
@@ -1251,6 +1295,7 @@ from stabilize import (
     Orchestrator, QueueProcessor, SqliteQueue, SqliteWorkflowStore,
     Task, TaskResult, TaskRegistry,
 )
+from stabilize.events import SqliteEventStore, configure_event_sourcing
 
 
 class FetchDataTask(Task):
@@ -1678,7 +1723,7 @@ Object:       "properties", "additionalProperties", "minProperties", "maxPropert
 15. ERROR HANDLING & RELIABILITY (NEW)
 ===============================================================================
 
-Stabilize has enterprise-grade reliability features for production deployments.
+How the engine treats errors, repeated messages and timeouts.
 
 15.1 Transient vs Permanent Errors
 ----------------------------------
@@ -1742,16 +1787,14 @@ allowing tasks to track progress and resume from where they left off.
 
 15.3 Message Deduplication (Idempotency)
 ----------------------------------------
-Messages are deduplicated to prevent duplicate processing:
+A message can be delivered more than once. The engine records each message it has
+handled in the transaction that stores its state changes, so the state changes of a
+message are applied once.
 
-# Automatic - no code changes needed
-# Each message has a unique ID tracked in processed_messages table
-# Re-processing the same message is skipped
-
-This ensures:
-- Crash recovery doesn't cause duplicate side effects
-- Network retries don't duplicate work
-- At-least-once delivery becomes effectively-once processing
+A task's own side effects are outside that transaction. A TASK CAN RUN MORE THAN
+ONCE: after a TransientError, when a worker dies before the result is stored, after
+a timeout, after a jump or a restart. Give a request to another system an
+idempotency key, for example the task id (stage.tasks[0].id).
 
 15.4 State Transition Validation
 --------------------------------
@@ -1916,8 +1959,8 @@ and notifies the parent when all children complete.
 17. CONCURRENCY & RACE CONDITIONS
 ===============================================================================
 
-Stabilize handles concurrent execution safely through optimistic locking and
-idempotent message processing.
+Stabilize uses optimistic locking and idempotent message processing for
+concurrent execution.
 
 17.1 Optimistic Locking
 -----------------------
@@ -1969,7 +2012,7 @@ build_tasks() of a StageDefinitionBuilder can be called more than once for one s
 ===============================================================================
 
 Stabilize includes a built-in event sourcing system. When enabled, every
-workflow, stage, and task state transition is recorded as an immutable event.
+workflow, stage, and task state transition is recorded as an event.
 
 18.1 Setup (Required)
 ---------------------
@@ -1994,7 +2037,8 @@ Subscribe to the event bus for real-time monitoring:
 
 bus = get_event_bus()
 
-# Log all events
+# Log all events. In tenancy mode these are the events of one tenant: the one named
+# with tenant="acme", or the one this process records. tenant="*" is for all tenants.
 bus.subscribe("logger", lambda e: print(f"{e.event_type.value}: {e.entity_id}"))
 
 # Filter by event type
@@ -2050,10 +2094,10 @@ State:    status.changed, context.updated, outputs.updated, jump.executed
 - PostgresEventStore("postgresql://...")                       # Production
 
 ===============================================================================
-19. ADVANCED WORKFLOW CONTROL-FLOW PATTERNS (20 of 43 WCPs)
+19. ADVANCED WORKFLOW CONTROL-FLOW PATTERNS (28 of 43 WCPs)
 ===============================================================================
 
-Stabilize implements 20 of the 43 Workflow Control-Flow Patterns from van der Aalst
+Stabilize implements 28 of the 43 Workflow Control-Flow Patterns from van der Aalst
 et al. These are configured via fields on StageExecution.
 
 19.1 Join Types
@@ -2062,9 +2106,9 @@ from stabilize.models.stage import JoinType
 
 JoinType.AND           # (Default) Wait for ALL upstreams (WCP-3)
 JoinType.OR            # Wait only for activated branches from OR-split (WCP-7)
-JoinType.MULTI_MERGE   # Fire once per upstream completion, no sync (WCP-8).
-                       # Serialised; outputs hold the last firing; the
-                       # merge's downstream still runs once.
+JoinType.MULTI_MERGE   # Fire once per upstream that completes, one after the
+                       # other (WCP-8). Outputs hold the last firing; the
+                       # stages behind the merge run once, after the last one.
 JoinType.DISCRIMINATOR # Fire on first upstream completion, ignore rest (WCP-9)
 JoinType.N_OF_M        # Fire when N of M upstreams complete (WCP-30)
 
@@ -2117,7 +2161,7 @@ dead -- an edge is dead if the split de-selected that stage, or if the upstream
 was itself pruned. Pruned stages are marked SKIPPED.
 
 The decision is made per stage, where all of its upstreams are visible: a stage
-with one de-selected parent and one live parent still runs, exactly once. A join
+with one de-selected parent and one live parent still runs, once. A join
 whose every branch was de-selected is pruned rather than firing on a path no
 token reached.
 
@@ -2311,7 +2355,7 @@ StageExecution(
 19.11 StageExecution Control-Flow Fields Summary
 --------------------------------------------------
 Field                    Type               Default   Patterns
-join_type                JoinType           AND       WCP-7,8,9,28-33
+join_type                JoinType           AND       WCP-7,8,9,30,33,37,38
 join_threshold           int                0         WCP-30 (N-of-M)
 split_type               SplitType          AND       WCP-6
 split_conditions         dict[str,str]      {}        WCP-6
@@ -2330,16 +2374,15 @@ cancel_region            str|None           None      WCP-25
 
 Stabilize ships an optional toolkit for building LLM agent systems on top of the
 engine. It is standard-library only and is NOT imported by the core engine, so
-it adds nothing to non-agent workflows. Because agents run on the engine, they
-inherit its durability: a killed process resumes exactly where it stopped, every
-step is event-sourced, and the full control-flow pattern set (Section 19) is
-available.
+it adds nothing to non-agent workflows. When a worker is killed, another one goes on
+from the last stored step. The tool call or model call that was interrupted is made
+again. The control-flow patterns of Section 19 are available to agents.
 
 KEY RULES FOR AGENTIC WORKFLOWS:
   - Build a model client ONCE and register task INSTANCES that hold it
     (registry.register("agent", AgentLoopTask(client=client, tools=tools))).
     Registering the bare class will fail at runtime: it has no client.
-  - API keys come from the environment (OLLAMA_API_KEY / OPENAI_API_KEY).
+  - The API key comes from the environment (OPENAI_API_KEY).
     NEVER hard-code a key in generated code.
   - Prefer the high-level tasks (LLMTask, AgentLoopTask) and helpers
     (ApprovalTask/approve, emit_progress, output_reducers) over hand-rolling
@@ -2349,11 +2392,9 @@ KEY RULES FOR AGENTIC WORKFLOWS:
 -----------------
 from stabilize.llm import LLMClient
 
-# Ollama endpoint (local or ollama.com cloud):
-client = LLMClient(model="glm-5.2", base_url="https://ollama.com", api="ollama")
-# OpenAI-compatible endpoint:
-# client = LLMClient(model="gpt-4o", base_url="https://api.openai.com/v1", api="openai")
-# api_key defaults to OLLAMA_API_KEY / OPENAI_API_KEY from the environment.
+# Any server that offers /chat/completions in the OpenAI format:
+client = LLMClient(model="your-model", base_url="https://llm.example.com/v1")
+# Without base_url the client takes OPENAI_BASE_URL, without api_key OPENAI_API_KEY.
 
 20.2 ONE-SHOT LLM TASK
 ----------------------
@@ -2378,8 +2419,14 @@ registry.register("agent", AgentLoopTask(client=client, tools=tools))
 # Stage CONTEXT keys:  {"prompt": "...", optional "max_iterations": 8 (loop cap)}
 # Stage OUTPUTS:       {"answer": "<text>", "tool_invocations": [{"tool","result"}...], "iterations": N}
 # AgentLoopTask runs the WHOLE model->tool-calls->results->model loop inside ONE
-# durable task, bounded by max_iterations. @tool derives the JSON schema from the
-# function signature and docstring; ToolRegistry dispatches the model's calls.
+# task, bounded by max_iterations. A processor stores the conversation after each
+# model answer and each tool call, so a lost worker costs one step. The tool call that
+# was interrupted is made again: give a tool with side effects an idempotency key.
+# @tool derives the JSON schema from the function signature and docstring;
+# ToolRegistry dispatches the model's calls.
+#
+# LLMTask and AgentLoopTask refuse an "api_key" in the stage context, and send the
+# worker's key only to the worker's own endpoint or the provider that issued it.
 
 20.4 HUMAN-IN-THE-LOOP APPROVAL (durable, survives restarts)
 ------------------------------------------------------------
@@ -2394,7 +2441,7 @@ if gate.status == WorkflowStatus.SUSPENDED:
     # user= is recorded as the actor on the stage.resumed event.
     processor.process_all(timeout=30)                          # resumes and finishes
 # The suspension is persisted (waits minutes/days, survives a restart). A signal
-# sent BEFORE the stage suspends is buffered, so approvals are never lost.
+# sent BEFORE the stage suspends is buffered and used when it suspends.
 # Approved -> stage outputs {"approved": True, "approval": {...payload}}.
 # Rejected -> terminal by default; set context {"approval_reject_continues": True}
 # to continue the pipeline (FAILED_CONTINUE) instead.
@@ -2414,7 +2461,10 @@ stream.close()
 # Progress events have event_type == "custom.progress". Lifecycle events
 # (stage.completed, workflow.completed, ...) flow through the same stream.
 # WorkflowStream(workflow.id, event_store=es).follow(include_history=True) iterates
-# history then live until the workflow ends.
+# history then live until the workflow ends. With an event store it also yields what
+# workers in other processes reported.
+# Each emit_progress writes one event when event sourcing is on. Pass durable=False for
+# tokens: they go to the event bus of this process only.
 
 20.6 FAN-IN REDUCERS (combine parallel agent outputs, don't overwrite)
 ----------------------------------------------------------------------
@@ -2431,7 +2481,9 @@ StageExecution(
 # Built-in reducers: collect|append (gather into a list), extend (flatten lists),
 # sum, max, min, merge (dict), first, last. Register custom ones with
 # register_reducer("name", fn). In the join task, stage.context["finding"] is the
-# combined value (e.g. a list). Keys without a reducer keep last-writer-wins.
+# combined value (e.g. a list). For a key without a reducer the last value wins.
+# A branch may have several stages: the reducer takes the value of the stage that leads
+# into the join, or of the nearest stage before it that wrote the key.
 
 20.7 AGENTIC CONTROL-FLOW ON THE ENGINE (reuse Section 19)
 ----------------------------------------------------------
@@ -2479,7 +2531,7 @@ class Synthesizer(Task):
         if isinstance(findings, str): findings = [findings]
         return TaskResult.success(outputs={"summary": " | ".join(str(f)[:120] for f in findings)})
 
-client = LLMClient(model="glm-5.2", base_url="https://ollama.com", api="ollama")  # OLLAMA_API_KEY from env
+client = LLMClient(model="your-model", base_url="https://llm.example.com/v1")  # OPENAI_API_KEY from env
 tools = ToolRegistry().add(knowledge_base).add(calculate)
 
 registry = TaskRegistry()

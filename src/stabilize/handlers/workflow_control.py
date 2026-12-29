@@ -285,9 +285,10 @@ class RestartStageHandler(StabilizeHandler[RestartStage], _ControlHandler):
 class ResumeStageHandler(StabilizeHandler[ResumeStage], _ControlHandler):
     """Handler for ResumeStage messages.
 
-    Returns a PAUSED stage to RUNNING, re-arms its paused tasks as
-    NOT_STARTED, lifts a workflow-level PAUSED status, and pushes
-    StartTask for the first re-armed task.
+    Returns a PAUSED stage to RUNNING, returns its paused task to RUNNING
+    and pushes RunTask for it. Lifts a workflow-level PAUSED status when
+    the message has ``lift_pause``; without it, the stage of a PAUSED
+    workflow stays as it is.
     """
 
     def __init__(
@@ -320,8 +321,14 @@ class ResumeStageHandler(StabilizeHandler[ResumeStage], _ControlHandler):
                 )
                 self._mark_processed_only(message, "ResumeStage")
                 return
+            if self.is_superseded(message, stage, "ResumeStage"):
+                return
 
             execution = stage.execution
+            if execution.status == WorkflowStatus.PAUSED and not message.lift_pause:
+                logger.info("Stage %s stays paused: workflow %s has been paused again", stage.name, execution.id)
+                self._mark_processed_only(message, "ResumeStage")
+                return
 
             self.set_stage_status(stage, WorkflowStatus.RUNNING)
             paused_at = stage.context.pop("_paused_at", None)

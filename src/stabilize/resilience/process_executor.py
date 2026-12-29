@@ -31,6 +31,7 @@ from stabilize.errors import TransientError, error_text, is_transient
 from stabilize.models.stage import StageExecution
 from stabilize.models.status import WorkflowStatus
 from stabilize.models.task import TaskExecution
+from stabilize.persistence.tenancy import bind_tenant, current_tenant
 from stabilize.tasks.result import TaskResult
 
 if TYPE_CHECKING:
@@ -156,8 +157,8 @@ def _worker_wrapper(
             tasks=[TaskExecution(**fields) for fields in stage_data["tasks"]],
         )
 
-        # Execute task
-        result = task.execute(stage)
+        with bind_tenant(stage_data["tenant"]):
+            result = task.execute(stage)
 
         _send(answer, ProcessResult(success=True, result=result))
 
@@ -220,6 +221,7 @@ class ProcessIsolatedTaskExecutor:
             "status": stage.status.name,
             "context": stage.context,
             "outputs": stage.outputs,
+            "tenant": current_tenant(),
             "tasks": [{name: getattr(task_model, name) for name in TASK_FIELDS} for task_model in stage.tasks],
         }
 

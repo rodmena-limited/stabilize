@@ -1,25 +1,13 @@
 from __future__ import annotations
 
 import shlex
-from pathlib import Path
 from typing import Any
 
-_DANGEROUS_CAPABILITIES = frozenset(
-    {
-        "SYS_ADMIN",
-        "SYS_PTRACE",
-        "SYS_RAWIO",
-        "SYS_MODULE",
-        "DAC_READ_SEARCH",
-        "NET_ADMIN",
-        "NET_RAW",
-        "SYS_BOOT",
-        "ALL",
-    }
-)
+from stabilize.tasks.docker_guard import checked
+from stabilize.tasks.worker_policy import GuardedTask
 
 
-class DockerCommandMixin:
+class DockerCommandMixin(GuardedTask):
     def _build_command(self, action: str, context: dict[str, Any]) -> list[str]:
         """Build Docker command based on action and context."""
         if action == "run":
@@ -68,10 +56,14 @@ class DockerCommandMixin:
         raise ValueError(f"Unknown action: {action}")
 
     def _build_run_command(self, context: dict[str, Any]) -> list[str]:
-        """Build docker run command."""
+        """The arguments of ``docker run``, or an empty list for a context that this worker refuses."""
         image = context.get("image")
         if not image:
             raise ValueError("'image' is required for run action")
+        try:
+            context = {**context, **checked("run", context, self.worker_policy())}
+        except ValueError:
+            return []
 
         cmd = ["docker", "run"]
 
@@ -109,22 +101,11 @@ class DockerCommandMixin:
         if context.get("hostname"):
             cmd.extend(["--hostname", context["hostname"]])
 
-        # Privileged mode - requires explicit opt-in
         if context.get("privileged"):
-            if not context.get("allow_privileged", False):
-                raise ValueError(
-                    "Privileged mode requires 'allow_privileged: true' in context. "
-                    "This grants full host access and should only be used when absolutely necessary."
-                )
             cmd.append("--privileged")
 
-        # Capabilities
-        for cap in context.get("cap_add", []):
-            if cap.upper() in _DANGEROUS_CAPABILITIES and not context.get("allow_dangerous_capabilities", False):
-                raise ValueError(
-                    f"Capability '{cap}' is dangerous and requires 'allow_dangerous_capabilities: true' in context."
-                )
-            cmd.extend(["--cap-add", cap])
+        for cap in context.get("cap_add") or []:
+            cmd.extend(["--cap-add", str(cap).strip()])
         for cap in context.get("cap_drop", []):
             cmd.extend(["--cap-drop", cap])
 
@@ -153,7 +134,7 @@ class DockerCommandMixin:
             cmd.append("--read-only")
 
         # Security options
-        for opt in context.get("security_opt", []):
+        for opt in context.get("security_opt") or []:
             cmd.extend(["--security-opt", opt])
 
         # Ulimits
@@ -188,14 +169,8 @@ class DockerCommandMixin:
         if context.get("restart"):
             cmd.extend(["--restart", context["restart"]])
 
-        for vol in context.get("volumes", []):
-            parts = vol.split(":")
-            host_path = parts[0] if parts else vol
-            if ".." in host_path:
-                raise ValueError(f"Volume mount path traversal blocked: {vol}")
-            if not Path(host_path).is_absolute():
-                raise ValueError(f"Volume host path must be absolute: {vol}")
-            cmd.extend(["-v", vol])
+        for vol in context.get("volumes") or []:
+            cmd.extend(["-v", str(vol)])
 
         # Ports
         for port in context.get("ports", []):

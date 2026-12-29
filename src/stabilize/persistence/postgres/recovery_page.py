@@ -1,14 +1,15 @@
-"""PostgreSQL: one page of workflows for recovery in at most five statements."""
+"""PostgreSQL: one page of workflows for recovery in at most six statements."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
+from stabilize.dag.concurrency import CANCEL_CLAIM_PREFIX
 from stabilize.persistence.columns import select_list
 from stabilize.persistence.postgres.converters import row_to_execution, row_to_stage
 from stabilize.persistence.postgres.queries import load_tasks_for_stages
 from stabilize.persistence.postgres.signals import ENGINE_REFUSALS, SIGNAL_TABLE
-from stabilize.persistence.recovery_page import RecoveryPage, running_claims
+from stabilize.persistence.recovery_page import RecoveryPage, cancelable_owners, running_claims
 
 if TYPE_CHECKING:
     from stabilize.models.stage import StageExecution
@@ -56,8 +57,26 @@ def load_recovery_page(store: Any, execution_ids: list[str]) -> RecoveryPage:
                 {"claims": claims, "tenant": store.tenant},
             )
             page.processed_claims = {str(cast("dict[str, Any]", row)["message_id"]) for row in cur.fetchall()}
+        owners = cancelable_owners(page.workflows)
+        if owners:
+            page.cancel_requests = read_cancel_requests(cur, owners, store.tenant)
     page.signalled = _signalled(store, scope)
     return page
+
+
+def read_cancel_requests(cur: Any, execution_ids: list[str], tenant: str) -> set[str]:
+    """Ids of the stages of *execution_ids* with a cancel that was requested and not yet handled."""
+    cur.execute(
+        "SELECT stage_id FROM stage_claims WHERE execution_id = ANY(%(ids)s) "
+        "AND left(claim_key, %(length)s) = %(prefix)s AND stabilize_tenant = %(tenant)s",
+        {
+            "ids": list(execution_ids),
+            "length": len(CANCEL_CLAIM_PREFIX),
+            "prefix": CANCEL_CLAIM_PREFIX,
+            "tenant": tenant,
+        },
+    )
+    return {str(cast("dict[str, Any]", row)["stage_id"]) for row in cur.fetchall()}
 
 
 def _signalled(store: Any, scope: dict[str, Any]) -> dict[tuple[str, str], int]:

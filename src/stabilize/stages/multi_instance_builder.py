@@ -17,7 +17,7 @@ Usage:
         instance_name_prefix="Review",
     )
 
-    # WCP-14: Count from context
+    # WCP-14: the number is what the stage has under this key when it completes
     stages = MultiInstanceBuilder.create_from_context(
         parent_stage=stage,
         count_key="num_reviewers",
@@ -149,7 +149,9 @@ class MultiInstanceBuilder:
     ) -> list[StageExecution]:
         """Create instances with count from context (WCP-14).
 
-        The count is read from parent_stage.context[count_key] at build time.
+        When parent_stage.context has count_key, the instances are created here. When it does not, the
+        engine creates them when the parent completes, from the parent's outputs or its context, which
+        holds the outputs of the stages before it. The parent ends TERMINAL if neither has the key then.
 
         Args:
             parent_stage: The MI parent stage
@@ -162,10 +164,23 @@ class MultiInstanceBuilder:
             max_concurrency: How many instances hold a slot at once (0 = no limit)
 
         Returns:
-            List of created stages
+            The instances and their join, or only the join ``<parent ref_id>_mi_join`` when the instances
+            are created at run time. Their type then needs a registered StageDefinitionBuilder.
         """
         require_max_concurrency(max_concurrency)
-        count = int(parent_stage.context.get(count_key, 0))
+        if count_key not in parent_stage.context:
+            if cancel_remaining:
+                raise NotImplementedError("cancel_remaining is not implemented; remove the argument")
+            config = MultiInstanceConfig(
+                count_from_context=count_key,
+                sync_on_complete=sync_on_complete,
+                join_threshold=join_threshold,
+                instance_type=instance_type or parent_stage.type,
+                max_concurrency=max_concurrency,
+                instance_name_prefix=instance_name_prefix,
+            )
+            return _counted_when_complete(parent_stage, config)
+        count = int(parent_stage.context[count_key])
         if count <= 0:
             return []
 
@@ -195,6 +210,9 @@ class MultiInstanceBuilder:
     ) -> list[StageExecution]:
         """Create one instance per item in a context collection (WCP-14 variant).
 
+        When parent_stage.context lacks collection_key, the engine creates the instances when the parent
+        completes, as create_from_context does.
+
         Args:
             parent_stage: The MI parent stage
             collection_key: Context key holding a list of items
@@ -205,10 +223,20 @@ class MultiInstanceBuilder:
             max_concurrency: How many instances hold a slot at once (0 = no limit)
 
         Returns:
-            List of created stages
+            The instances and their join, or only the join when the instances are created at run time
         """
         require_max_concurrency(max_concurrency)
-        collection = parent_stage.context.get(collection_key, [])
+        if collection_key not in parent_stage.context:
+            config = MultiInstanceConfig(
+                collection_from_context=collection_key,
+                sync_on_complete=sync_on_complete,
+                instance_type=instance_type or parent_stage.type,
+                max_concurrency=max_concurrency,
+                instance_name_prefix=instance_name_prefix,
+                item_context_key=item_context_key,
+            )
+            return _counted_when_complete(parent_stage, config)
+        collection = parent_stage.context[collection_key]
         if not isinstance(collection, list) or not collection:
             return []
 
@@ -286,6 +314,20 @@ class MultiInstanceBuilder:
         return stages
 
 
+def _counted_when_complete(parent_stage: StageExecution, config: MultiInstanceConfig) -> list[StageExecution]:
+    parent_stage.mi_config = config
+    if not config.sync_on_complete:
+        return []
+    return [
+        StageExecution.create(
+            type="noop",
+            name=f"{parent_stage.name} [MI Join]",
+            ref_id=f"{parent_stage.ref_id}_mi_join",
+            requisite_stage_ref_ids={parent_stage.ref_id},
+        )
+    ]
+
+
 def require_instance_builder(instance_type: str, parent_ref_id: str) -> None:
     """Refuse a dynamic multi-instance stage whose instances would have no tasks."""
     from stabilize.stages.builder import get_default_factory
@@ -295,5 +337,6 @@ def require_instance_builder(instance_type: str, parent_ref_id: str) -> None:
     raise ValueError(
         f"dynamic multi-instance stage {parent_ref_id!r}: no StageDefinitionBuilder is registered for "
         f"instance type {instance_type!r}, so every added instance would complete having run nothing. "
-        "Register one with stabilize.stages.builder.register_builder() before building the workflow."
+        "Register one with stabilize.stages.builder.register_builder() before building the workflow "
+        "and in each worker process."
     )

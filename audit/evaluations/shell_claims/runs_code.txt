@@ -1,0 +1,30 @@
+eval "echo $o"
+eval "$o"
+eval ": $o"
+trap ": $o" EXIT
+trap "$o" 0; exit
+bash -c "echo $o"
+bash -c "$o"
+sh -c "echo $o"
+timeout 3 bash -c "echo $o"
+SHELL=/bin/bash flock . -c "echo $o"
+SHELL=/bin/bash script -qc "echo $o" /dev/null
+echo "$o" | xargs -d "\n" -I% bash -c "echo %"
+echo "echo $o" | bash
+bash <<< "echo $o"
+PS4="$o"; set -x; :
+x="$o"; : "${x@P}"
+BASH_ENV="$o" bash -c :
+mapfile -t -C ": $o" -c 1 b <<< 1
+. <(echo ": $o")
+echo ": $o" > s; . ./s
+echo ": $o" > s; bash s
+eval "[[ $o ]]"
+env bash -c "echo $o"
+git -c alias.z="!bash -c 'echo $o'" z
+f=eval; "$f" "echo $o"
+f() { eval "echo $1"; }; f "$o"
+eval echo "$o"
+eval "f() { echo $o; }"; f
+PROMPT_COMMAND="echo $o" bash -ic :
+complete -W "$o" zz; compgen -W "$o"

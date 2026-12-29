@@ -13,8 +13,9 @@ different interpreter:
   B  each polling task resumes from its persisted poll count: total polls per
      task == POLLS_TOTAL (at least 2 before), none restarted from zero
   C  CONTROL a workflow started under the new release in the same database SUCCEEDS
-  D  a stage that the old release left RUNNING because it could not plan it (it appends two before-stages)
-     stays RUNNING until a recovery pass, and then ends as TERMINAL with none of its tasks run
+  D  a stage that appends two before-stages. A release before 0.41.0 cannot plan it: it stays RUNNING until a
+     recovery pass of this checkout, and then ends as TERMINAL with none of its tasks run. 0.41.0 and later plan
+     it, so it has SUCCEEDED before the upgrade and stays so
 
 The task module is this file, so both interpreters register the same tasks.
 """
@@ -142,6 +143,7 @@ def _polls(store: Any, wid: str) -> int:
 
 
 def phase_old(dsn: str) -> int:
+    import stabilize
     from stabilize import Orchestrator
     from stabilize.cli.commands import mg_up
 
@@ -156,7 +158,9 @@ def phase_old(dsn: str) -> int:
         ids.append(wf.id)
     _drive(proc, lambda: all(_polls(store, i) >= 2 for i in ids), 60)
     before = {i: _polls(store, i) for i in ids}
-    STATE_FILE.write_text(json.dumps({"ids": ids, "before": before, "without_plan": without_plan}))
+    plans = tuple(int(part) for part in stabilize.__version__.split(".")[:2]) >= (0, 41)
+    state = {"ids": ids, "before": before, "without_plan": without_plan, "old_release_plans_it": plans}
+    STATE_FILE.write_text(json.dumps(state))
     print(f"[INFO] old phase: {len(ids)} workflows, polls before upgrade={sorted(before.values())}, queued={queue.size()}")
     return 0 if all(2 <= v < POLLS_TOTAL for v in before.values()) else 1
 
@@ -194,9 +198,13 @@ def phase_new(dsn: str) -> int:
     _drive(proc, lambda: store.retrieve(without_plan).status.is_complete, 30)
     ended = store.retrieve(without_plan).status.name
     polls = CALLS.get(without_plan, 0)
-    ok_d = (left, ended, polls) == ("RUNNING", "TERMINAL", 0)
+    want = ("SUCCEEDED", "SUCCEEDED", 0) if state["old_release_plans_it"] else ("RUNNING", "TERMINAL", 0)
+    ok_d = (left, ended, polls) == want
     verdict = "PASS" if ok_d else "FAIL"
-    print(f"[{verdict}] D a stage without a plan: {left} after the upgrade, {ended} after recovery, polls {polls}")
+    print(
+        f"[{verdict}] D a stage that appends two before-stages: {left} after the upgrade, {ended} after recovery, "
+        f"polls {polls}, want {want}"
+    )
     failures = sum(not x for x in (ok_a, ok_b, ok_c, ok_d))
     print("VERDICT: PASS — in-flight work survives the upgrade" if failures == 0 else "VERDICT: FAIL")
     return 1 if failures else 0

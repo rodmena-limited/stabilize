@@ -277,6 +277,7 @@ class TestModelFields:
                         )
                     ],
                 ),
+                StageExecution(ref_id="checkpoint", name="Checkpoint"),
             ],
         )
 

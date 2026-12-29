@@ -57,6 +57,7 @@ class TestHeartbeatPreventsDuplicateExecution:
         """A handler that outlives lock_duration must not see its own message
         redelivered to another worker thread."""
         queue = short_lock_queue
+        queue.lock_duration = timedelta(seconds=1.5)
 
         invocations: list[float] = []
         lock = threading.Lock()
@@ -67,14 +68,14 @@ class TestHeartbeatPreventsDuplicateExecution:
         def slow_handler(message: Any) -> None:
             with lock:
                 invocations.append(time.monotonic())
-            time.sleep(1.2)  # 4x the lock duration
+            time.sleep(4.5)
 
         processor.register_handler_func(StartWorkflow, slow_handler)
         queue.push(StartWorkflow(execution_type="PIPELINE", execution_id="e1"))
 
         processor.start()
         try:
-            time.sleep(2.0)
+            time.sleep(5.5)
         finally:
             processor.stop()
 

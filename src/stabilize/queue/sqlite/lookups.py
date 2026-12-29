@@ -65,7 +65,7 @@ class SqliteQueueLookupsMixin:
         return row is not None
 
     def pending_targets(self, execution_ids: list[str]) -> PendingTargets:
-        """The execution, stage and task ids named by the queued messages of *execution_ids*."""
+        """What the queued messages of *execution_ids* name."""
         targets = PendingTargets()
         if not execution_ids:
             return targets
@@ -73,7 +73,8 @@ class SqliteQueueLookupsMixin:
             self._get_connection()
             .execute(
                 "SELECT json_extract(payload, '$.execution_id'), json_extract(payload, '$.stage_id'), "
-                f"json_extract(payload, '$.task_id') FROM {self.table_name} "
+                "json_extract(payload, '$.task_id'), message_type, json_extract(payload, '$.signal_row_id'), "
+                f"json_extract(payload, '$.signal_data._wake_id') FROM {self.table_name} "
                 "WHERE CASE WHEN json_valid(payload) THEN json_extract(payload, '$.execution_id') END "
                 "IN (SELECT value FROM json_each(?)) AND stabilize_tenant = ?",
                 (json.dumps(list(execution_ids)), self.tenant),
@@ -81,7 +82,7 @@ class SqliteQueueLookupsMixin:
             .fetchall()
         )
         for row in rows:
-            targets.add(row[0], row[1], row[2])
+            targets.add(*row)
         return targets
 
     def purge_workflow(self, execution_id: str) -> int:

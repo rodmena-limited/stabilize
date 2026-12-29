@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from stabilize.dag.edges import JUMP_BYPASS
 from stabilize.dag.readiness import MM_CONSUMED
-from stabilize.dag.startable import JUMP_BYPASS
 from stabilize.handlers.jump_to_stage.reset import reset_for_jump
 from stabilize.models.stage import JoinType
 from stabilize.models.stage.engine_keys import HYDRATED_KEYS
@@ -25,10 +25,18 @@ def apply_jump_to_target(
     passed: AbstractSet[str] = frozenset(),
     scope: AbstractSet[str] = frozenset(),
     readers: AbstractSet[str] = frozenset(),
+    arrived: AbstractSet[str] = frozenset(),
     task_registry: TaskRegistry | None = None,
 ) -> None:
     """Reset the target of a jump; *passed* holds the source and the stages a forward jump skips."""
-    reset_for_jump(stage, source_id=message.stage_id, scope=scope, readers=readers, task_registry=task_registry)
+    reset_for_jump(
+        stage,
+        source_id=message.stage_id,
+        scope=scope,
+        readers=readers,
+        arrived=arrived,
+        task_registry=task_registry,
+    )
     if stage.join_type == JoinType.MULTI_MERGE:
         consumed = {*(stage.context.get(MM_CONSUMED) or ()), *(stage.requisite_stage_ref_ids & passed)}
         stage.context[MM_CONSUMED] = sorted(consumed)

@@ -1,12 +1,13 @@
-"""SQLite: one page of workflows for recovery in at most five statements."""
+"""SQLite: one page of workflows for recovery in at most six statements."""
 
 from __future__ import annotations
 
 import json
 from typing import TYPE_CHECKING, Any
 
+from stabilize.dag.concurrency import CANCEL_CLAIM_PREFIX
 from stabilize.persistence.columns import select_list
-from stabilize.persistence.recovery_page import RecoveryPage, running_claims
+from stabilize.persistence.recovery_page import RecoveryPage, cancelable_owners, running_claims
 from stabilize.persistence.sqlite.converters import row_to_execution, row_to_stage, row_to_task
 
 if TYPE_CHECKING:
@@ -65,6 +66,9 @@ def load_recovery_page(store: Any, execution_ids: list[str]) -> RecoveryPage:
             {"claims": json.dumps(claims), "tenant": store.tenant},
         ).fetchall()
         page.processed_claims = {str(row[0]) for row in rows}
+    owners = cancelable_owners(page.workflows)
+    if owners:
+        page.cancel_requests = read_cancel_requests(conn, owners, store.tenant)
     if store.supports_signal_storage():
         rows = conn.execute(
             "SELECT execution_id, stage_ref_id, CAST(strftime('%s', max(created_at)) AS INTEGER) * 1000 "
@@ -74,3 +78,18 @@ def load_recovery_page(store: Any, execution_ids: list[str]) -> RecoveryPage:
         ).fetchall()
         page.signalled = {(str(row[0]), str(row[1])): int(row[2]) for row in rows if row[2] is not None}
     return page
+
+
+def read_cancel_requests(conn: Any, execution_ids: list[str], tenant: str) -> set[str]:
+    """Ids of the stages of *execution_ids* with a cancel that was requested and not yet handled."""
+    rows = conn.execute(
+        f"SELECT stage_id FROM stage_claims WHERE execution_id IN {_IDS} "
+        "AND substr(claim_key, 1, :length) = :prefix AND stabilize_tenant = :tenant",
+        {
+            "ids": json.dumps(list(execution_ids)),
+            "length": len(CANCEL_CLAIM_PREFIX),
+            "prefix": CANCEL_CLAIM_PREFIX,
+            "tenant": tenant,
+        },
+    ).fetchall()
+    return {str(row[0]) for row in rows}

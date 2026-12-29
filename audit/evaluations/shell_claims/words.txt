@@ -1,0 +1,101 @@
+alias @; shopt -s expand_aliases⏎zz
+shopt -s expand_aliases; alias @⏎zz
+bind @
+complete @
+enable @
+trap @
+trap @ EXIT
+trap -- @ EXIT
+trap : @
+mapfile -C @ -c 1 b <<< 1
+readarray @ b <<< 1
+read @ <<< 1
+printf @ 1
+printf @ x
+printf -v @ 1
+let @
+test @
+[ @ ]
+[ @ -eq 1 ]
+[[ @ -eq 1 ]]
+unset @
+getopts a @ -a
+wait -p @
+wait -n -p @
+exec @
+command @
+builtin @
+type @
+hash @
+umask @
+ulimit @
+exit @
+return @
+shift @
+break @
+cd @
+pushd @
+popd @
+dirs @
+kill @
+jobs @
+disown @
+caller @
+fc @
+history @
+suspend @
+times @
+coproc @
+select i in @; do break; done <<< 1
+case @ in x) ;; esac
+case x in @) ;; esac
+for i in @; do :; done
+[[ x == @ ]]
+[[ x =~ @ ]]
+[[ -v @ ]]
+[[ -v b[@] ]]
+b[@]=1
+b=([@]=1)
+declare -A b; b[@]=1
+declare -A b=([@]=1)
+declare -n r=@; r=1
+declare -n r=@; : $r
+declare -i r=@
+declare -i r; r+=@
+r=@; : ${!r}
+r=@; : ${b[r]}
+r=@; : ${x:r}
+r=@; : ${x:1:r}
+r=@; : ${r@P}
+r=@; : ${r@E}
+r=@; : $((r))
+r=@; : $[r]
+for ((i=@;i<1;i++)); do break; done
+((i=@))
+r=@; ((r))
+SECONDS=@
+RANDOM=@
+OPTIND=@
+HISTCMD=@
+LINENO=@
+TMOUT=@
+COLUMNS=@; :
+HISTSIZE=@
+BASH_XTRACEFD=@
+BASH_COMPAT=@
+POSIXLY_CORRECT=@
+IFS=@; : $x
+PATH=@; ls
+CDPATH=@ cd x
+MAIL=@
+MAILPATH=@ bash -ic :
+EXECIGNORE=@
+FIGNORE=@
+GLOBIGNORE=@; : *
+GLOBSORT=@; : *
+TIMEFORMAT=@; time :
+FUNCNEST=@; f() { :; }; f
+INPUTRC=@ bash -ic :
+COMP_WORDBREAKS=@
+READLINE_LINE=@
+BASH_ARGV0=@; : $0

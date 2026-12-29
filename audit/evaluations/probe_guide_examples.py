@@ -7,9 +7,11 @@ reader is told to have: a store, a queue, a workflow that has run, a list of ite
   breaker   the processor of the circuit factory example runs a workflow and does not ask MG_DATABASE_URL
   loop      the loop over a list hands over each item once
   launcher  the launcher definition gives a stage with an N-of-M join and a mutex
+  programs  the complete programs of the text that `stabilize prompt` prints run in a new process and succeed
+  imports   each name that a guide, the README or the prompt imports from stabilize exists
   paths     each path under src/stabilize that the guide or the README names exists
-  CONTROL   the snapshot example with the argument the guide named before 0.41.0 fails, and a path that does
-            not exist is reported
+  CONTROL   the snapshot example with the argument the guide named before 0.41.0 fails, a program without one of
+            its imports fails, and a path and a name that do not exist are reported
 
     PYTHON=.venv/bin/python python audit/evaluations/probe_guide_examples.py
 """
@@ -18,9 +20,11 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import importlib.util
 import logging
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -42,6 +46,7 @@ from stabilize import (  # noqa: E402
     TaskResult,
     Workflow,
 )
+from stabilize.cli.prompt_text import PROMPT_TEXT  # noqa: E402
 from stabilize.events import configure_event_sourcing, reset_event_recorder  # noqa: E402
 from stabilize.events.store.sqlite import SqliteEventStore  # noqa: E402
 from stabilize.launcher import WorkflowLauncher  # noqa: E402
@@ -165,6 +170,55 @@ def launcher(folder: str) -> str:
     return "" if read == (JoinType.N_OF_M, 2, "production") else f"read as {read}"
 
 
+def fails(program: str, folder: str) -> str:
+    """Why *program* did not run to a workflow that succeeded, or an empty text."""
+    ran = subprocess.run([sys.executable, "-c", program], cwd=folder, capture_output=True, text=True, timeout=50)
+    said = (ran.stderr.strip().splitlines() or ["no error"])[-1]
+    return "" if ran.returncode == 0 and "SUCCEEDED" in ran.stdout else f"exit {ran.returncode}: {said}"
+
+
+def complete_programs() -> list[str]:
+    """The programs of the prompt that end by themselves and call no model."""
+    ends = r"(?:\n    main\(\)\n)"
+    found = re.findall(rf"(?ms)^#!/usr/bin/env python3\n.*?{ends}", PROMPT_TEXT)
+    return [text for text in found if "http.server" not in text and "LLMClient" not in text]
+
+
+def programs(folder: str) -> str:
+    texts = complete_programs()
+    if len(texts) != 3:
+        return f"{len(texts)} programs found, not 3"
+    wrong = []
+    for number, text in enumerate(texts):
+        own = Path(folder) / str(number)
+        own.mkdir()
+        if why := fails(text, str(own)):
+            wrong.append(f"program {number + 1}: {why}")
+    return "; ".join(wrong)
+
+
+def unknown_names(text: str) -> list[str]:
+    missing = set()
+    for module, inside, line in re.findall(r"from (stabilize[\w.]*) import (?:\(([^)]*)\)|([^\n(]+))", text):
+        names = re.sub(r"#.*", "", inside or line)
+        try:
+            source: Any = importlib.import_module(module)
+        except ImportError:
+            missing.add(module)
+            continue
+        for name in re.findall(r"(\w+)(?: as \w+)?", names):
+            if not hasattr(source, name) and importlib.util.find_spec(f"{module}.{name}") is None:
+                missing.add(f"{module}.{name}")
+    return sorted(missing)
+
+
+def imports(_folder: str) -> str:
+    texts = {page.name: page.read_text() for page in [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.rst"))]}
+    texts["prompt"] = PROMPT_TEXT
+    missing = {name: gone for name, text in texts.items() if (gone := unknown_names(text))}
+    return f"these do not exist: {missing}" if missing else ""
+
+
 def absent(text: str) -> list[str]:
     return sorted({path for path in NAMED_PATH.findall(text) if not (ROOT / path).exists()})
 
@@ -185,12 +239,16 @@ def control(folder: str) -> str:
         pass
     else:
         return "an argument that SnapshotPolicy does not have was accepted"
+    if not fails(complete_programs()[0].replace("SqliteWorkflowStore,", "", 1), folder):
+        return "a program without one of its imports was reported as good"
+    if unknown_names("from stabilize import Workflow, NoSuchName") != ["stabilize.NoSuchName"]:
+        return "a name that does not exist was not reported"
     return "" if absent("``src/stabilize/no_such_file.py``") else "a path that does not exist was not reported"
 
 
 def main() -> int:
     bad = 0
-    for check in (snapshot, breaker, loop, launcher, paths, control):
+    for check in (snapshot, breaker, loop, launcher, programs, imports, paths, control):
         with tempfile.TemporaryDirectory() as folder:
             try:
                 wrong = check(folder)

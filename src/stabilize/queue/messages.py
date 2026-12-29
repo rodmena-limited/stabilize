@@ -131,9 +131,15 @@ class SkipStage(StageLevel):
     """Message to skip a stage.
 
     Sets stage status to SKIPPED and triggers downstream stages.
+
+    Attributes:
+        pruned: End a stage that has started as well.
+        expected_version: The version of the stage row that recovery rebuilt this
+            message from; a stage with another version ignores the message.
     """
 
     pruned: bool = False
+    expected_version: int | None = None
 
 
 @dataclass
@@ -141,7 +147,13 @@ class CancelStage(StageLevel):
     """Message to cancel a stage.
 
     Cancels any running tasks and marks stage as canceled.
+
+    Attributes:
+        expected_version: The version of the stage row that recovery rebuilt this
+            message from; a stage with another version ignores the message.
     """
+
+    expected_version: int | None = None
 
 
 @dataclass
@@ -157,7 +169,16 @@ class ResumeStage(StageLevel):
     """Message to resume a paused stage.
 
     Continues execution from where it was paused.
+
+    Attributes:
+        lift_pause: Return a PAUSED workflow to RUNNING as well. With False the
+            stage stays PAUSED while its workflow is.
+        expected_version: The version of the stage row that recovery rebuilt this
+            message from; a stage with another version ignores the message.
     """
+
+    lift_pause: bool = True
+    expected_version: int | None = None
 
 
 @dataclass
@@ -181,11 +202,14 @@ class JumpToStage(StageLevel):
         target_stage_ref_id: The ref_id of the stage to jump to
         jump_context: Context to merge into target stage
         jump_outputs: Outputs to make available to target stage
+        expected_version: The version of the row of the jumping stage that recovery
+            rebuilt this message from; a stage with another version ignores it.
     """
 
     target_stage_ref_id: str = ""
     jump_context: dict[str, Any] = field(default_factory=dict)
     jump_outputs: dict[str, Any] = field(default_factory=dict)
+    expected_version: int | None = None
 
 
 @dataclass

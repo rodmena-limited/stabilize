@@ -1,0 +1,13 @@
+test-id: tests/test_recovery_rules.py::test_a_rebuilt_cancel_does_not_end_a_restarted_stage[sqlite]
+test-id: tests/test_recovery_rules.py::test_a_rebuilt_cancel_does_not_end_a_restarted_stage[postgres]
+--- a/src/stabilize/handlers/cancel_stage.py
++++ b/src/stabilize/handlers/cancel_stage.py
+@@ -87,8 +87,6 @@
+         settled.clear()
+ 
+         def on_stage(stage: StageExecution) -> None:
+-            if self.is_superseded(message, stage, "CancelStage"):
+-                return
+             if stage.status.is_complete:
+                 logger.debug(
+                     "Ignoring CancelStage for %s (%s) - already %s",

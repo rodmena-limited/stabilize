@@ -11,6 +11,9 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
+from stabilize.models.stage.planned_digests import guarded_context
+from stabilize.tasks.stage_endpoint import same_server
+
 
 @dataclass
 class HighwayConfig:
@@ -23,6 +26,7 @@ class HighwayConfig:
         api_key: API key for authentication (hw_k1_... format)
         poll_interval: Time between status polls
         timeout: Maximum time to wait for workflow completion
+        named_by_stage: The endpoint comes from a stage and is not the one of the worker
     """
 
     api_endpoint: str = field(
@@ -38,6 +42,8 @@ class HighwayConfig:
 
     timeout: timedelta = field(default_factory=lambda: timedelta(minutes=30))
 
+    named_by_stage: bool = False
+
     @classmethod
     def from_stage_context(cls, context: dict[str, Any]) -> HighwayConfig:
         """Create config with stage context overrides.
@@ -48,16 +54,24 @@ class HighwayConfig:
         - highway_poll_interval_seconds: Poll interval in seconds
         - highway_timeout_seconds: Timeout in seconds
 
+        The endpoint and the key count only when the stage declares them. The key of the worker's
+        environment is not sent to another server than the worker's own endpoint.
+
         Args:
             context: Stage context dictionary
 
         Returns:
             HighwayConfig with overrides applied
         """
+        context = guarded_context(context, "highway")
         config = cls()
 
         if "highway_api_endpoint" in context:
-            config.api_endpoint = context["highway_api_endpoint"]
+            named = context["highway_api_endpoint"]
+            if named and not same_server(named, config.api_endpoint):
+                config.named_by_stage = True
+                config.api_key = ""
+            config.api_endpoint = named
 
         if "highway_api_key" in context:
             config.api_key = context["highway_api_key"]
@@ -78,7 +92,12 @@ class HighwayConfig:
         """
         errors = []
 
-        if not self.api_key:
+        if not self.api_key and self.named_by_stage:
+            errors.append(
+                "'highway_api_endpoint' names another server than the worker's HIGHWAY_API_ENDPOINT. The worker's key "
+                "is not sent there; the stage has to declare 'highway_api_key'."
+            )
+        elif not self.api_key:
             errors.append("HIGHWAY_API_KEY not configured. Set environment variable or stage context.")
 
         if not self.api_endpoint:

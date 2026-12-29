@@ -15,10 +15,10 @@ event-sourced, and a --chaos run SIGKILLs the worker mid-flight and recovers.
 This exercises a superset of LangGraph's feature demos — see README.md for the
 parity mapping.
 
-Model: ollama.com cloud glm-5.2 via OLLAMA_API_KEY (offline stubs if unset).
+Model: any server that OPENAI_BASE_URL names, with OPENAI_API_KEY (offline stubs if unset).
 
 Usage:
-    export OLLAMA_API_KEY=...
+    export OPENAI_API_KEY=...
     python examples/research_analyst/main.py            # normal run
     python examples/research_analyst/main.py --chaos    # kill worker + recover
     python examples/research_analyst/main.py --worker <db>   # (internal)
@@ -365,10 +365,10 @@ def main() -> int:
         shutil.rmtree(OUT_DIR)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    have_key = "yes" if os.getenv("OLLAMA_API_KEY") else "no (offline stubs)"
+    have_key = "yes" if os.getenv("OPENAI_API_KEY") else "no (offline stubs)"
     print(f"=== Autonomous Research Analyst ({'CHAOS' if chaos else 'normal'}) ===")
     print(f"  question: {QUESTION}")
-    print(f"  model:    {os.getenv('ANALYST_MODEL', 'glm-5.2')}  |  OLLAMA_API_KEY: {have_key}\n")
+    print(f"  model:    {os.getenv('ANALYST_MODEL', 'gpt-4o-mini')}  |  OPENAI_API_KEY: {have_key}\n")
 
     store, queue, event_store, registry = make_infra(db_path)
     workflow = build_workflow()

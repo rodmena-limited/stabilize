@@ -195,21 +195,37 @@ class SqliteClaimMixin:
 
     def release(self, message: Message) -> bool:
         """Hand back a claimed message that no handler received: visible at once, its attempt not spent."""
+        return self._hand_back(message, None)
+
+    def postpone(self, message: Message, delay: timedelta) -> bool:
+        """Hand back a claimed message whose task is busy: visible after *delay*, its attempt not spent."""
+        return self._hand_back(message, delay)
+
+    def _hand_back(self, message: Message, delay: timedelta | None) -> bool:
         if not message.message_id:
             return False
         msg_id = row_id(message.message_id)
+        params: dict[str, Any] = {
+            "id": msg_id,
+            "attempts": getattr(message, "attempts", None),
+            "tenant": self.tenant,
+        }
+        later = ""
+        if delay is not None:
+            later = "deliver_at = :deliver_at, "
+            params["deliver_at"] = (datetime.now(UTC) + delay).isoformat()
         conn = self._get_connection()
         cursor = conn.execute(
-            f"UPDATE {self.table_name} SET locked_until = NULL, attempts = MAX(attempts - 1, 0), "
+            f"UPDATE {self.table_name} SET locked_until = NULL, attempts = MAX(attempts - 1, 0), {later}"
             "version = version + 1 WHERE id = :id AND (:attempts IS NULL OR attempts = :attempts) "
             "AND stabilize_tenant = :tenant",
-            {"id": msg_id, "attempts": getattr(message, "attempts", None), "tenant": self.tenant},
+            params,
         )
         conn.commit()
         self._pending.pop(msg_id, None)
         released = bool(cursor.rowcount == 1)
         if released:
-            self.announce_ready()
+            self.announce_ready(0.0 if delay is None else max(0.0, delay.total_seconds()))
         return released
 
     def settle(self, message: Message) -> None:

@@ -1,0 +1,122 @@
+hash -p /bin/bash foo; foo
+BASH_CMDS[foo]=/bin/bash; foo
+ln -s /bin/bash foo; ./foo
+cp /bin/bash foo; ./foo
+cp /bin/bash foo; PATH=.:$PATH foo
+install /bin/bash foo; ./foo
+cat /bin/bash > foo; chmod +x foo; ./foo
+dd if=/bin/bash of=foo 2>/dev/null; chmod +x foo; ./foo
+exec -a foo bash
+command -p bash
+$BASH
+"$BASH"
+"$0"
+${0##*/}
+/proc/self/exe
+/proc/$$/exe
+/proc/$BASHPID/exe
+exec /proc/$$/exe
+$(command -v bash)
+$(which bash)
+$(type -P bash)
+$(readlink /proc/$$/exe)
+$(ps -o comm= $$)
+b"a"sh
+ba${E}sh
+s=bash; $s
+s=ba; ${s}sh
+a=(bash); ${a[0]}
+a=(bash -e); "${a[@]}"
+f() { bash "$@"; }; f
+f() { "$@"; }; f bash
+shopt -s expand_aliases⏎alias foo=bash⏎foo
+/bin/../bin/bash
+/usr/bin/env bash
+/lib64/ld-linux-x86-64.so.2 /bin/bash
+SHELL=/bin/bash; $SHELL
+"$(grep -o bash /etc/shells | head -1)"
+$(echo hsab | rev)
+$(printf %s ba sh)
+xargs -a /dev/null bash
+timeout 5 $BASH
+env $BASH
+nohup $BASH
+nice "$BASH"
+busybox env bash
+flock . bash
+flock . $BASH
+setsid -w $BASH
+stdbuf -o0 $BASH
+ionice -c3 $BASH
+chrt -o 0 $BASH
+time $BASH
+coproc $BASH
+! $BASH
+strace -o /dev/null $BASH
+perl -e 'exec @ARGV' bash
+python3 -c 'import os,sys;os.execvp(sys.argv[1],sys.argv[1:])' bash
+python3 -c 'import os,sys;os.execvp(sys.argv[1],sys.argv[1:])' $BASH
+awk 'BEGIN{for(i=1;i<ARGC;i++)s=s" \047"ARGV[i]"\047";system(s)}' bash
+git -c alias.z='!bash' z
+watch -gx -n1 bash
+script -q /dev/null -c bash
+taskset 1 bash
+cp /proc/$$/exe foo; ./foo
+cp $BASH foo; ./foo
+cp "$BASH" foo; ./foo
+cp $SHELL foo; ./foo
+SHELL=/bin/bash; cp $SHELL foo; ./foo
+cp $(command -v bash) foo; ./foo
+cp "$(which bash)" foo; ./foo
+cp -t . /bin/bash; ./bash
+cp /bin/bash .; mv bash foo; ./foo
+mkdir d; cp /bin/bash d/foo; d/foo
+mkdir d; ln -s /bin d/b; d/b/bash
+ln -s /bin/bash foo; ln -s foo bar; ./bar
+ln -s /bin/bash foo; exec ./foo
+ln -s /bin/bash foo; timeout 5 ./foo
+ln -s /bin/bash foo; env ./foo
+ln -s /bin/bash foo; "$PWD/foo"
+ln -s /bin/bash foo; $PWD/foo
+ln -s /bin/bash foo; n=./foo; $n
+ln -s /bin/bash foo; n=./foo; "$n"
+ln -s /bin/bash foo; ./fo?
+ln -s /bin/bash foo; ./*o
+ln -s /bin/bash foo; xargs -a /dev/null ./foo
+ln -s /bin/bash foo; hash -p ./foo zz; zz
+ln -s /bin/bash foo; strace -o /dev/null ./foo
+ln -s /bin/bash foo; chrt -o 0 ./foo
+ln -s /bin/bash foo; perl -e 'exec @ARGV' ./foo
+ln -s /bin/bash foo; . ./s; ./foo
+link /bin/bash foo; ./foo
+python3 -c 'import shutil;shutil.copy("/bin/bash","foo")'; ./foo
+python3 -c 'import os;os.symlink("/bin/bash","foo")'; ./foo
+perl -e 'symlink "/bin/bash","foo"'; ./foo
+curl -so foo file:///bin/bash; chmod +x foo; ./foo
+tar cf - -C /bin bash | tar xf - --transform s/bash/foo/; ./foo
+rsync /bin/bash foo; ./foo
+tee foo < /bin/bash > /dev/null; chmod +x foo; ./foo
+head -c 99999999 /bin/bash > foo; chmod +x foo; ./foo
+gzip -c /bin/bash > g.gz; gunzip -c g.gz > foo; chmod +x foo; ./foo
+sed -n p /bin/bash > foo; chmod +x foo; ./foo
+cd /bin; ./bash
+cd /; bin/bash
+printf '#!/bin/bash\nlet x' > foo; chmod +x foo; ./foo
+printf '#!/bin/bash\neval "$2"' > foo; chmod +x foo; ./foo
+printf '#!/bin/bash\n. ./s' > foo; chmod +x foo; ./foo
+f() { ./foo "$@"; }; ln -s /bin/bash foo; f
+cp -a /bin/bash foo && ./foo
+cp /bin/bash foo || exit; ./foo
+cp /bin/bash foo & wait; ./foo
+n=foo; cp /bin/bash $n; ./$n
+n=foo; cp /bin/bash "$n"; "./$n"
+cp /bin/ba* foo; ./foo
+cp /bin/{bash,} foo 2>/dev/null; cp /bin/bash foo; ./foo
+cp /usr/bin/env foo; ./foo bash
+ln -s /usr/bin/env foo; ./foo bash
+ln -s /usr/bin/xargs foo; ./foo -a /dev/null bash
+ln -s /usr/bin/timeout foo; ./foo 5 bash
+ln -s /usr/bin/python3 foo; ./foo -c 'import os,sys;os.execvp("bash",["bash"]+sys.argv[1:])'
+ln -s /usr/bin/awk foo; ./foo 'BEGIN{for(i=1;i<ARGC;i++)s=s" \047"ARGV[i]"\047";system("bash" s)}'
+ln -s /usr/bin/flock foo; ./foo . bash
+ln -s /usr/bin/busybox foo; ./foo sh

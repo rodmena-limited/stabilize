@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
 import time
@@ -14,6 +15,8 @@ from stabilize.errors.base import StabilizeError
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
+logger = logging.getLogger(__name__)
+
 TENANT_RE = re.compile(r"^[A-Za-z0-9.:-]{1,64}\Z")
 TENANT_SETTING_RE = re.compile(r"^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*\Z")
 RESERVED_SETTING_CLASS = "stabilize."
@@ -23,6 +26,7 @@ TENANT_COLUMN = "stabilize_tenant"
 TENANT_CHECK = "stabilize_tenant_nonempty"
 GUC = "stabilize.tenant"
 ALL_TENANTS = "*"
+EVERY_TENANT = "all-tenants"
 MODE_SINGLE = "single"
 MODE_TENANCY = "tenancy"
 MODE_RECHECK_SECONDS = 5.0
@@ -77,6 +81,9 @@ def sqlstate(exc: BaseException) -> str | None:
     return getattr(exc, "sqlstate", None)
 
 
+_REFUSED_BY_THE_FENCE = "ST002: the statement names a row that does not belong to the tenant of this connection"
+
+
 def tenant_error_from(exc: BaseException) -> StabilizeError | None:
     """The engine error a database error stands for, by SQLSTATE; None when it is not a tenancy error."""
     code = sqlstate(exc)
@@ -85,7 +92,7 @@ def tenant_error_from(exc: BaseException) -> StabilizeError | None:
         if text.startswith("ST001:"):
             return TenancyModeChanged(text)
         if text.startswith("ST002:"):
-            return TenantMismatchError(text)
+            return TenantMismatchError(_REFUSED_BY_THE_FENCE)
         if "no such function: stabilize_tenant" in text:
             return TenantContextError(
                 "this SQLite connection was not opened by stabilize's ConnectionManager, so the fence cannot "
@@ -95,7 +102,7 @@ def tenant_error_from(exc: BaseException) -> StabilizeError | None:
     if code == "ST001":
         return TenancyModeChanged(str(exc))
     if code == "ST002":
-        return TenantMismatchError(str(exc))
+        return TenantMismatchError(_REFUSED_BY_THE_FENCE)
     if code == "ST003":
         return TenantPermissionError(str(exc))
     if code in ("23502", "23514"):
@@ -232,7 +239,7 @@ def armed(conn: Any, tenant: str, setting: str | None, reader: ModeReader | None
     except Exception as exc:
         mapped = tenant_error_from(exc)
         if mapped is not None:
-            raise mapped from exc
+            raise mapped from (None if isinstance(mapped, TenantMismatchError) else exc)
         raise
     finally:
         conn._stabilize_arm = None
@@ -241,13 +248,35 @@ def armed(conn: Any, tenant: str, setting: str | None, reader: ModeReader | None
 
 
 def refuse_foreign_row(table: str, key: str, owner: str | None, tenant: str) -> None:
-    """Raise when an upsert found a conflicting row the caller does not own (rule 4)."""
-    if owner is None:
-        raise TenantMismatchError(
-            f"{table} row {key!r} conflicts with a row this tenant cannot see; another tenant owns it"
+    """Raise when an upsert found a conflicting row the caller does not own (rule 4).
+
+    The text is the same whether the row is visible or not, and does not name its owner.
+    """
+    if owner is None or owner != tenant:
+        raise TenantMismatchError(f"{table} row {key!r} is not one that tenant {tenant!r} may write")
+
+
+def bound_tenant(part: Any) -> str:
+    """The one tenant whose rows a store or queue reads; '' when it is bound to none or to the view of all."""
+    tenant = getattr(part, "tenant", "")
+    return tenant if isinstance(tenant, str) and tenant != EVERY_TENANT else ""
+
+
+def scope_of(part: Any, *, every_tenant: bool) -> bool:
+    """Whether *part* may read the rows of every tenant for a caller that asks for them.
+
+    A part that is bound to one tenant reads the rows of this tenant, and the request is logged.
+    """
+    if every_tenant and bound_tenant(part):
+        logger.warning(
+            "%s of tenant %r was asked for the rows of every tenant and reads its own only. The view of all "
+            "tenants needs parts without a tenant, or with tenant=%r in tenancy mode.",
+            type(part).__name__,
+            part.tenant,
+            EVERY_TENANT,
         )
-    if owner != tenant:
-        raise TenantMismatchError(f"{table} row {key!r} belongs to tenant {owner!r}, not {tenant!r}")
+        return False
+    return every_tenant
 
 
 def validate_tenant(tenant: Any) -> str:

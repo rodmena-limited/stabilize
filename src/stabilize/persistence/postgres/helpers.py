@@ -54,7 +54,7 @@ def stage_params(stage: StageExecution, execution_id: str, tenant: str) -> dict[
         "type": stage.type,
         "name": stage.name,
         "status": stage.status.name,
-        "context": json.dumps(stage.context, default=str),
+        "context": json.dumps(stage.context_to_store(), default=str),
         "outputs": json.dumps(stage.outputs, default=str),
         "requisite_stage_ref_ids": sorted(stage.requisite_stage_ref_ids),
         "parent_stage_id": stage.parent_stage_id,

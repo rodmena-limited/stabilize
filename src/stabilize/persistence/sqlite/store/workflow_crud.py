@@ -9,6 +9,7 @@ import json
 from typing import TYPE_CHECKING
 
 from stabilize.persistence.columns import select_list
+from stabilize.persistence.control_states import ENDED_NAMES, OPEN_STAGE_NAMES
 from stabilize.persistence.sqlite.converters import (
     execution_to_dict,
     paused_to_dict,
@@ -93,12 +94,15 @@ class SqliteWorkflowCrudMixin:
             insert_stage(conn, stage, execution.id, self.tenant)
 
     def recovery_candidate_ids(self, queue_table: str | None, after_id: str | None, limit: int) -> list[str]:
-        """Ids of this tenant's live workflows on *queue_table*, keyset-paged by id; the default table owns NULL."""
+        """Ids of this tenant's live workflows on *queue_table*, keyset-paged by id; the default table owns NULL.
+
+        A PAUSED workflow is one of them when it has been canceled.
+        """
         own_default = 1 if (queue_table or "queue_messages") == "queue_messages" else 0
         conn = self._get_connection()
         rows = conn.execute(
             "SELECT id FROM pipeline_executions WHERE stabilize_tenant = :tenant "
-            "AND status IN ('RUNNING', 'NOT_STARTED', 'BUFFERED') "
+            "AND (status IN ('RUNNING', 'NOT_STARTED', 'BUFFERED') OR (status = 'PAUSED' AND is_canceled = 1)) "
             "AND (queue_table = :queue_table OR (:own_default = 1 AND queue_table IS NULL)) "
             "AND (:after_id IS NULL OR id > :after_id) ORDER BY id LIMIT :limit",
             {
@@ -111,8 +115,42 @@ class SqliteWorkflowCrudMixin:
         ).fetchall()
         return [str(r[0]) for r in rows]
 
+    def ended_ids_with_open_stages(
+        self, queue_table: str | None, after_id: str | None, limit: int, ended_since_ms: int
+    ) -> list[str]:
+        """Ids of workflows on *queue_table* that ended at or after *ended_since_ms* and have an unfinished stage."""
+        rows = (
+            self._get_connection()
+            .execute(
+                "SELECT id FROM pipeline_executions WHERE stabilize_tenant = :tenant "
+                "AND id IN (SELECT execution_id FROM stage_executions WHERE stabilize_tenant = :tenant "
+                "AND status IN (SELECT value FROM json_each(:open))) "
+                "AND status IN (SELECT value FROM json_each(:ended)) AND end_time >= :since "
+                "AND (queue_table = :queue_table OR (:own_default = 1 AND queue_table IS NULL)) "
+                "AND (:after_id IS NULL OR id > :after_id) ORDER BY id LIMIT :limit",
+                {
+                    "tenant": self.tenant,
+                    "open": json.dumps(OPEN_STAGE_NAMES),
+                    "ended": json.dumps(ENDED_NAMES),
+                    "since": int(ended_since_ms),
+                    "queue_table": queue_table or "queue_messages",
+                    "own_default": 1 if (queue_table or "queue_messages") == "queue_messages" else 0,
+                    "after_id": after_id,
+                    "limit": int(limit),
+                },
+            )
+            .fetchall()
+        )
+        return [str(r[0]) for r in rows]
+
+    def cancel_requests(self, execution_ids: list[str]) -> set[str]:
+        """Ids of the stages of *execution_ids* with a cancel that was requested and not yet handled."""
+        from stabilize.persistence.sqlite.recovery_page import read_cancel_requests
+
+        return read_cancel_requests(self._get_connection(), execution_ids, self.tenant)
+
     def recovery_page(self, execution_ids: list[str]) -> RecoveryPage:
-        """The workflows named, whole, with their unconsumed signals and processed claims, in five statements."""
+        """The workflows named, whole, with the store facts recovery asks about, in at most six statements."""
         from stabilize.persistence.sqlite.recovery_page import load_recovery_page
 
         return load_recovery_page(self, execution_ids)

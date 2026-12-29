@@ -7,7 +7,7 @@ Import from ``stabilize.errors`` as before.
 from __future__ import annotations
 
 from stabilize.errors.base import StabilizeBaseException, StabilizeError
-from stabilize.errors.delivery import DeliveryContractError, DuplicateDeliveryError
+from stabilize.errors.delivery import DeliveryContractError, DeliveryPostponedError, DuplicateDeliveryError
 from stabilize.errors.permanent import ConfigurationError, PermanentError, RecoveryError
 from stabilize.errors.store_errors import is_store_unavailable
 from stabilize.errors.task import TaskError, TaskNotFoundError, TaskTimeoutError
@@ -29,6 +29,7 @@ __all__ = [
     "ConfigurationError",
     "DeadLetterError",
     "DeliveryContractError",
+    "DeliveryPostponedError",
     "DuplicateDeliveryError",
     "MultiInstanceRefusedError",
     "PermanentError",

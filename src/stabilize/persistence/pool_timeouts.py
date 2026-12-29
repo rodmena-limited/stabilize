@@ -13,6 +13,10 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT_SETTINGS = ("lock_timeout", "statement_timeout", "idle_in_transaction_session_timeout")
 EXPECTED_ATTRIBUTE = "stabilize_expected_timeouts"
+ADMISSION_LOCK_TIMEOUT = (
+    "SELECT set_config('lock_timeout', '30s', true) "
+    "WHERE current_setting('lock_timeout')::interval NOT BETWEEN interval '1 ms' AND interval '30 s'"
+)
 
 
 def validate_timeout(name: str, value: Any) -> None:

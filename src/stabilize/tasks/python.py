@@ -1,6 +1,6 @@
 """PythonTask for executing Python code in isolated subprocess.
 
-This module provides a production-ready PythonTask with:
+This module provides PythonTask with:
 - Inline script execution
 - Script file execution
 - Module + function execution
@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import signal
 import subprocess
 import sys
@@ -26,9 +27,12 @@ from typing import TYPE_CHECKING, Any
 
 from stabilize.models.stage.consumed_signal import last_signal
 from stabilize.models.stage.engine_keys import HIDDEN_FROM_TASK_INPUT
-from stabilize.tasks.interface import Task
+from stabilize.models.stage.planned_digests import guarded_context
+from stabilize.tasks.directories import working_directory
 from stabilize.tasks.output_text import output_text
 from stabilize.tasks.result import TaskResult
+from stabilize.tasks.secret_values import masked, masked_within, secret_values, without_secrets
+from stabilize.tasks.worker_policy import GuardedTask, NotAllowedError
 
 _VALID_IDENTIFIER_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_.]*\Z")
 
@@ -89,7 +93,7 @@ def _hoist_future_imports(script: str) -> tuple[str, str]:
     return "".join(f"{ast.unparse(node)}\n" for node in leading), "\n".join(lines)
 
 
-class PythonTask(Task):
+class PythonTask(GuardedTask):
     """Execute Python code in isolated subprocess.
 
         Supports three execution modes:
@@ -102,7 +106,8 @@ class PythonTask(Task):
         Context Parameters:
             # Script execution (choose one):
             script (str): Inline Python code to execute
-            script_file (str): Path to Python script file
+            script_file (str): Path to Python script file, in a directory the worker allows
+                (STABILIZE_TASK_FILE_ROOTS, by default its working directory)
             module (str): Python module path (e.g., "myapp.tasks.validate")
             function (str): Function name to call (requires module)
 
@@ -111,11 +116,14 @@ class PythonTask(Task):
             args (list): Command line arguments (optional)
 
             # Execution:
-            python_path (str): Python interpreter path (default: current interpreter)
+            python_path (str): Python interpreter path (default: current interpreter). The worker
+                allows others in STABILIZE_TASK_INTERPRETERS.
             timeout (int): Execution timeout in seconds (default: 60). The script and the
                 processes it started are killed.
             cwd (str): Working directory (optional)
-            env (dict): Environment variables to add (optional)
+            env (dict): Environment variables to add (optional). The script gets a fixed list of the
+                worker's variables besides, and those that STABILIZE_TASK_INHERIT_ENV names.
+            secrets (list): Context keys, and names in ``env``, whose values are masked in the outputs
             continue_on_failure (bool): Return failed_continue on error (default: False)
 
         Outputs:
@@ -168,9 +176,9 @@ INPUT = json.loads(base64.b64decode('{inputs_json_b64}').decode())
 
 # Output result if RESULT variable was set
 if 'RESULT' in dir():
-    print("__PYTHONTASK_RESULT_START__")
+    print("{start}")
     print(json.dumps(RESULT))
-    print("__PYTHONTASK_RESULT_END__")
+    print("{end}")
 """
 
     # Wrapper template for module+function mode
@@ -185,21 +193,22 @@ from {module} import {function}
 RESULT = {function}(INPUT)
 
 # Output result
-print("__PYTHONTASK_RESULT_START__")
+print("{start}")
 print(json.dumps(RESULT))
-print("__PYTHONTASK_RESULT_END__")
+print("{end}")
 """
-
-    RESULT_START_MARKER = "__PYTHONTASK_RESULT_START__"
-    RESULT_END_MARKER = "__PYTHONTASK_RESULT_END__"
 
     def execute(self, stage: StageExecution) -> TaskResult:
         """Execute Python code based on context parameters."""
-        # Get execution mode parameters
-        script = stage.context.get("script")
-        script_file = stage.context.get("script_file")
-        module = stage.context.get("module")
-        function = stage.context.get("function")
+        return without_secrets(self._execute(stage), stage.context)
+
+    def _execute(self, stage: StageExecution) -> TaskResult:
+        context = guarded_context(stage.context, "python")
+        policy = self.worker_policy()
+        script = context.get("script")
+        script_file = context.get("script_file")
+        module = context.get("module")
+        function = context.get("function")
 
         # Validate execution mode
         mode_count = sum(bool(x) for x in [script, script_file, module])
@@ -211,12 +220,18 @@ print("__PYTHONTASK_RESULT_END__")
             return TaskResult.terminal(error="'function' is required when using 'module' mode")
 
         # Get execution parameters
-        args = stage.context.get("args", [])
-        python_path = stage.context.get("python_path", sys.executable)
-        timeout = stage.context.get("timeout", 60)
-        cwd = stage.context.get("cwd")
-        env_vars = stage.context.get("env", {})
-        continue_on_failure = stage.context.get("continue_on_failure", False)
+        args = context.get("args", [])
+        timeout = context.get("timeout", 60)
+        env_vars = context.get("env") or {}
+        continue_on_failure = context.get("continue_on_failure", False)
+        hidden = secret_values(context.get("secrets") or [], context, env_vars)
+        try:
+            python_path = policy.allowed_interpreter(context.get("python_path") or sys.executable)
+            if script_file:
+                script_file = policy.allowed_file("script_file", script_file)
+            cwd = working_directory(stage.context, policy)
+        except NotAllowedError as e:
+            return TaskResult.terminal(error=str(e))
 
         # Build inputs: merge ancestor outputs + stage context + explicit inputs
         # This allows upstream stage outputs to flow to downstream Python tasks
@@ -249,14 +264,14 @@ print("__PYTHONTASK_RESULT_END__")
             ancestor_outputs.pop(engine_key, None)
 
         # Filter out internal keys from context
-        base_inputs = {k: v for k, v in stage.context.items() if k not in internal_keys}
-        base_inputs.update(last_signal(stage.context))
+        base_inputs = {k: v for k, v in context.items() if k not in internal_keys}
+        base_inputs.update(last_signal(context))
 
         # Merge: ancestor outputs -> stage context -> explicit inputs
-        explicit_inputs = stage.context.get("inputs", {})
+        explicit_inputs = context.get("inputs", {})
         inputs = {**ancestor_outputs, **base_inputs, **explicit_inputs}
 
-        # Generate wrapped script
+        marks = self._result_marks()
         try:
             wrapped_script = self._generate_script(
                 script=script,
@@ -264,6 +279,7 @@ print("__PYTHONTASK_RESULT_END__")
                 module=module,
                 function=function,
                 inputs=inputs,
+                marks=marks,
             )
         except Exception as e:
             return TaskResult.terminal(error=f"Failed to generate script: {e}")
@@ -279,23 +295,18 @@ print("__PYTHONTASK_RESULT_END__")
             # Build command
             cmd = [python_path, tmp_path, *list(args)]
 
-            # Build environment
-            env = os.environ.copy()
-            env.update(env_vars)
+            logger.debug("PythonTask executing: %s", masked(" ".join(map(str, cmd)), hidden))
 
-            logger.debug("PythonTask executing: %s", " ".join(cmd))
+            result = _run_in_group(cmd, timeout, cwd, policy.child_env(env_vars))
 
-            # Execute
-            result = _run_in_group(cmd, timeout, cwd, env)
-
-            max_output_size = stage.context.get("max_output_size", 10 * 1024 * 1024)
-            stdout = output_text(result.stdout)
-            stderr = output_text(result.stderr)
+            max_output_size = context.get("max_output_size", 10 * 1024 * 1024)
+            stderr = masked(output_text(result.stderr), hidden)
             exit_code = result.returncode
             truncated = False
 
-            script_result = self._extract_result(stdout)
-            clean_stdout = self._clean_stdout(stdout)
+            script_result, printed = self._split_output(output_text(result.stdout), marks)
+            script_result = masked_within(script_result, hidden)
+            clean_stdout = masked(printed, hidden)
 
             if len(clean_stdout) > max_output_size:
                 clean_stdout = clean_stdout[:max_output_size]
@@ -331,7 +342,7 @@ print("__PYTHONTASK_RESULT_END__")
             return TaskResult.terminal(error=error_msg)
 
         except Exception as e:
-            error_msg = f"Python execution failed: {e}"
+            error_msg = masked(f"Python execution failed: {e}", hidden)
             if continue_on_failure:
                 return TaskResult.failed_continue(error=error_msg)
             return TaskResult.terminal(error=error_msg)
@@ -349,8 +360,10 @@ print("__PYTHONTASK_RESULT_END__")
         module: str | None,
         function: str | None,
         inputs: dict[str, Any],
+        marks: tuple[str, str],
     ) -> str:
         """Generate the wrapped script to execute."""
+        start, end = marks
         inputs_json_b64 = base64.b64encode(json.dumps(inputs).encode()).decode()
 
         if module and function:
@@ -362,11 +375,11 @@ print("__PYTHONTASK_RESULT_END__")
                 inputs_json_b64=inputs_json_b64,
                 module=module,
                 function=function,
+                start=start,
+                end=end,
             )
 
         if script_file:
-            if ".." in script_file:
-                raise ValueError(f"Path traversal blocked in script_file: {script_file!r}")
             script_path = Path(script_file)
             if not script_path.exists():
                 raise FileNotFoundError(f"Script file not found: {script_file}")
@@ -378,30 +391,25 @@ print("__PYTHONTASK_RESULT_END__")
         return future_imports + self.SCRIPT_WRAPPER.format(
             inputs_json_b64=inputs_json_b64,
             script=script,
+            start=start,
+            end=end,
         )
 
-    def _extract_result(self, stdout: str) -> Any:
-        """Extract RESULT value from stdout if present."""
-        if self.RESULT_START_MARKER not in stdout:
-            return None
+    @staticmethod
+    def _result_marks() -> tuple[str, str]:
+        """The lines around RESULT in the output of one run, which other printed text does not contain."""
+        run = secrets.token_hex(16)
+        return f"__PYTHONTASK_RESULT_START_{run}__", f"__PYTHONTASK_RESULT_END_{run}__"
 
+    @staticmethod
+    def _split_output(stdout: str, marks: tuple[str, str]) -> tuple[Any, str]:
+        """The value of RESULT, or None without one, and the rest of the output."""
+        before, found_start, rest = stdout.partition(marks[0])
+        value, found_end, after = rest.partition(marks[1])
+        if not found_start or not found_end:
+            return None, stdout.strip()
         try:
-            start = stdout.index(self.RESULT_START_MARKER) + len(self.RESULT_START_MARKER)
-            end = stdout.index(self.RESULT_END_MARKER)
-            result_json = stdout[start:end].strip()
-            return json.loads(result_json)
-        except (ValueError, json.JSONDecodeError):
-            return None
-
-    def _clean_stdout(self, stdout: str) -> str:
-        """Remove result markers from stdout."""
-        if self.RESULT_START_MARKER not in stdout:
-            return stdout.strip()
-
-        try:
-            start = stdout.index(self.RESULT_START_MARKER)
-            end = stdout.index(self.RESULT_END_MARKER) + len(self.RESULT_END_MARKER)
-            clean = stdout[:start] + stdout[end:]
-            return clean.strip()
+            result = json.loads(value)
         except ValueError:
-            return stdout.strip()
+            result = None
+        return result, (before + after).strip()

@@ -11,12 +11,18 @@ import logging
 from typing import TYPE_CHECKING
 
 from stabilize.dag.concurrency import waits_for_slot
+from stabilize.dag.edges import JUMP_BYPASS
+from stabilize.dag.multi_merge import is_armed, is_open
+from stabilize.dag.passes import is_left_behind
+from stabilize.dag.quorum import misses_quorum
 from stabilize.dag.readiness import PRUNED, PredicatePhase, evaluate_readiness
-from stabilize.dag.startable import IN_PROGRESS, JUMP_BYPASS, is_dead_end
+from stabilize.dag.startable import IN_PROGRESS, closes, is_dead_end
 from stabilize.errors import ConcurrencyError, is_store_unavailable, is_transient
 from stabilize.errors.delivery import DuplicateDeliveryError
+from stabilize.handlers.multi_merge import closing_merges, disarm
 from stabilize.handlers.start_stage.slots import leave_slot_queue
 from stabilize.handlers.start_stage.starting import StartStageStarting
+from stabilize.models.stage import JoinType
 from stabilize.models.stage.stage import CLAIM_MESSAGE, PLANNING_FAILED
 from stabilize.models.status import ACTIVE_STATUSES, WorkflowStatus
 from stabilize.persistence.tenancy import TenancyModeChanged, TenantContextError, TenantMismatchError
@@ -95,6 +101,11 @@ class StartStageHandler(StartStageStarting):
                 if readiness.phase != PredicatePhase.READY and waits_for_slot(stage):
                     with self.repository.transaction(self.queue) as txn:
                         leave_slot_queue(txn, stage)
+                if stage.execution.status.is_complete:
+                    self._start_if_ready(stage, message)
+                    return
+                if readiness.phase != PredicatePhase.READY and self._keeps_its_last_run(stage, message):
+                    return
 
                 # Handle readiness result based on phase
                 if readiness.phase == PredicatePhase.READY:
@@ -157,7 +168,7 @@ class StartStageHandler(StartStageStarting):
                 if readiness.active_upstream_ids:
                     any_active = False
                     for upstream in upstream_stages:
-                        if upstream.status in ACTIVE_STATUSES:
+                        if upstream.status in ACTIVE_STATUSES or is_open(upstream):
                             any_active = True
                             logger.debug(
                                 "Stage %s (%s) waiting for active upstream stage %s (%s)",
@@ -236,12 +247,41 @@ class StartStageHandler(StartStageStarting):
             return read
         return self.repository.get_upstream_stages(stage.execution.id, stage.ref_id)
 
+    def _keeps_its_last_run(self, stage: StageExecution, message: StartStage) -> bool:
+        """End a multi-merge stage that waits for its next run with the result of its last, once no run can come."""
+        if not is_armed(stage):
+            return False
+        stages = self.repository.retrieve(stage.execution.id).stages
+        if not any(one.id == stage.id and closes(one, stages) for one in stages):
+            return False
+        with self.repository.transaction(self.queue) as txn:
+            disarm(self, txn, stage)
+            self.mark_in(txn, message, "StartStage")
+        return True
+
     def _end_at_a_dead_end(self, stage: StageExecution, upstreams: list[StageExecution], message: StartStage) -> None:
-        """Complete the workflow when *stage* waits behind a halted stage and no other stage can run."""
-        if stage.parent_stage_id is not None or any(upstream.status in IN_PROGRESS for upstream in upstreams):
+        """Drive what *stage* waits for when no other message will.
+
+        That is the end of the workflow when *stage* waits behind a halted stage and no other stage can run, or
+        when it is an N-of-M join that too few branches can reach, or a join that a jump has reset and that no
+        branch can reach again. It is a StartStage for a multi-merge stage before it that no upstream can start
+        again.
+        """
+        closing = closing_merges(self.repository, message.execution_id, upstreams)
+        if closing:
+            self.push_marked(message, "StartStage", *closing)
+            return
+        if stage.parent_stage_id is not None:
+            return
+        is_quorum = stage.join_type == JoinType.N_OF_M
+        if not is_quorum and any(upstream.status in IN_PROGRESS for upstream in upstreams):
             return
         workflow = self.repository.retrieve_to_complete(message.execution_id)
-        if workflow is None or not is_dead_end(stage.ref_id, workflow.top_level_stages()):
+        if workflow is None:
+            return
+        top = workflow.top_level_stages()
+        decided = any(one.id == stage.id and (misses_quorum(one, top) or is_left_behind(one, top)) for one in top)
+        if not decided and not is_dead_end(stage.ref_id, top):
             return
         logger.info("Stage %s (%s) waits for a stage that cannot start any more", stage.name, stage.id)
         self.push_marked(

@@ -19,6 +19,7 @@ import logging
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from stabilize.dag.multi_merge import has_passed
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.jump_to_stage.detach import (
     INSTANCE_JUMPS,
@@ -46,6 +47,7 @@ from stabilize.handlers.jump_to_stage.traversal import (
     readers_outside,
 )
 from stabilize.handlers.reentry import among, kept_and_removed
+from stabilize.models.stage.completion_records import JUMP_KEY
 from stabilize.models.status import WorkflowStatus
 from stabilize.persistence.transaction import TransactionHelper
 from stabilize.queue.messages import (
@@ -72,6 +74,10 @@ logger = logging.getLogger(__name__)
 DEFAULT_MAX_JUMPS = 10
 JUMP_HISTORY_LIMIT = 100
 REMOVED = object()
+
+
+class _SourceCanceled(Exception):  # noqa: N818
+    """Raised inside the transaction of a jump whose stage has been canceled since the jump was read."""
 
 
 class JumpToStageHandler(StabilizeHandler[JumpToStage]):
@@ -142,12 +148,16 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
             with self.repository.transaction(self.queue) as txn:
                 for stage_id, mutate in mutations:
                     fresh = self.repository.retrieve_stage(stage_id)
+                    if stage_id == message.stage_id and fresh.status == WorkflowStatus.CANCELED:
+                        raise _SourceCanceled
                     if mutate is REMOVED:
                         txn.discard_signals(message.execution_id, fresh.ref_id)
                         txn.remove_stage(stage_id, except_message_id=message.message_id)
                         continue
                     before = fresh.status
                     mutate(fresh)
+                    if stage_id == message.stage_id:
+                        fresh.context.pop(JUMP_KEY, None)
                     txn.store_stage(fresh)
                     self.record_stage_change(fresh, before)
                     txn.purge_stage_messages(stage_id, except_message_id=message.message_id)
@@ -173,12 +183,25 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                         source_handler="JumpToStageHandler",
                     )
 
-        self.retry_on_concurrency_error(attempt, "applying jump atomically")
+        try:
+            self.retry_on_concurrency_error(attempt, "applying jump atomically")
+        except _SourceCanceled:
+            self._ignore(message)
+
+    def _ignore(self, message: JumpToStage) -> None:
+        logger.info(
+            "Ignoring the jump to %s: its stage, or workflow %s, has been canceled or has ended",
+            message.target_stage_ref_id,
+            message.execution_id,
+        )
+        self.push_marked(message, "JumpToStage")
 
     def _handle_with_retry(self, message: JumpToStage) -> None:
         """Handle jump with concurrency retry support."""
 
-        def on_stage(_partial_stage: StageExecution) -> None:
+        def on_stage(jumping: StageExecution) -> None:
+            if self.is_superseded(message, jumping, "JumpToStage"):
+                return
             # Retrieve full execution to access all stages
             # (retrieve_stage only returns partial execution with one stage)
             execution = self.repository.retrieve(message.execution_id)
@@ -194,6 +217,10 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                     message.stage_id,
                     message.execution_id,
                 )
+                return
+
+            if execution.is_canceled or execution.status.is_complete or source_stage.status == WorkflowStatus.CANCELED:
+                self._ignore(message)
                 return
 
             # Find target stage by ref_id
@@ -219,6 +246,7 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
             new_jump_count = jump_count + 1
             now = self.current_time_millis()
             readers = readers_outside(execution, scope)
+            arrived = {s.ref_id for s in execution.stages if s.ref_id not in scope and has_passed(s)}
 
             def reset_of(stage: StageExecution) -> Any:
                 steps: list[Any] = [
@@ -227,6 +255,7 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                         source_id=source_stage.id,
                         scope=scope,
                         readers=readers.get(stage.ref_id, set()),
+                        arrived=arrived,
                         task_registry=self.task_registry,
                     )
                 ]
@@ -344,6 +373,7 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                 passed=passed,
                 scope=scope,
                 readers=readers.get(target_stage.ref_id, set()),
+                arrived=arrived,
                 task_registry=self.task_registry,
             )
             if target_stage.ref_id == counted_on:

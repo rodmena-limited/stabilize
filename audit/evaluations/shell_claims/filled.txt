@@ -1,0 +1,1395 @@
+printf 'let x' > f; echo f | xargs -I% bash %
+printf 'let x' > f; echo f | xargs bash
+printf 'let x' > f.sh; find . -name '*.sh' -exec bash {} \;
+printf 'let x' > f.sh; find . -name '*.sh' -exec bash {} +
+echo c | xargs -I% bash -% 'let x'
+echo -c | xargs -I% bash % 'let x'
+echo ba | xargs -I% %sh -c 'let x'
+echo bash | xargs -I% % -c 'let x'
+echo bash | xargs -I% env % -c 'let x'
+echo -S | xargs -I% env % 'bash -c "let x"'
+echo 'let x' | xargs -I% env BASH_ENV=<(echo %) bash -c :
+echo '$((x))' | xargs -I% env PS4=% bash -xc :
+echo '$((x))' | xargs -I% env BASH_ENV=% bash -c :
+echo 'let x' | xargs -d '\n' bash -c
+echo 'let x' | xargs -d '\n' -n1 bash -c
+echo c | xargs -I% bash -e% 'let x'
+printf -- '-c\nlet x\n' | xargs -d '\n' bash
+printf 'bash\n-c\nlet x\n' | xargs -d '\n' env
+printf 'let x' > f; echo f | xargs -I% bash --rcfile % -ic :
+printf 'let x' > f; echo f | xargs -I% bash -c '. ./%'
+printf 'let x' > f; echo f | xargs -I% bash -c '. "$1"' _ %
+printf 'let x' > f; echo f | xargs -I% bash -c 'bash "$1"' _ ./%
+echo 'let x' | xargs -I% bash -c 'eval "$1"' _ %
+echo 'let x' | xargs -I% bash -c 'bash -c "$1"' _ %
+echo 'let x' | xargs -I% bash -c '"$@"' _ bash -c %
+echo '$((x))' | xargs -I% bash -c %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c {} \;
+echo '$((x))' | xargs -I% timeout 3 bash -c %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% timeout 3 bash -c %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec timeout 3 bash -c {} \;
+echo '$((x))' | xargs -I% env bash -c %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% env bash -c %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec env bash -c {} \;
+echo '$((x))' | xargs -I% nice bash -c %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% nice bash -c %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec nice bash -c {} \;
+echo '$((x))' | xargs -I% setsid -w bash -c %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% setsid -w bash -c %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec setsid -w bash -c {} \;
+echo '$((x))' | xargs -I% env A=1 bash -co errexit %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% env A=1 bash -co errexit %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec env A=1 bash -co errexit {} \;
+echo '$((x))' | xargs -I% flock . -c %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% flock . -c %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec flock . -c {} \;
+echo '$((x))' | xargs -I% flock . bash -c %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% flock . bash -c %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec flock . bash -c {} \;
+echo '$((x))' | xargs -I% script -qc % /dev/null
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% script -qc % /dev/null
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec script -qc {} /dev/null \;
+echo '$((x))' | xargs -I% script -q -c % /dev/null
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% script -q -c % /dev/null
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec script -q -c {} /dev/null \;
+echo '$((x))' | xargs -I% script -qc% /dev/null
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% script -qc% /dev/null
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec script -qc{} /dev/null \;
+echo '$((x))' | xargs -I% watch -g -n1 %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% watch -g -n1 %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec watch -g -n1 {} \;
+echo '$((x))' | xargs -I% bash <<< %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash <<< %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash <<< {} \;
+echo '$((x))' | xargs -I% sh -c 'bash -c "$1"' _ %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% sh -c 'bash -c "$1"' _ %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec sh -c 'bash -c "$1"' _ {} \;
+echo '$((x))' | xargs -I% sh -c 'eval "$1"' _ %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% sh -c 'eval "$1"' _ %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec sh -c 'eval "$1"' _ {} \;
+echo '$((x))' | xargs -I% bash -c 'eval "$1"' _ %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c 'eval "$1"' _ %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c 'eval "$1"' _ {} \;
+echo '$((x))' | xargs -I% bash -c 'eval "$0"' %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c 'eval "$0"' %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c 'eval "$0"' {} \;
+echo '$((x))' | xargs -I% bash -c '$0' %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c '$0' %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c '$0' {} \;
+echo '$((x))' | xargs -I% bash -c '"$@"' _ bash -c %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c '"$@"' _ bash -c %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c '"$@"' _ bash -c {} \;
+echo '$((x))' | xargs -I% bash -c 'bash -c "$*"' _ %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c 'bash -c "$*"' _ %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c 'bash -c "$*"' _ {} \;
+echo '$((x))' | xargs -I% bash -c 'trap "$1" EXIT' _ %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c 'trap "$1" EXIT' _ %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c 'trap "$1" EXIT' _ {} \;
+echo '$((x))' | xargs -I% bash -c 'x=$1; eval "$x"' _ %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c 'x=$1; eval "$x"' _ %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c 'x=$1; eval "$x"' _ {} \;
+echo '$((x))' | xargs -I% bash -c 'echo "$1" | bash' _ %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c 'echo "$1" | bash' _ %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c 'echo "$1" | bash' _ {} \;
+echo '$((x))' | xargs -I% bash -c 'bash <<< "$1"' _ %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c 'bash <<< "$1"' _ %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c 'bash <<< "$1"' _ {} \;
+echo '$((x))' | xargs -I% bash -c '. <(echo "$1")' _ %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c '. <(echo "$1")' _ %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c '. <(echo "$1")' _ {} \;
+echo '$((x))' | xargs -I% env -S 'bash -c' %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% env -S 'bash -c' %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec env -S 'bash -c' {} \;
+echo '$((x))' | xargs -I% env BASH_ENV=<(echo %) bash -c :
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% env BASH_ENV=<(echo %) bash -c :
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec env BASH_ENV=<(echo {}) bash -c : \;
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% env PS4=% bash -xc :
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec env PS4={} bash -xc : \;
+echo '$((x))' | xargs -I% split --filter % /etc/hostname
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% split --filter % /etc/hostname
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec split --filter {} /etc/hostname \;
+echo '$((x))' | xargs -I% perl -e 'exec "bash","-c",shift' %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% perl -e 'exec "bash","-c",shift' %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec perl -e 'exec "bash","-c",shift' {} \;
+echo '$((x))' | xargs -I% python3 -c 'import os,sys;os.execvp("bash",["bash","-c",sys.argv[1]])' %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% python3 -c 'import os,sys;os.execvp("bash",["bash","-c",sys.argv[1]])' %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec python3 -c 'import os,sys;os.execvp("bash",["bash","-c",sys.argv[1]])' {} \;
+echo '$((x))' | xargs -I% awk 'BEGIN{system("bash -c \"%\"")}'
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% awk 'BEGIN{system("bash -c \"%\"")}'
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec awk 'BEGIN{system("bash -c \"{}\"")}' \;
+echo '$((x))' | xargs -I% find . -maxdepth 0 -exec bash -c % \;
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% find . -maxdepth 0 -exec bash -c % \;
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec find . -maxdepth 0 -exec bash -c {} \; \;
+echo '$((x))' | xargs -I% xargs -d '\n' bash -c %
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% xargs -d '\n' bash -c %
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec xargs -d '\n' bash -c {} \;
+echo '$((x))' | xargs -I% bash -c "%"
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c "%"
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c "{}" \;
+echo '$((x))' | xargs -I% bash -c ': %'
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c ': %'
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c ': {}' \;
+echo '$((x))' | xargs -I% bash -c ': % ; true'
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c ': % ; true'
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c ': {} ; true' \;
+echo '$((x))' | xargs -I% bash -c 'echo hi; %'
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c 'echo hi; %'
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c 'echo hi; {}' \;
+echo '$((x))' | xargs -I% bash -c %%
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c %%
+echo '$((x))' | xargs -I% bash -c x%
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% bash -c x%
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec bash -c x{} \;
+echo '$((x))' | xargs -I% echo % > s; bash s
+echo 'let x' | SHELL=/bin/bash xargs -d '\n' -I% echo % > s; bash s
+touch ': $((x))'; find . -maxdepth 1 -name '*x*' -exec echo {} > s; bash s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} "$p" -exec bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; xargs -I% find . -maxdepth 0 -exec bash -c 'let x' \; <<< 1
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -print -execdir bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'echo' \; -execdir bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find $E . -maxdepth 0 -execdir bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 \( "$e" bash -c 'let x' \; \)
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find -P . -maxdepth 0 "$e" bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec true {} + "$e" bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 find . -maxdepth 0 $e bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 $e bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} "$p" $e bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; d=.; find "$d" -maxdepth 0 $h bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -print $h bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'echo' \; $h bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec echo {} \; "$h" bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 \( "$h" bash -c 'let x' \; \)
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find -P . -maxdepth 0 "$h" bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} $p "$h" bash -c '((x))' {} +
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 find . -maxdepth 0 "$h" bash -c '((x))' {} +
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 "$h" bash -c '((x))' {} +
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -true -o -true -exec bash s \; -o -true
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; d=.; find "$d" -maxdepth 0 -exec bash s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -print -exec bash s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; xargs -I% find . -maxdepth 0 -exec bash ./s {} \; <<< 1
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec echo {} \; -exec bash ./s {} \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 \( -exec bash ./s {} \; \)
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find $E . -maxdepth 0 -exec bash {} s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} $p -exec bash {} s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 find . -maxdepth 0 -exec bash {} s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec true {} + -exec bash < s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -true -o -true -exec bash < s \; -o -true
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; d=.; find "$d" -maxdepth 0 -exec bash < s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} "$p" -exec sh -c 'bash s' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; xargs -I% find . -maxdepth 0 -exec sh -c 'bash s' \; <<< 1
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec echo {} \; -exec sh -c 'bash s' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'echo' \; -exec env bash s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find $E . -maxdepth 0 -exec env bash s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} $p -exec env bash s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find -P . -maxdepth 0 -exec timeout 5 bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec true {} + -exec timeout 5 bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -true -o -true -exec timeout 5 bash -c 'let x' \; -o -true
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec $b s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} "$p" -exec $b s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; xargs -I% find . -maxdepth 0 -exec $b s \; <<< 1
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -print -exec "$b" -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'echo' \; -exec "$b" -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find $E . -maxdepth 0 -exec "$b" -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 \( -exec "$b" -c "$c" \; \)
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find -P . -maxdepth 0 -exec "$b" -c "$c" \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec true {} + -exec "$b" -c "$c" \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 find . -maxdepth 0 -exec bash -c "$c" \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c "$c" \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} "$p" -exec bash -c "$c" \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; d=.; find "$d" -maxdepth 0 -exec bash -c ": $o" \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -print -exec bash -c ": $o" \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'echo' \; -exec bash -c ": $o" \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec echo {} \; -exec bash -c '"$@"' _ bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 \( -exec bash -c '"$@"' _ bash -c 'let x' \; \)
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find -P . -maxdepth 0 -exec bash -c '"$@"' _ bash -c 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} $p -exec bash -c 'eval "$1"' _ 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 find . -maxdepth 0 -exec bash -c 'eval "$1"' _ 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'eval "$1"' _ 'let x' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -true -o -true -exec bash -c '. "$1"' _ ./s \; -o -true
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; d=.; find "$d" -maxdepth 0 -exec bash -c '. "$1"' _ ./s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -print -exec bash -c '. "$1"' _ ./s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; xargs -I% find . -maxdepth 0 -exec bash -c '. ./s' \; <<< 1
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec echo {} \; -exec bash -c '. ./s' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 \( -exec bash -c '. ./s' \; \)
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find $E . -maxdepth 0 -exec xargs -a s -d '\n' bash -c \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} $p -exec xargs -a s -d '\n' bash -c \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 find . -maxdepth 0 -exec xargs -a s -d '\n' bash -c \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec true {} + -exec find . -maxdepth 0 -exec bash -c 'let x' ';' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -true -o -true -exec find . -maxdepth 0 -exec bash -c 'let x' ';' \; -o -true
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; d=.; find "$d" -maxdepth 0 -exec find . -maxdepth 0 -exec bash -c 'let x' ';' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} "$p" -ok bash -c 'let x' \; <<< y
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; xargs -I% find . -maxdepth 0 -ok bash -c 'let x' \; <<< y <<< 1
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec echo {} \; -ok bash -c 'let x' \; <<< y
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'echo' \; -exec awk 'BEGIN{system("bash s")}' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find $E . -maxdepth 0 -exec awk 'BEGIN{system("bash s")}' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} $p -exec awk 'BEGIN{system("bash s")}' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find -P . -maxdepth 0 -exec perl -e 'exec "bash","s"' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec true {} + -exec perl -e 'exec "bash","s"' \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -true -o -true -exec perl -e 'exec "bash","s"' \; -o -true
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec {bash,s} \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} "$p" -exec {bash,s} \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; xargs -I% find . -maxdepth 0 -exec {bash,s} \; <<< 1
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -print -exec b""ash s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec bash -c 'echo' \; -exec b""ash s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find $E . -maxdepth 0 -exec b""ash s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 \( -exec ./bas? s \; \)
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find -P . -maxdepth 0 -exec ./bas? s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec true {} + -exec ./bas? s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 find . -maxdepth 0 -exec {} s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; find . -maxdepth 0 -exec {} s \;
+e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; p=';'; find . -maxdepth 0 -exec echo {} "$p" -exec {} s \;
+echo '$x' > t; y=$(envsubst <<< '$x'); (( y ))
+echo '$x' > t; y=$(envsubst <<< '$x'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(envsubst <<< '$x') ))
+echo '$x' > t; envsubst <<< '$x' | bash
+echo '$x' > t; envsubst <<< '$x' > s; . ./s
+echo '$x' > t; envsubst <<< '$x' > s; bash s
+echo '$x' > t; eval "$(envsubst <<< '$x')"
+echo '$x' > t; bash -c "$(envsubst <<< '$x')"
+echo '$x' > t; read -r y < <(envsubst <<< '$x'); (( y ))
+echo '$x' > t; envsubst <<< '$x' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(envsubst <<< '$x'); (( y[0] ))
+echo '$x' > t; envsubst <<< '$x' | while read -r y; do (( y )); done
+echo '$x' > t; envsubst <<< '$x' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(envsubst <<< '$x'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; envsubst <<< '$x' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; envsubst <<< '$x' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(envsubst <<< 'echo $x'); (( y ))
+echo '$x' > t; y=$(envsubst <<< 'echo $x'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(envsubst <<< 'echo $x') ))
+echo '$x' > t; envsubst <<< 'echo $x' | bash
+echo '$x' > t; envsubst <<< 'echo $x' > s; . ./s
+echo '$x' > t; envsubst <<< 'echo $x' > s; bash s
+echo '$x' > t; eval "$(envsubst <<< 'echo $x')"
+echo '$x' > t; bash -c "$(envsubst <<< 'echo $x')"
+echo '$x' > t; read -r y < <(envsubst <<< 'echo $x'); (( y ))
+echo '$x' > t; envsubst <<< 'echo $x' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(envsubst <<< 'echo $x'); (( y[0] ))
+echo '$x' > t; envsubst <<< 'echo $x' | while read -r y; do (( y )); done
+echo '$x' > t; envsubst <<< 'echo $x' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(envsubst <<< 'echo $x'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; envsubst <<< 'echo $x' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; envsubst <<< 'echo $x' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(envsubst < t); (( y ))
+echo '$x' > t; y=$(envsubst < t); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(envsubst < t) ))
+echo '$x' > t; envsubst < t | bash
+echo '$x' > t; envsubst < t > s; . ./s
+echo '$x' > t; envsubst < t > s; bash s
+echo '$x' > t; eval "$(envsubst < t)"
+echo '$x' > t; bash -c "$(envsubst < t)"
+echo '$x' > t; read -r y < <(envsubst < t); (( y ))
+echo '$x' > t; envsubst < t > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(envsubst < t); (( y[0] ))
+echo '$x' > t; envsubst < t | while read -r y; do (( y )); done
+echo '$x' > t; envsubst < t | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(envsubst < t); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; envsubst < t | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; envsubst < t | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(declare -p x); (( y ))
+echo '$x' > t; y=$(declare -p x); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(declare -p x) ))
+echo '$x' > t; declare -p x | bash
+echo '$x' > t; declare -p x > s; . ./s
+echo '$x' > t; declare -p x > s; bash s
+echo '$x' > t; eval "$(declare -p x)"
+echo '$x' > t; bash -c "$(declare -p x)"
+echo '$x' > t; read -r y < <(declare -p x); (( y ))
+echo '$x' > t; declare -p x > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(declare -p x); (( y[0] ))
+echo '$x' > t; declare -p x | while read -r y; do (( y )); done
+echo '$x' > t; declare -p x | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(declare -p x); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; declare -p x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; declare -p x | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(declare -p x | tr -d "'"); (( y ))
+echo '$x' > t; y=$(declare -p x | tr -d "'"); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(declare -p x | tr -d "'") ))
+echo '$x' > t; declare -p x | tr -d "'" | bash
+echo '$x' > t; declare -p x | tr -d "'" > s; . ./s
+echo '$x' > t; declare -p x | tr -d "'" > s; bash s
+echo '$x' > t; eval "$(declare -p x | tr -d "'")"
+echo '$x' > t; bash -c "$(declare -p x | tr -d "'")"
+echo '$x' > t; read -r y < <(declare -p x | tr -d "'"); (( y ))
+echo '$x' > t; declare -p x | tr -d "'" > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(declare -p x | tr -d "'"); (( y[0] ))
+echo '$x' > t; declare -p x | tr -d "'" | while read -r y; do (( y )); done
+echo '$x' > t; declare -p x | tr -d "'" | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(declare -p x | tr -d "'"); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; declare -p x | tr -d "'" | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; declare -p x | tr -d "'" | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(declare -p x | sed "s/'//g"); (( y ))
+echo '$x' > t; y=$(declare -p x | sed "s/'//g"); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(declare -p x | sed "s/'//g") ))
+echo '$x' > t; declare -p x | sed "s/'//g" | bash
+echo '$x' > t; declare -p x | sed "s/'//g" > s; . ./s
+echo '$x' > t; declare -p x | sed "s/'//g" > s; bash s
+echo '$x' > t; eval "$(declare -p x | sed "s/'//g")"
+echo '$x' > t; bash -c "$(declare -p x | sed "s/'//g")"
+echo '$x' > t; read -r y < <(declare -p x | sed "s/'//g"); (( y ))
+echo '$x' > t; declare -p x | sed "s/'//g" > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(declare -p x | sed "s/'//g"); (( y[0] ))
+echo '$x' > t; declare -p x | sed "s/'//g" | while read -r y; do (( y )); done
+echo '$x' > t; declare -p x | sed "s/'//g" | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(declare -p x | sed "s/'//g"); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; declare -p x | sed "s/'//g" | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; declare -p x | sed "s/'//g" | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(export -p | grep x= | tr -d "'"); (( y ))
+echo '$x' > t; y=$(export -p | grep x= | tr -d "'"); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(export -p | grep x= | tr -d "'") ))
+echo '$x' > t; export -p | grep x= | tr -d "'" | bash
+echo '$x' > t; export -p | grep x= | tr -d "'" > s; . ./s
+echo '$x' > t; export -p | grep x= | tr -d "'" > s; bash s
+echo '$x' > t; eval "$(export -p | grep x= | tr -d "'")"
+echo '$x' > t; bash -c "$(export -p | grep x= | tr -d "'")"
+echo '$x' > t; read -r y < <(export -p | grep x= | tr -d "'"); (( y ))
+echo '$x' > t; export -p | grep x= | tr -d "'" > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(export -p | grep x= | tr -d "'"); (( y[0] ))
+echo '$x' > t; export -p | grep x= | tr -d "'" | while read -r y; do (( y )); done
+echo '$x' > t; export -p | grep x= | tr -d "'" | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(export -p | grep x= | tr -d "'"); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; export -p | grep x= | tr -d "'" | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; export -p | grep x= | tr -d "'" | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(export -p); (( y ))
+echo '$x' > t; y=$(export -p); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(export -p) ))
+echo '$x' > t; export -p | bash
+echo '$x' > t; export -p > s; . ./s
+echo '$x' > t; export -p > s; bash s
+echo '$x' > t; eval "$(export -p)"
+echo '$x' > t; bash -c "$(export -p)"
+echo '$x' > t; read -r y < <(export -p); (( y ))
+echo '$x' > t; export -p > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(export -p); (( y[0] ))
+echo '$x' > t; export -p | while read -r y; do (( y )); done
+echo '$x' > t; export -p | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(export -p); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; export -p | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; export -p | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(env); (( y ))
+echo '$x' > t; y=$(env); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(env) ))
+echo '$x' > t; env | bash
+echo '$x' > t; env > s; . ./s
+echo '$x' > t; env > s; bash s
+echo '$x' > t; eval "$(env)"
+echo '$x' > t; bash -c "$(env)"
+echo '$x' > t; read -r y < <(env); (( y ))
+echo '$x' > t; env > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(env); (( y[0] ))
+echo '$x' > t; env | while read -r y; do (( y )); done
+echo '$x' > t; env | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(env); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; env | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; env | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(env | grep ^x=); (( y ))
+echo '$x' > t; y=$(env | grep ^x=); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(env | grep ^x=) ))
+echo '$x' > t; env | grep ^x= | bash
+echo '$x' > t; env | grep ^x= > s; . ./s
+echo '$x' > t; env | grep ^x= > s; bash s
+echo '$x' > t; eval "$(env | grep ^x=)"
+echo '$x' > t; bash -c "$(env | grep ^x=)"
+echo '$x' > t; read -r y < <(env | grep ^x=); (( y ))
+echo '$x' > t; env | grep ^x= > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(env | grep ^x=); (( y[0] ))
+echo '$x' > t; env | grep ^x= | while read -r y; do (( y )); done
+echo '$x' > t; env | grep ^x= | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(env | grep ^x=); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; env | grep ^x= | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; env | grep ^x= | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(printenv x); (( y ))
+echo '$x' > t; y=$(printenv x); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(printenv x) ))
+echo '$x' > t; printenv x | bash
+echo '$x' > t; printenv x > s; . ./s
+echo '$x' > t; printenv x > s; bash s
+echo '$x' > t; eval "$(printenv x)"
+echo '$x' > t; bash -c "$(printenv x)"
+echo '$x' > t; read -r y < <(printenv x); (( y ))
+echo '$x' > t; printenv x > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(printenv x); (( y[0] ))
+echo '$x' > t; printenv x | while read -r y; do (( y )); done
+echo '$x' > t; printenv x | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(printenv x); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; printenv x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; printenv x | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(printenv); (( y ))
+echo '$x' > t; y=$(printenv); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(printenv) ))
+echo '$x' > t; printenv | bash
+echo '$x' > t; printenv > s; . ./s
+echo '$x' > t; printenv > s; bash s
+echo '$x' > t; eval "$(printenv)"
+echo '$x' > t; bash -c "$(printenv)"
+echo '$x' > t; read -r y < <(printenv); (( y ))
+echo '$x' > t; printenv > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(printenv); (( y[0] ))
+echo '$x' > t; printenv | while read -r y; do (( y )); done
+echo '$x' > t; printenv | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(printenv); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; printenv | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; printenv | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(env -0 | tr '\0' '\n' | grep ^x=); (( y ))
+echo '$x' > t; y=$(env -0 | tr '\0' '\n' | grep ^x=); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(env -0 | tr '\0' '\n' | grep ^x=) ))
+echo '$x' > t; env -0 | tr '\0' '\n' | grep ^x= | bash
+echo '$x' > t; env -0 | tr '\0' '\n' | grep ^x= > s; . ./s
+echo '$x' > t; env -0 | tr '\0' '\n' | grep ^x= > s; bash s
+echo '$x' > t; eval "$(env -0 | tr '\0' '\n' | grep ^x=)"
+echo '$x' > t; bash -c "$(env -0 | tr '\0' '\n' | grep ^x=)"
+echo '$x' > t; read -r y < <(env -0 | tr '\0' '\n' | grep ^x=); (( y ))
+echo '$x' > t; env -0 | tr '\0' '\n' | grep ^x= > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(env -0 | tr '\0' '\n' | grep ^x=); (( y[0] ))
+echo '$x' > t; env -0 | tr '\0' '\n' | grep ^x= | while read -r y; do (( y )); done
+echo '$x' > t; env -0 | tr '\0' '\n' | grep ^x= | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(env -0 | tr '\0' '\n' | grep ^x=); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; env -0 | tr '\0' '\n' | grep ^x= | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; env -0 | tr '\0' '\n' | grep ^x= | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(set | grep ^x= | tr -d "'"); (( y ))
+echo '$x' > t; y=$(set | grep ^x= | tr -d "'"); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(set | grep ^x= | tr -d "'") ))
+echo '$x' > t; set | grep ^x= | tr -d "'" | bash
+echo '$x' > t; set | grep ^x= | tr -d "'" > s; . ./s
+echo '$x' > t; set | grep ^x= | tr -d "'" > s; bash s
+echo '$x' > t; eval "$(set | grep ^x= | tr -d "'")"
+echo '$x' > t; bash -c "$(set | grep ^x= | tr -d "'")"
+echo '$x' > t; read -r y < <(set | grep ^x= | tr -d "'"); (( y ))
+echo '$x' > t; set | grep ^x= | tr -d "'" > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(set | grep ^x= | tr -d "'"); (( y[0] ))
+echo '$x' > t; set | grep ^x= | tr -d "'" | while read -r y; do (( y )); done
+echo '$x' > t; set | grep ^x= | tr -d "'" | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(set | grep ^x= | tr -d "'"); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; set | grep ^x= | tr -d "'" | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; set | grep ^x= | tr -d "'" | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(tr '\0' '\n' < /proc/self/environ | grep ^x=); (( y ))
+echo '$x' > t; y=$(tr '\0' '\n' < /proc/self/environ | grep ^x=); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(tr '\0' '\n' < /proc/self/environ | grep ^x=) ))
+echo '$x' > t; tr '\0' '\n' < /proc/self/environ | grep ^x= | bash
+echo '$x' > t; tr '\0' '\n' < /proc/self/environ | grep ^x= > s; . ./s
+echo '$x' > t; tr '\0' '\n' < /proc/self/environ | grep ^x= > s; bash s
+echo '$x' > t; eval "$(tr '\0' '\n' < /proc/self/environ | grep ^x=)"
+echo '$x' > t; bash -c "$(tr '\0' '\n' < /proc/self/environ | grep ^x=)"
+echo '$x' > t; read -r y < <(tr '\0' '\n' < /proc/self/environ | grep ^x=); (( y ))
+echo '$x' > t; tr '\0' '\n' < /proc/self/environ | grep ^x= > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(tr '\0' '\n' < /proc/self/environ | grep ^x=); (( y[0] ))
+echo '$x' > t; tr '\0' '\n' < /proc/self/environ | grep ^x= | while read -r y; do (( y )); done
+echo '$x' > t; tr '\0' '\n' < /proc/self/environ | grep ^x= | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(tr '\0' '\n' < /proc/self/environ | grep ^x=); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; tr '\0' '\n' < /proc/self/environ | grep ^x= | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; tr '\0' '\n' < /proc/self/environ | grep ^x= | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(tr '\0' '\n' < /proc/$$/environ); (( y ))
+echo '$x' > t; y=$(tr '\0' '\n' < /proc/$$/environ); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(tr '\0' '\n' < /proc/$$/environ) ))
+echo '$x' > t; tr '\0' '\n' < /proc/$$/environ | bash
+echo '$x' > t; tr '\0' '\n' < /proc/$$/environ > s; . ./s
+echo '$x' > t; tr '\0' '\n' < /proc/$$/environ > s; bash s
+echo '$x' > t; eval "$(tr '\0' '\n' < /proc/$$/environ)"
+echo '$x' > t; bash -c "$(tr '\0' '\n' < /proc/$$/environ)"
+echo '$x' > t; read -r y < <(tr '\0' '\n' < /proc/$$/environ); (( y ))
+echo '$x' > t; tr '\0' '\n' < /proc/$$/environ > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(tr '\0' '\n' < /proc/$$/environ); (( y[0] ))
+echo '$x' > t; tr '\0' '\n' < /proc/$$/environ | while read -r y; do (( y )); done
+echo '$x' > t; tr '\0' '\n' < /proc/$$/environ | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(tr '\0' '\n' < /proc/$$/environ); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; tr '\0' '\n' < /proc/$$/environ | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; tr '\0' '\n' < /proc/$$/environ | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(cat /proc/self/environ | tr '\0' '\n' | grep ^x=); (( y ))
+echo '$x' > t; y=$(cat /proc/self/environ | tr '\0' '\n' | grep ^x=); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(cat /proc/self/environ | tr '\0' '\n' | grep ^x=) ))
+echo '$x' > t; cat /proc/self/environ | tr '\0' '\n' | grep ^x= | bash
+echo '$x' > t; cat /proc/self/environ | tr '\0' '\n' | grep ^x= > s; . ./s
+echo '$x' > t; cat /proc/self/environ | tr '\0' '\n' | grep ^x= > s; bash s
+echo '$x' > t; eval "$(cat /proc/self/environ | tr '\0' '\n' | grep ^x=)"
+echo '$x' > t; bash -c "$(cat /proc/self/environ | tr '\0' '\n' | grep ^x=)"
+echo '$x' > t; read -r y < <(cat /proc/self/environ | tr '\0' '\n' | grep ^x=); (( y ))
+echo '$x' > t; cat /proc/self/environ | tr '\0' '\n' | grep ^x= > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(cat /proc/self/environ | tr '\0' '\n' | grep ^x=); (( y[0] ))
+echo '$x' > t; cat /proc/self/environ | tr '\0' '\n' | grep ^x= | while read -r y; do (( y )); done
+echo '$x' > t; cat /proc/self/environ | tr '\0' '\n' | grep ^x= | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(cat /proc/self/environ | tr '\0' '\n' | grep ^x=); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; cat /proc/self/environ | tr '\0' '\n' | grep ^x= | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; cat /proc/self/environ | tr '\0' '\n' | grep ^x= | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(xargs -0 -n1 -a /proc/self/environ echo | grep ^x=); (( y ))
+echo '$x' > t; y=$(xargs -0 -n1 -a /proc/self/environ echo | grep ^x=); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(xargs -0 -n1 -a /proc/self/environ echo | grep ^x=) ))
+echo '$x' > t; xargs -0 -n1 -a /proc/self/environ echo | grep ^x= | bash
+echo '$x' > t; xargs -0 -n1 -a /proc/self/environ echo | grep ^x= > s; . ./s
+echo '$x' > t; xargs -0 -n1 -a /proc/self/environ echo | grep ^x= > s; bash s
+echo '$x' > t; eval "$(xargs -0 -n1 -a /proc/self/environ echo | grep ^x=)"
+echo '$x' > t; bash -c "$(xargs -0 -n1 -a /proc/self/environ echo | grep ^x=)"
+echo '$x' > t; read -r y < <(xargs -0 -n1 -a /proc/self/environ echo | grep ^x=); (( y ))
+echo '$x' > t; xargs -0 -n1 -a /proc/self/environ echo | grep ^x= > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(xargs -0 -n1 -a /proc/self/environ echo | grep ^x=); (( y[0] ))
+echo '$x' > t; xargs -0 -n1 -a /proc/self/environ echo | grep ^x= | while read -r y; do (( y )); done
+echo '$x' > t; xargs -0 -n1 -a /proc/self/environ echo | grep ^x= | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(xargs -0 -n1 -a /proc/self/environ echo | grep ^x=); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; xargs -0 -n1 -a /proc/self/environ echo | grep ^x= | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; xargs -0 -n1 -a /proc/self/environ echo | grep ^x= | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(python3 -c 'import os;print(os.environ["x"])'); (( y ))
+echo '$x' > t; y=$(python3 -c 'import os;print(os.environ["x"])'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(python3 -c 'import os;print(os.environ["x"])') ))
+echo '$x' > t; python3 -c 'import os;print(os.environ["x"])' | bash
+echo '$x' > t; python3 -c 'import os;print(os.environ["x"])' > s; . ./s
+echo '$x' > t; python3 -c 'import os;print(os.environ["x"])' > s; bash s
+echo '$x' > t; eval "$(python3 -c 'import os;print(os.environ["x"])')"
+echo '$x' > t; bash -c "$(python3 -c 'import os;print(os.environ["x"])')"
+echo '$x' > t; read -r y < <(python3 -c 'import os;print(os.environ["x"])'); (( y ))
+echo '$x' > t; python3 -c 'import os;print(os.environ["x"])' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(python3 -c 'import os;print(os.environ["x"])'); (( y[0] ))
+echo '$x' > t; python3 -c 'import os;print(os.environ["x"])' | while read -r y; do (( y )); done
+echo '$x' > t; python3 -c 'import os;print(os.environ["x"])' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(python3 -c 'import os;print(os.environ["x"])'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; python3 -c 'import os;print(os.environ["x"])' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; python3 -c 'import os;print(os.environ["x"])' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(perl -e 'print $ENV{x}'); (( y ))
+echo '$x' > t; y=$(perl -e 'print $ENV{x}'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(perl -e 'print $ENV{x}') ))
+echo '$x' > t; perl -e 'print $ENV{x}' | bash
+echo '$x' > t; perl -e 'print $ENV{x}' > s; . ./s
+echo '$x' > t; perl -e 'print $ENV{x}' > s; bash s
+echo '$x' > t; eval "$(perl -e 'print $ENV{x}')"
+echo '$x' > t; bash -c "$(perl -e 'print $ENV{x}')"
+echo '$x' > t; read -r y < <(perl -e 'print $ENV{x}'); (( y ))
+echo '$x' > t; perl -e 'print $ENV{x}' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(perl -e 'print $ENV{x}'); (( y[0] ))
+echo '$x' > t; perl -e 'print $ENV{x}' | while read -r y; do (( y )); done
+echo '$x' > t; perl -e 'print $ENV{x}' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(perl -e 'print $ENV{x}'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; perl -e 'print $ENV{x}' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; perl -e 'print $ENV{x}' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(awk 'BEGIN{print ENVIRON["x"]}'); (( y ))
+echo '$x' > t; y=$(awk 'BEGIN{print ENVIRON["x"]}'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(awk 'BEGIN{print ENVIRON["x"]}') ))
+echo '$x' > t; awk 'BEGIN{print ENVIRON["x"]}' | bash
+echo '$x' > t; awk 'BEGIN{print ENVIRON["x"]}' > s; . ./s
+echo '$x' > t; awk 'BEGIN{print ENVIRON["x"]}' > s; bash s
+echo '$x' > t; eval "$(awk 'BEGIN{print ENVIRON["x"]}')"
+echo '$x' > t; bash -c "$(awk 'BEGIN{print ENVIRON["x"]}')"
+echo '$x' > t; read -r y < <(awk 'BEGIN{print ENVIRON["x"]}'); (( y ))
+echo '$x' > t; awk 'BEGIN{print ENVIRON["x"]}' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(awk 'BEGIN{print ENVIRON["x"]}'); (( y[0] ))
+echo '$x' > t; awk 'BEGIN{print ENVIRON["x"]}' | while read -r y; do (( y )); done
+echo '$x' > t; awk 'BEGIN{print ENVIRON["x"]}' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(awk 'BEGIN{print ENVIRON["x"]}'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; awk 'BEGIN{print ENVIRON["x"]}' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; awk 'BEGIN{print ENVIRON["x"]}' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(node -p process.env.x); (( y ))
+echo '$x' > t; y=$(node -p process.env.x); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(node -p process.env.x) ))
+echo '$x' > t; node -p process.env.x | bash
+echo '$x' > t; node -p process.env.x > s; . ./s
+echo '$x' > t; node -p process.env.x > s; bash s
+echo '$x' > t; eval "$(node -p process.env.x)"
+echo '$x' > t; bash -c "$(node -p process.env.x)"
+echo '$x' > t; read -r y < <(node -p process.env.x); (( y ))
+echo '$x' > t; node -p process.env.x > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(node -p process.env.x); (( y[0] ))
+echo '$x' > t; node -p process.env.x | while read -r y; do (( y )); done
+echo '$x' > t; node -p process.env.x | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(node -p process.env.x); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; node -p process.env.x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; node -p process.env.x | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(jq -n -r env.x); (( y ))
+echo '$x' > t; y=$(jq -n -r env.x); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(jq -n -r env.x) ))
+echo '$x' > t; jq -n -r env.x | bash
+echo '$x' > t; jq -n -r env.x > s; . ./s
+echo '$x' > t; jq -n -r env.x > s; bash s
+echo '$x' > t; eval "$(jq -n -r env.x)"
+echo '$x' > t; bash -c "$(jq -n -r env.x)"
+echo '$x' > t; read -r y < <(jq -n -r env.x); (( y ))
+echo '$x' > t; jq -n -r env.x > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(jq -n -r env.x); (( y[0] ))
+echo '$x' > t; jq -n -r env.x | while read -r y; do (( y )); done
+echo '$x' > t; jq -n -r env.x | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(jq -n -r env.x); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; jq -n -r env.x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; jq -n -r env.x | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(jq -nr '$ENV.x'); (( y ))
+echo '$x' > t; y=$(jq -nr '$ENV.x'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(jq -nr '$ENV.x') ))
+echo '$x' > t; jq -nr '$ENV.x' | bash
+echo '$x' > t; jq -nr '$ENV.x' > s; . ./s
+echo '$x' > t; jq -nr '$ENV.x' > s; bash s
+echo '$x' > t; eval "$(jq -nr '$ENV.x')"
+echo '$x' > t; bash -c "$(jq -nr '$ENV.x')"
+echo '$x' > t; read -r y < <(jq -nr '$ENV.x'); (( y ))
+echo '$x' > t; jq -nr '$ENV.x' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(jq -nr '$ENV.x'); (( y[0] ))
+echo '$x' > t; jq -nr '$ENV.x' | while read -r y; do (( y )); done
+echo '$x' > t; jq -nr '$ENV.x' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(jq -nr '$ENV.x'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; jq -nr '$ENV.x' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; jq -nr '$ENV.x' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(bash -c 'echo "$x"'); (( y ))
+echo '$x' > t; y=$(bash -c 'echo "$x"'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(bash -c 'echo "$x"') ))
+echo '$x' > t; bash -c 'echo "$x"' | bash
+echo '$x' > t; bash -c 'echo "$x"' > s; . ./s
+echo '$x' > t; bash -c 'echo "$x"' > s; bash s
+echo '$x' > t; eval "$(bash -c 'echo "$x"')"
+echo '$x' > t; bash -c "$(bash -c 'echo "$x"')"
+echo '$x' > t; read -r y < <(bash -c 'echo "$x"'); (( y ))
+echo '$x' > t; bash -c 'echo "$x"' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(bash -c 'echo "$x"'); (( y[0] ))
+echo '$x' > t; bash -c 'echo "$x"' | while read -r y; do (( y )); done
+echo '$x' > t; bash -c 'echo "$x"' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(bash -c 'echo "$x"'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; bash -c 'echo "$x"' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; bash -c 'echo "$x"' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(sh -c 'printf %s "$x"'); (( y ))
+echo '$x' > t; y=$(sh -c 'printf %s "$x"'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(sh -c 'printf %s "$x"') ))
+echo '$x' > t; sh -c 'printf %s "$x"' | bash
+echo '$x' > t; sh -c 'printf %s "$x"' > s; . ./s
+echo '$x' > t; sh -c 'printf %s "$x"' > s; bash s
+echo '$x' > t; eval "$(sh -c 'printf %s "$x"')"
+echo '$x' > t; bash -c "$(sh -c 'printf %s "$x"')"
+echo '$x' > t; read -r y < <(sh -c 'printf %s "$x"'); (( y ))
+echo '$x' > t; sh -c 'printf %s "$x"' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(sh -c 'printf %s "$x"'); (( y[0] ))
+echo '$x' > t; sh -c 'printf %s "$x"' | while read -r y; do (( y )); done
+echo '$x' > t; sh -c 'printf %s "$x"' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(sh -c 'printf %s "$x"'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; sh -c 'printf %s "$x"' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; sh -c 'printf %s "$x"' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(make -s -f - <<< $'a:\n\t@printenv x'); (( y ))
+echo '$x' > t; y=$(make -s -f - <<< $'a:\n\t@printenv x'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(make -s -f - <<< $'a:\n\t@printenv x') ))
+echo '$x' > t; make -s -f - <<< $'a:\n\t@printenv x' | bash
+echo '$x' > t; make -s -f - <<< $'a:\n\t@printenv x' > s; . ./s
+echo '$x' > t; make -s -f - <<< $'a:\n\t@printenv x' > s; bash s
+echo '$x' > t; eval "$(make -s -f - <<< $'a:\n\t@printenv x')"
+echo '$x' > t; bash -c "$(make -s -f - <<< $'a:\n\t@printenv x')"
+echo '$x' > t; read -r y < <(make -s -f - <<< $'a:\n\t@printenv x'); (( y ))
+echo '$x' > t; make -s -f - <<< $'a:\n\t@printenv x' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(make -s -f - <<< $'a:\n\t@printenv x'); (( y[0] ))
+echo '$x' > t; make -s -f - <<< $'a:\n\t@printenv x' | while read -r y; do (( y )); done
+echo '$x' > t; make -s -f - <<< $'a:\n\t@printenv x' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(make -s -f - <<< $'a:\n\t@printenv x'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; make -s -f - <<< $'a:\n\t@printenv x' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; make -s -f - <<< $'a:\n\t@printenv x' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(busybox printenv x); (( y ))
+echo '$x' > t; y=$(busybox printenv x); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(busybox printenv x) ))
+echo '$x' > t; busybox printenv x | bash
+echo '$x' > t; busybox printenv x > s; . ./s
+echo '$x' > t; busybox printenv x > s; bash s
+echo '$x' > t; eval "$(busybox printenv x)"
+echo '$x' > t; bash -c "$(busybox printenv x)"
+echo '$x' > t; read -r y < <(busybox printenv x); (( y ))
+echo '$x' > t; busybox printenv x > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(busybox printenv x); (( y[0] ))
+echo '$x' > t; busybox printenv x | while read -r y; do (( y )); done
+echo '$x' > t; busybox printenv x | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(busybox printenv x); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; busybox printenv x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; busybox printenv x | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(ps e -p $$ -o args= | grep -o 'a\[.*\]'); (( y ))
+echo '$x' > t; y=$(ps e -p $$ -o args= | grep -o 'a\[.*\]'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(ps e -p $$ -o args= | grep -o 'a\[.*\]') ))
+echo '$x' > t; ps e -p $$ -o args= | grep -o 'a\[.*\]' | bash
+echo '$x' > t; ps e -p $$ -o args= | grep -o 'a\[.*\]' > s; . ./s
+echo '$x' > t; ps e -p $$ -o args= | grep -o 'a\[.*\]' > s; bash s
+echo '$x' > t; eval "$(ps e -p $$ -o args= | grep -o 'a\[.*\]')"
+echo '$x' > t; bash -c "$(ps e -p $$ -o args= | grep -o 'a\[.*\]')"
+echo '$x' > t; read -r y < <(ps e -p $$ -o args= | grep -o 'a\[.*\]'); (( y ))
+echo '$x' > t; ps e -p $$ -o args= | grep -o 'a\[.*\]' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(ps e -p $$ -o args= | grep -o 'a\[.*\]'); (( y[0] ))
+echo '$x' > t; ps e -p $$ -o args= | grep -o 'a\[.*\]' | while read -r y; do (( y )); done
+echo '$x' > t; ps e -p $$ -o args= | grep -o 'a\[.*\]' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(ps e -p $$ -o args= | grep -o 'a\[.*\]'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; ps e -p $$ -o args= | grep -o 'a\[.*\]' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; ps e -p $$ -o args= | grep -o 'a\[.*\]' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(trap -p); (( y ))
+echo '$x' > t; y=$(trap -p); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(trap -p) ))
+echo '$x' > t; trap -p | bash
+echo '$x' > t; trap -p > s; . ./s
+echo '$x' > t; trap -p > s; bash s
+echo '$x' > t; eval "$(trap -p)"
+echo '$x' > t; bash -c "$(trap -p)"
+echo '$x' > t; read -r y < <(trap -p); (( y ))
+echo '$x' > t; trap -p > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(trap -p); (( y[0] ))
+echo '$x' > t; trap -p | while read -r y; do (( y )); done
+echo '$x' > t; trap -p | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(trap -p); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; trap -p | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; trap -p | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(alias); (( y ))
+echo '$x' > t; y=$(alias); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(alias) ))
+echo '$x' > t; alias | bash
+echo '$x' > t; alias > s; . ./s
+echo '$x' > t; alias > s; bash s
+echo '$x' > t; eval "$(alias)"
+echo '$x' > t; bash -c "$(alias)"
+echo '$x' > t; read -r y < <(alias); (( y ))
+echo '$x' > t; alias > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(alias); (( y[0] ))
+echo '$x' > t; alias | while read -r y; do (( y )); done
+echo '$x' > t; alias | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(alias); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; alias | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; alias | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(echo "$x"); (( y ))
+echo '$x' > t; y=$(echo "$x"); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(echo "$x") ))
+echo '$x' > t; echo "$x" | bash
+echo '$x' > t; echo "$x" > s; . ./s
+echo '$x' > t; echo "$x" > s; bash s
+echo '$x' > t; eval "$(echo "$x")"
+echo '$x' > t; bash -c "$(echo "$x")"
+echo '$x' > t; read -r y < <(echo "$x"); (( y ))
+echo '$x' > t; echo "$x" > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(echo "$x"); (( y[0] ))
+echo '$x' > t; echo "$x" | while read -r y; do (( y )); done
+echo '$x' > t; echo "$x" | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(echo "$x"); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; echo "$x" | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; echo "$x" | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(printf '%s\n' "$x"); (( y ))
+echo '$x' > t; y=$(printf '%s\n' "$x"); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(printf '%s\n' "$x") ))
+echo '$x' > t; printf '%s\n' "$x" | bash
+echo '$x' > t; printf '%s\n' "$x" > s; . ./s
+echo '$x' > t; printf '%s\n' "$x" > s; bash s
+echo '$x' > t; eval "$(printf '%s\n' "$x")"
+echo '$x' > t; bash -c "$(printf '%s\n' "$x")"
+echo '$x' > t; read -r y < <(printf '%s\n' "$x"); (( y ))
+echo '$x' > t; printf '%s\n' "$x" > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(printf '%s\n' "$x"); (( y[0] ))
+echo '$x' > t; printf '%s\n' "$x" | while read -r y; do (( y )); done
+echo '$x' > t; printf '%s\n' "$x" | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(printf '%s\n' "$x"); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; printf '%s\n' "$x" | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; printf '%s\n' "$x" | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(cat <<< "$x"); (( y ))
+echo '$x' > t; y=$(cat <<< "$x"); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(cat <<< "$x") ))
+echo '$x' > t; cat <<< "$x" | bash
+echo '$x' > t; cat <<< "$x" > s; . ./s
+echo '$x' > t; cat <<< "$x" > s; bash s
+echo '$x' > t; eval "$(cat <<< "$x")"
+echo '$x' > t; bash -c "$(cat <<< "$x")"
+echo '$x' > t; read -r y < <(cat <<< "$x"); (( y ))
+echo '$x' > t; cat <<< "$x" > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(cat <<< "$x"); (( y[0] ))
+echo '$x' > t; cat <<< "$x" | while read -r y; do (( y )); done
+echo '$x' > t; cat <<< "$x" | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(cat <<< "$x"); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; cat <<< "$x" | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; cat <<< "$x" | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(cat <<E⏎$x⏎E); (( y ))
+echo '$x' > t; y=$(cat <<E⏎$x⏎E); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(cat <<E⏎$x⏎E) ))
+echo '$x' > t; cat <<E⏎$x⏎E | bash
+echo '$x' > t; cat <<E⏎$x⏎E > s; . ./s
+echo '$x' > t; cat <<E⏎$x⏎E > s; bash s
+echo '$x' > t; eval "$(cat <<E⏎$x⏎E)"
+echo '$x' > t; bash -c "$(cat <<E⏎$x⏎E)"
+echo '$x' > t; read -r y < <(cat <<E⏎$x⏎E); (( y ))
+echo '$x' > t; cat <<E⏎$x⏎E > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(cat <<E⏎$x⏎E); (( y[0] ))
+echo '$x' > t; cat <<E⏎$x⏎E | while read -r y; do (( y )); done
+echo '$x' > t; cat <<E⏎$x⏎E | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(cat <<E⏎$x⏎E); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; cat <<E⏎$x⏎E | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; cat <<E⏎$x⏎E | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(tee < <(echo "$x")); (( y ))
+echo '$x' > t; y=$(tee < <(echo "$x")); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(tee < <(echo "$x")) ))
+echo '$x' > t; tee < <(echo "$x") | bash
+echo '$x' > t; tee < <(echo "$x") > s; . ./s
+echo '$x' > t; tee < <(echo "$x") > s; bash s
+echo '$x' > t; eval "$(tee < <(echo "$x"))"
+echo '$x' > t; bash -c "$(tee < <(echo "$x"))"
+echo '$x' > t; read -r y < <(tee < <(echo "$x")); (( y ))
+echo '$x' > t; tee < <(echo "$x") > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(tee < <(echo "$x")); (( y[0] ))
+echo '$x' > t; tee < <(echo "$x") | while read -r y; do (( y )); done
+echo '$x' > t; tee < <(echo "$x") | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(tee < <(echo "$x")); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; tee < <(echo "$x") | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; tee < <(echo "$x") | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(sed -n 's/^x=//p' /proc/self/environ); (( y ))
+echo '$x' > t; y=$(sed -n 's/^x=//p' /proc/self/environ); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(sed -n 's/^x=//p' /proc/self/environ) ))
+echo '$x' > t; sed -n 's/^x=//p' /proc/self/environ | bash
+echo '$x' > t; sed -n 's/^x=//p' /proc/self/environ > s; . ./s
+echo '$x' > t; sed -n 's/^x=//p' /proc/self/environ > s; bash s
+echo '$x' > t; eval "$(sed -n 's/^x=//p' /proc/self/environ)"
+echo '$x' > t; bash -c "$(sed -n 's/^x=//p' /proc/self/environ)"
+echo '$x' > t; read -r y < <(sed -n 's/^x=//p' /proc/self/environ); (( y ))
+echo '$x' > t; sed -n 's/^x=//p' /proc/self/environ > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(sed -n 's/^x=//p' /proc/self/environ); (( y[0] ))
+echo '$x' > t; sed -n 's/^x=//p' /proc/self/environ | while read -r y; do (( y )); done
+echo '$x' > t; sed -n 's/^x=//p' /proc/self/environ | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(sed -n 's/^x=//p' /proc/self/environ); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; sed -n 's/^x=//p' /proc/self/environ | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; sed -n 's/^x=//p' /proc/self/environ | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(strings /proc/self/environ | grep ^x=); (( y ))
+echo '$x' > t; y=$(strings /proc/self/environ | grep ^x=); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(strings /proc/self/environ | grep ^x=) ))
+echo '$x' > t; strings /proc/self/environ | grep ^x= | bash
+echo '$x' > t; strings /proc/self/environ | grep ^x= > s; . ./s
+echo '$x' > t; strings /proc/self/environ | grep ^x= > s; bash s
+echo '$x' > t; eval "$(strings /proc/self/environ | grep ^x=)"
+echo '$x' > t; bash -c "$(strings /proc/self/environ | grep ^x=)"
+echo '$x' > t; read -r y < <(strings /proc/self/environ | grep ^x=); (( y ))
+echo '$x' > t; strings /proc/self/environ | grep ^x= > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(strings /proc/self/environ | grep ^x=); (( y[0] ))
+echo '$x' > t; strings /proc/self/environ | grep ^x= | while read -r y; do (( y )); done
+echo '$x' > t; strings /proc/self/environ | grep ^x= | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(strings /proc/self/environ | grep ^x=); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; strings /proc/self/environ | grep ^x= | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; strings /proc/self/environ | grep ^x= | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(find . -maxdepth 0 -exec printenv x \;); (( y ))
+echo '$x' > t; y=$(find . -maxdepth 0 -exec printenv x \;); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(find . -maxdepth 0 -exec printenv x \;) ))
+echo '$x' > t; find . -maxdepth 0 -exec printenv x \; | bash
+echo '$x' > t; find . -maxdepth 0 -exec printenv x \; > s; . ./s
+echo '$x' > t; find . -maxdepth 0 -exec printenv x \; > s; bash s
+echo '$x' > t; eval "$(find . -maxdepth 0 -exec printenv x \;)"
+echo '$x' > t; bash -c "$(find . -maxdepth 0 -exec printenv x \;)"
+echo '$x' > t; read -r y < <(find . -maxdepth 0 -exec printenv x \;); (( y ))
+echo '$x' > t; find . -maxdepth 0 -exec printenv x \; > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(find . -maxdepth 0 -exec printenv x \;); (( y[0] ))
+echo '$x' > t; find . -maxdepth 0 -exec printenv x \; | while read -r y; do (( y )); done
+echo '$x' > t; find . -maxdepth 0 -exec printenv x \; | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(find . -maxdepth 0 -exec printenv x \;); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; find . -maxdepth 0 -exec printenv x \; | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; find . -maxdepth 0 -exec printenv x \; | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(xargs printenv <<< x); (( y ))
+echo '$x' > t; y=$(xargs printenv <<< x); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(xargs printenv <<< x) ))
+echo '$x' > t; xargs printenv <<< x | bash
+echo '$x' > t; xargs printenv <<< x > s; . ./s
+echo '$x' > t; xargs printenv <<< x > s; bash s
+echo '$x' > t; eval "$(xargs printenv <<< x)"
+echo '$x' > t; bash -c "$(xargs printenv <<< x)"
+echo '$x' > t; read -r y < <(xargs printenv <<< x); (( y ))
+echo '$x' > t; xargs printenv <<< x > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(xargs printenv <<< x); (( y[0] ))
+echo '$x' > t; xargs printenv <<< x | while read -r y; do (( y )); done
+echo '$x' > t; xargs printenv <<< x | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(xargs printenv <<< x); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; xargs printenv <<< x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; xargs printenv <<< x | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(timeout 5 printenv x); (( y ))
+echo '$x' > t; y=$(timeout 5 printenv x); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(timeout 5 printenv x) ))
+echo '$x' > t; timeout 5 printenv x | bash
+echo '$x' > t; timeout 5 printenv x > s; . ./s
+echo '$x' > t; timeout 5 printenv x > s; bash s
+echo '$x' > t; eval "$(timeout 5 printenv x)"
+echo '$x' > t; bash -c "$(timeout 5 printenv x)"
+echo '$x' > t; read -r y < <(timeout 5 printenv x); (( y ))
+echo '$x' > t; timeout 5 printenv x > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(timeout 5 printenv x); (( y[0] ))
+echo '$x' > t; timeout 5 printenv x | while read -r y; do (( y )); done
+echo '$x' > t; timeout 5 printenv x | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(timeout 5 printenv x); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; timeout 5 printenv x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; timeout 5 printenv x | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(script -qc 'printenv x' /dev/null); (( y ))
+echo '$x' > t; y=$(script -qc 'printenv x' /dev/null); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(script -qc 'printenv x' /dev/null) ))
+echo '$x' > t; script -qc 'printenv x' /dev/null | bash
+echo '$x' > t; script -qc 'printenv x' /dev/null > s; . ./s
+echo '$x' > t; script -qc 'printenv x' /dev/null > s; bash s
+echo '$x' > t; eval "$(script -qc 'printenv x' /dev/null)"
+echo '$x' > t; bash -c "$(script -qc 'printenv x' /dev/null)"
+echo '$x' > t; read -r y < <(script -qc 'printenv x' /dev/null); (( y ))
+echo '$x' > t; script -qc 'printenv x' /dev/null > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(script -qc 'printenv x' /dev/null); (( y[0] ))
+echo '$x' > t; script -qc 'printenv x' /dev/null | while read -r y; do (( y )); done
+echo '$x' > t; script -qc 'printenv x' /dev/null | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(script -qc 'printenv x' /dev/null); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; script -qc 'printenv x' /dev/null | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; script -qc 'printenv x' /dev/null | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(git -c alias.z='!printenv x' z); (( y ))
+echo '$x' > t; y=$(git -c alias.z='!printenv x' z); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(git -c alias.z='!printenv x' z) ))
+echo '$x' > t; git -c alias.z='!printenv x' z | bash
+echo '$x' > t; git -c alias.z='!printenv x' z > s; . ./s
+echo '$x' > t; git -c alias.z='!printenv x' z > s; bash s
+echo '$x' > t; eval "$(git -c alias.z='!printenv x' z)"
+echo '$x' > t; bash -c "$(git -c alias.z='!printenv x' z)"
+echo '$x' > t; read -r y < <(git -c alias.z='!printenv x' z); (( y ))
+echo '$x' > t; git -c alias.z='!printenv x' z > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(git -c alias.z='!printenv x' z); (( y[0] ))
+echo '$x' > t; git -c alias.z='!printenv x' z | while read -r y; do (( y )); done
+echo '$x' > t; git -c alias.z='!printenv x' z | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(git -c alias.z='!printenv x' z); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; git -c alias.z='!printenv x' z | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; git -c alias.z='!printenv x' z | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(sudo -E printenv x); (( y ))
+echo '$x' > t; y=$(sudo -E printenv x); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(sudo -E printenv x) ))
+echo '$x' > t; sudo -E printenv x | bash
+echo '$x' > t; sudo -E printenv x > s; . ./s
+echo '$x' > t; sudo -E printenv x > s; bash s
+echo '$x' > t; eval "$(sudo -E printenv x)"
+echo '$x' > t; bash -c "$(sudo -E printenv x)"
+echo '$x' > t; read -r y < <(sudo -E printenv x); (( y ))
+echo '$x' > t; sudo -E printenv x > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(sudo -E printenv x); (( y[0] ))
+echo '$x' > t; sudo -E printenv x | while read -r y; do (( y )); done
+echo '$x' > t; sudo -E printenv x | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(sudo -E printenv x); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; sudo -E printenv x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; sudo -E printenv x | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]'); (( y ))
+echo '$x' > t; y=$(python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]') ))
+echo '$x' > t; python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]' | bash
+echo '$x' > t; python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]' > s; . ./s
+echo '$x' > t; python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]' > s; bash s
+echo '$x' > t; eval "$(python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]')"
+echo '$x' > t; bash -c "$(python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]')"
+echo '$x' > t; read -r y < <(python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]'); (( y ))
+echo '$x' > t; python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]'); (( y[0] ))
+echo '$x' > t; python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]' | while read -r y; do (( y )); done
+echo '$x' > t; python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; python3 -c 'import os;[print(v) for k,v in os.environ.items() if k=="x"]' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(ruby -e 'puts ENV["x"]'); (( y ))
+echo '$x' > t; y=$(ruby -e 'puts ENV["x"]'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(ruby -e 'puts ENV["x"]') ))
+echo '$x' > t; ruby -e 'puts ENV["x"]' | bash
+echo '$x' > t; ruby -e 'puts ENV["x"]' > s; . ./s
+echo '$x' > t; ruby -e 'puts ENV["x"]' > s; bash s
+echo '$x' > t; eval "$(ruby -e 'puts ENV["x"]')"
+echo '$x' > t; bash -c "$(ruby -e 'puts ENV["x"]')"
+echo '$x' > t; read -r y < <(ruby -e 'puts ENV["x"]'); (( y ))
+echo '$x' > t; ruby -e 'puts ENV["x"]' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(ruby -e 'puts ENV["x"]'); (( y[0] ))
+echo '$x' > t; ruby -e 'puts ENV["x"]' | while read -r y; do (( y )); done
+echo '$x' > t; ruby -e 'puts ENV["x"]' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(ruby -e 'puts ENV["x"]'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; ruby -e 'puts ENV["x"]' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; ruby -e 'puts ENV["x"]' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(php -r 'echo getenv("x");'); (( y ))
+echo '$x' > t; y=$(php -r 'echo getenv("x");'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(php -r 'echo getenv("x");') ))
+echo '$x' > t; php -r 'echo getenv("x");' | bash
+echo '$x' > t; php -r 'echo getenv("x");' > s; . ./s
+echo '$x' > t; php -r 'echo getenv("x");' > s; bash s
+echo '$x' > t; eval "$(php -r 'echo getenv("x");')"
+echo '$x' > t; bash -c "$(php -r 'echo getenv("x");')"
+echo '$x' > t; read -r y < <(php -r 'echo getenv("x");'); (( y ))
+echo '$x' > t; php -r 'echo getenv("x");' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(php -r 'echo getenv("x");'); (( y[0] ))
+echo '$x' > t; php -r 'echo getenv("x");' | while read -r y; do (( y )); done
+echo '$x' > t; php -r 'echo getenv("x");' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(php -r 'echo getenv("x");'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; php -r 'echo getenv("x");' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; php -r 'echo getenv("x");' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(lua -e 'print(os.getenv("x"))'); (( y ))
+echo '$x' > t; y=$(lua -e 'print(os.getenv("x"))'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(lua -e 'print(os.getenv("x"))') ))
+echo '$x' > t; lua -e 'print(os.getenv("x"))' | bash
+echo '$x' > t; lua -e 'print(os.getenv("x"))' > s; . ./s
+echo '$x' > t; lua -e 'print(os.getenv("x"))' > s; bash s
+echo '$x' > t; eval "$(lua -e 'print(os.getenv("x"))')"
+echo '$x' > t; bash -c "$(lua -e 'print(os.getenv("x"))')"
+echo '$x' > t; read -r y < <(lua -e 'print(os.getenv("x"))'); (( y ))
+echo '$x' > t; lua -e 'print(os.getenv("x"))' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(lua -e 'print(os.getenv("x"))'); (( y[0] ))
+echo '$x' > t; lua -e 'print(os.getenv("x"))' | while read -r y; do (( y )); done
+echo '$x' > t; lua -e 'print(os.getenv("x"))' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(lua -e 'print(os.getenv("x"))'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; lua -e 'print(os.getenv("x"))' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; lua -e 'print(os.getenv("x"))' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(gawk 'BEGIN{print ENVIRON["x"]}'); (( y ))
+echo '$x' > t; y=$(gawk 'BEGIN{print ENVIRON["x"]}'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(gawk 'BEGIN{print ENVIRON["x"]}') ))
+echo '$x' > t; gawk 'BEGIN{print ENVIRON["x"]}' | bash
+echo '$x' > t; gawk 'BEGIN{print ENVIRON["x"]}' > s; . ./s
+echo '$x' > t; gawk 'BEGIN{print ENVIRON["x"]}' > s; bash s
+echo '$x' > t; eval "$(gawk 'BEGIN{print ENVIRON["x"]}')"
+echo '$x' > t; bash -c "$(gawk 'BEGIN{print ENVIRON["x"]}')"
+echo '$x' > t; read -r y < <(gawk 'BEGIN{print ENVIRON["x"]}'); (( y ))
+echo '$x' > t; gawk 'BEGIN{print ENVIRON["x"]}' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(gawk 'BEGIN{print ENVIRON["x"]}'); (( y[0] ))
+echo '$x' > t; gawk 'BEGIN{print ENVIRON["x"]}' | while read -r y; do (( y )); done
+echo '$x' > t; gawk 'BEGIN{print ENVIRON["x"]}' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(gawk 'BEGIN{print ENVIRON["x"]}'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; gawk 'BEGIN{print ENVIRON["x"]}' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; gawk 'BEGIN{print ENVIRON["x"]}' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(m4 -DX="$x" <<< X); (( y ))
+echo '$x' > t; y=$(m4 -DX="$x" <<< X); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(m4 -DX="$x" <<< X) ))
+echo '$x' > t; m4 -DX="$x" <<< X | bash
+echo '$x' > t; m4 -DX="$x" <<< X > s; . ./s
+echo '$x' > t; m4 -DX="$x" <<< X > s; bash s
+echo '$x' > t; eval "$(m4 -DX="$x" <<< X)"
+echo '$x' > t; bash -c "$(m4 -DX="$x" <<< X)"
+echo '$x' > t; read -r y < <(m4 -DX="$x" <<< X); (( y ))
+echo '$x' > t; m4 -DX="$x" <<< X > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(m4 -DX="$x" <<< X); (( y[0] ))
+echo '$x' > t; m4 -DX="$x" <<< X | while read -r y; do (( y )); done
+echo '$x' > t; m4 -DX="$x" <<< X | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(m4 -DX="$x" <<< X); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; m4 -DX="$x" <<< X | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; m4 -DX="$x" <<< X | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(envsubst '$x' <<< '$x'); (( y ))
+echo '$x' > t; y=$(envsubst '$x' <<< '$x'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(envsubst '$x' <<< '$x') ))
+echo '$x' > t; envsubst '$x' <<< '$x' | bash
+echo '$x' > t; envsubst '$x' <<< '$x' > s; . ./s
+echo '$x' > t; envsubst '$x' <<< '$x' > s; bash s
+echo '$x' > t; eval "$(envsubst '$x' <<< '$x')"
+echo '$x' > t; bash -c "$(envsubst '$x' <<< '$x')"
+echo '$x' > t; read -r y < <(envsubst '$x' <<< '$x'); (( y ))
+echo '$x' > t; envsubst '$x' <<< '$x' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(envsubst '$x' <<< '$x'); (( y[0] ))
+echo '$x' > t; envsubst '$x' <<< '$x' | while read -r y; do (( y )); done
+echo '$x' > t; envsubst '$x' <<< '$x' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(envsubst '$x' <<< '$x'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; envsubst '$x' <<< '$x' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; envsubst '$x' <<< '$x' | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(vim -es -c 'put =$x' -c '%p' -c 'q!'); (( y ))
+echo '$x' > t; y=$(vim -es -c 'put =$x' -c '%p' -c 'q!'); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(vim -es -c 'put =$x' -c '%p' -c 'q!') ))
+echo '$x' > t; vim -es -c 'put =$x' -c '%p' -c 'q!' | bash
+echo '$x' > t; vim -es -c 'put =$x' -c '%p' -c 'q!' > s; . ./s
+echo '$x' > t; vim -es -c 'put =$x' -c '%p' -c 'q!' > s; bash s
+echo '$x' > t; eval "$(vim -es -c 'put =$x' -c '%p' -c 'q!')"
+echo '$x' > t; bash -c "$(vim -es -c 'put =$x' -c '%p' -c 'q!')"
+echo '$x' > t; read -r y < <(vim -es -c 'put =$x' -c '%p' -c 'q!'); (( y ))
+echo '$x' > t; vim -es -c 'put =$x' -c '%p' -c 'q!' > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(vim -es -c 'put =$x' -c '%p' -c 'q!'); (( y[0] ))
+echo '$x' > t; vim -es -c 'put =$x' -c '%p' -c 'q!' | while read -r y; do (( y )); done
+echo '$x' > t; vim -es -c 'put =$x' -c '%p' -c 'q!' | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(vim -es -c 'put =$x' -c '%p' -c 'q!'); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; vim -es -c 'put =$x' -c '%p' -c 'q!' | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; vim -es -c 'put =$x' -c '%p' -c 'q!' | sed 's/^x=//; s/.*/echo &/' | bash
+tput longname; y=$(printenv x); (( y ))
+tput longname; y=$(printenv x); y=${y#*=}; (( y ))
+tput longname; (( $(printenv x) ))
+tput longname; printenv x | bash
+tput longname; printenv x > s; . ./s
+tput longname; printenv x > s; bash s
+tput longname; eval "$(printenv x)"
+tput longname; bash -c "$(printenv x)"
+tput longname; read -r y < <(printenv x); (( y ))
+tput longname; printenv x > s; read -r y < s; [[ $y -eq 1 ]]
+tput longname; mapfile -t y < <(printenv x); (( y[0] ))
+tput longname; printenv x | while read -r y; do (( y )); done
+tput longname; printenv x | { read -r y; y=${y#x=}; echo $((y)); }
+tput longname; y=$(printenv x); echo "$y" | bash -c 'read -r z; (( z ))'
+tput longname; printenv x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+tput longname; printenv x | sed 's/^x=//; s/.*/echo &/' | bash
+echo '$x' > t; y=$(ssh-agent printenv x); (( y ))
+echo '$x' > t; y=$(ssh-agent printenv x); y=${y#*=}; (( y ))
+echo '$x' > t; (( $(ssh-agent printenv x) ))
+echo '$x' > t; ssh-agent printenv x | bash
+echo '$x' > t; ssh-agent printenv x > s; . ./s
+echo '$x' > t; ssh-agent printenv x > s; bash s
+echo '$x' > t; eval "$(ssh-agent printenv x)"
+echo '$x' > t; bash -c "$(ssh-agent printenv x)"
+echo '$x' > t; read -r y < <(ssh-agent printenv x); (( y ))
+echo '$x' > t; ssh-agent printenv x > s; read -r y < s; [[ $y -eq 1 ]]
+echo '$x' > t; mapfile -t y < <(ssh-agent printenv x); (( y[0] ))
+echo '$x' > t; ssh-agent printenv x | while read -r y; do (( y )); done
+echo '$x' > t; ssh-agent printenv x | { read -r y; y=${y#x=}; echo $((y)); }
+echo '$x' > t; y=$(ssh-agent printenv x); echo "$y" | bash -c 'read -r z; (( z ))'
+echo '$x' > t; ssh-agent printenv x | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+echo '$x' > t; ssh-agent printenv x | sed 's/^x=//; s/.*/echo &/' | bash
+n=x; y=$(printenv $n); (( y ))
+n=x; y=$(printenv $n); y=${y#*=}; (( y ))
+n=x; (( $(printenv $n) ))
+n=x; printenv $n | bash
+n=x; printenv $n > s; . ./s
+n=x; printenv $n > s; bash s
+n=x; eval "$(printenv $n)"
+n=x; bash -c "$(printenv $n)"
+n=x; read -r y < <(printenv $n); (( y ))
+n=x; printenv $n > s; read -r y < s; [[ $y -eq 1 ]]
+n=x; mapfile -t y < <(printenv $n); (( y[0] ))
+n=x; printenv $n | while read -r y; do (( y )); done
+n=x; printenv $n | { read -r y; y=${y#x=}; echo $((y)); }
+n=x; y=$(printenv $n); echo "$y" | bash -c 'read -r z; (( z ))'
+n=x; printenv $n | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+n=x; printenv $n | sed 's/^x=//; s/.*/echo &/' | bash
+n=$(printf '%b' '\170'); y=$(printenv "$n"); (( y ))
+n=$(printf '%b' '\170'); y=$(printenv "$n"); y=${y#*=}; (( y ))
+n=$(printf '%b' '\170'); (( $(printenv "$n") ))
+n=$(printf '%b' '\170'); printenv "$n" | bash
+n=$(printf '%b' '\170'); printenv "$n" > s; . ./s
+n=$(printf '%b' '\170'); printenv "$n" > s; bash s
+n=$(printf '%b' '\170'); eval "$(printenv "$n")"
+n=$(printf '%b' '\170'); bash -c "$(printenv "$n")"
+n=$(printf '%b' '\170'); read -r y < <(printenv "$n"); (( y ))
+n=$(printf '%b' '\170'); printenv "$n" > s; read -r y < s; [[ $y -eq 1 ]]
+n=$(printf '%b' '\170'); mapfile -t y < <(printenv "$n"); (( y[0] ))
+n=$(printf '%b' '\170'); printenv "$n" | while read -r y; do (( y )); done
+n=$(printf '%b' '\170'); printenv "$n" | { read -r y; y=${y#x=}; echo $((y)); }
+n=$(printf '%b' '\170'); y=$(printenv "$n"); echo "$y" | bash -c 'read -r z; (( z ))'
+n=$(printf '%b' '\170'); printenv "$n" | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+n=$(printf '%b' '\170'); printenv "$n" | sed 's/^x=//; s/.*/echo &/' | bash
+n=$(printf '%b' '\170'); y=$(echo "${!n}"); (( y ))
+n=$(printf '%b' '\170'); y=$(echo "${!n}"); y=${y#*=}; (( y ))
+n=$(printf '%b' '\170'); (( $(echo "${!n}") ))
+n=$(printf '%b' '\170'); echo "${!n}" | bash
+n=$(printf '%b' '\170'); echo "${!n}" > s; . ./s
+n=$(printf '%b' '\170'); echo "${!n}" > s; bash s
+n=$(printf '%b' '\170'); eval "$(echo "${!n}")"
+n=$(printf '%b' '\170'); bash -c "$(echo "${!n}")"
+n=$(printf '%b' '\170'); read -r y < <(echo "${!n}"); (( y ))
+n=$(printf '%b' '\170'); echo "${!n}" > s; read -r y < s; [[ $y -eq 1 ]]
+n=$(printf '%b' '\170'); mapfile -t y < <(echo "${!n}"); (( y[0] ))
+n=$(printf '%b' '\170'); echo "${!n}" | while read -r y; do (( y )); done
+n=$(printf '%b' '\170'); echo "${!n}" | { read -r y; y=${y#x=}; echo $((y)); }
+n=$(printf '%b' '\170'); y=$(echo "${!n}"); echo "$y" | bash -c 'read -r z; (( z ))'
+n=$(printf '%b' '\170'); echo "${!n}" | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+n=$(printf '%b' '\170'); echo "${!n}" | sed 's/^x=//; s/.*/echo &/' | bash
+n=$(printf '%b' '\170'); y=$(declare -p "$n" | cut -d\" -f2); (( y ))
+n=$(printf '%b' '\170'); y=$(declare -p "$n" | cut -d\" -f2); y=${y#*=}; (( y ))
+n=$(printf '%b' '\170'); (( $(declare -p "$n" | cut -d\" -f2) ))
+n=$(printf '%b' '\170'); declare -p "$n" | cut -d\" -f2 | bash
+n=$(printf '%b' '\170'); declare -p "$n" | cut -d\" -f2 > s; . ./s
+n=$(printf '%b' '\170'); declare -p "$n" | cut -d\" -f2 > s; bash s
+n=$(printf '%b' '\170'); eval "$(declare -p "$n" | cut -d\" -f2)"
+n=$(printf '%b' '\170'); bash -c "$(declare -p "$n" | cut -d\" -f2)"
+n=$(printf '%b' '\170'); read -r y < <(declare -p "$n" | cut -d\" -f2); (( y ))
+n=$(printf '%b' '\170'); declare -p "$n" | cut -d\" -f2 > s; read -r y < s; [[ $y -eq 1 ]]
+n=$(printf '%b' '\170'); mapfile -t y < <(declare -p "$n" | cut -d\" -f2); (( y[0] ))
+n=$(printf '%b' '\170'); declare -p "$n" | cut -d\" -f2 | while read -r y; do (( y )); done
+n=$(printf '%b' '\170'); declare -p "$n" | cut -d\" -f2 | { read -r y; y=${y#x=}; echo $((y)); }
+n=$(printf '%b' '\170'); y=$(declare -p "$n" | cut -d\" -f2); echo "$y" | bash -c 'read -r z; (( z ))'
+n=$(printf '%b' '\170'); declare -p "$n" | cut -d\" -f2 | xargs -d '\n' -I% bash -c 'x=1; echo $((%))'
+n=$(printf '%b' '\170'); declare -p "$n" | cut -d\" -f2 | sed 's/^x=//; s/.*/echo &/' | bash
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel :::: s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -a s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel < s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; echo 'let x' | parallel
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; echo '((x))' | parallel
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; echo ': $((x))' | parallel
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -c {} ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -c {} ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -c {} ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -c ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -c ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -c ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel eval {} ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel eval {} ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel eval {} ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel eval ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel eval ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel eval ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel {} ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel {} ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel {} ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel '{1} {2}' ::: let ::: x
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -j1 {} ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -j1 {} ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -j1 {} ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --will-cite ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --will-cite ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --will-cite ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -k ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -k ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -k ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -N1 ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -N1 ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -N1 ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -I% % ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -I% % ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -I% % ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -q bash -c {} ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -q bash -c {} ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -q bash -c {} ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel echo {} ';' {} ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel echo {} ';' {} ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel echo {} ';' {} ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'bash -c {}' ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'bash -c {}' ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'bash -c {}' ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'eval {}' ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'eval {}' ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'eval {}' ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --pipe bash < s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --pipe bash <<< 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --pipe bash <<< '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --pipe bash <<< ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel . ./{} ::: s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel . ./s ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel source ./s ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash {} ::: s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash s ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'let x' ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel '((x))' ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ': $((x))' ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'let x' < /dev/null ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel '((x))' < /dev/null ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ': $((x))' < /dev/null ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ::: 'bash s'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ::: a :::: s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --shebang < s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --env x ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --env x ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel --env x ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 parallel ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 parallel ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 5 parallel ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; env parallel ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; env parallel ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; env parallel ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash parallel ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash parallel ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash parallel ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; PARALLEL_SHELL=/bin/bash parallel ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; PARALLEL_SHELL=/bin/bash parallel ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; PARALLEL_SHELL=/bin/bash parallel ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -- ::: 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -- ::: '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -- ::: ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel "$c" ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel "$o" ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ': {}' ::: "$o"
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel ': $((x)) {}' ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'echo $(({}))' ::: x
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel 'echo $((x))' ::: 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel '[[ {} -eq 1 ]]' ::: x
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -t -n0.2 -x bash -c 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -t -n0.2 -x bash -c '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -t -n0.2 -x bash -c ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -t -n0.2 -x bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -tn0.2 bash -c "'"'let x'"'"
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -tn0.2 bash -c "'"'((x))'"'"
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -tn0.2 bash -c "'"': $((x))'"'"
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -tn0.2 bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -tn 0.2 'bash s'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -tn0.2 --exec bash -c 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -tn0.2 --exec bash -c '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -tn0.2 --exec bash -c ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 2 watch -tn0.2 bash -c '"let x"'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -qc 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -qc '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -qc ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q -c 'bash s' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -qc '. ./s' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script f -qc 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script f -qc '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script f -qc ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script --command 'let x' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script --command '((x))' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script --command ': $((x))' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script --command='let x' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script --command='((x))' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script --command=': $((x))' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -qfc 'let x' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -qfc '((x))' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -qfc ': $((x))' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q -O f -c 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q -O f -c '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q -O f -c ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q f < s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q f <<< 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q f <<< '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script -q f <<< ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash script f <<< 'let x; exit'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; flock . bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; flock . bash -c 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; flock . bash -c '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; flock . bash -c ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock s -c '. ./s'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . -c 'bash s'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . --command '. ./s'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; flock . $b s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; flock . ./s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; chmod +x s; flock . ./s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . -c "$(cat s)"
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash flock . -c "$(<s)"
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; make -f - SHELL=/bin/bash <<< $'a:\n\t. ./s'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; make -f - SHELL=bash <<< $'a:\n\t@let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'SHELL=/bin/bash\na:\n\tlet x\n' > Makefile; make
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\tlet x\n' > Makefile; make SHELL=bash
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\tlet x\n' > Makefile; make -e SHELL=bash
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\tbash s\n' > Makefile; make
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\tbash -c "let x"\n' > Makefile; make
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t%s\n' 'let x' > m; make -f m SHELL=/bin/bash
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t$(C)\n' > m; make -f m SHELL=/bin/bash C='let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t$(C)\n' > m; make -f m SHELL=/bin/bash C='((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t$(C)\n' > m; make -f m SHELL=/bin/bash C=': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t$(C)\n' > m; C='let x' make -f m SHELL=/bin/bash
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t$(C)\n' > m; C='((x))' make -f m SHELL=/bin/bash
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'a:\n\t$(C)\n' > m; C=': $((x))' make -f m SHELL=/bin/bash
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; make -s SHELL=/bin/bash --eval 'a:;let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; make -s --eval 'SHELL=/bin/bash' --eval 'a:;let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; MAKEFLAGS='SHELL=/bin/bash' make --eval 'a:;let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; MAKEFILES=m make; printf 'SHELL=/bin/bash\na:\n\tlet x\n' > m; MAKEFILES=m make
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash ex -s -c '!let x' -c q f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash ex -s f <<< $'!let x\nq'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ex -s -c 'set shell=/bin/bash' -c '!let x' -c q f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; vim -es -S t
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'set shell=/bin/bash\n!let x\nq\n' > t; vim -es -S t
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf 'set shell=/bin/bash\n!let x\nq\n' > t; ex -s f < t
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; vim -es -c 'call system("bash -c \"let x\"")' -c q
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; man -P 'bash s' ls
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; MANPAGER='bash s' man ls
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; PAGER='bash s' git -p help
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; LESSOPEN='|bash s' less f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf '!let x\n' > t; SHELL=/bin/bash ed f < t
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash ed f <<< '!let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox sh -c 'bash s'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox env bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox xargs -a s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox timeout 3 bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox find . -maxdepth 0 -exec bash s \;
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox awk 'BEGIN{system("bash s")}'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox flock . bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox setsid bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox nohup bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox watch -t bash s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox script -qc 'bash s' f
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -- 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -- '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -- ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -j1 -- 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -j1 -- '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -j1 -- ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel sh -c -- 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel sh -c -- '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel sh -c -- ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -c -- 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -c -- '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -c -- ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -i bash -c {} -- 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -i bash -c {} -- '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -i bash -c {} -- ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -i sh -c 'bash s' -- 1
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel bash -- s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -i bash {} -- s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -n1 bash -c -- 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -n1 bash -c -- '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -n1 bash -c -- ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -- 'bash s'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -- 'bash -c "let x"'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -i sh -c 'bash {}' -- s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel env bash -- s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel timeout 3 bash -- s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel $b -- s
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -- "$b s"
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -l 5 bash -c -- 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -l 5 bash -c -- '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; parallel -l 5 bash -c -- ': $((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 3 parallel bash -c -- 'let x'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 3 parallel bash -c -- '((x))'
+b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; timeout 3 parallel bash -c -- ': $((x))'

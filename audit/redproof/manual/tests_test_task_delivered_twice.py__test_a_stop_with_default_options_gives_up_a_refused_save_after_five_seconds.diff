@@ -1,0 +1,13 @@
+test-id: tests/test_task_delivered_twice.py::test_a_stop_with_default_options_gives_up_a_refused_save_after_five_seconds[sqlite]
+test-id: tests/test_task_delivered_twice.py::test_a_stop_with_default_options_gives_up_a_refused_save_after_five_seconds[postgres]
+--- a/src/stabilize/persistence/stop_signal.py
++++ b/src/stabilize/persistence/stop_signal.py
+@@ -14,7 +14,7 @@
+ 
+ SLICE_SECONDS = 5.0
+ STOPPING_WAIT_SECONDS = 1.0
+-SAVES_AFTER_STOP_SECONDS = 5.0
++SAVES_AFTER_STOP_SECONDS = 20.0
+ DEFAULT_POOL_TIMEOUT_SECONDS = 30.0
+ 
+ 

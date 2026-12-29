@@ -113,6 +113,23 @@ class TestExpressionEvaluator:
         with pytest.raises(ExpressionError):
             evaluate_expression("if then else", {})
 
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "(" * 5000 + "1" + ")" * 5000,
+            "not " * 20000 + "x",
+            "x" + ".y" * 20000,
+            "a\0b",
+            "1" * 5000,
+            "'\ud800'",
+            "x < 'a'",
+        ],
+        ids=["parentheses", "nots", "attributes", "null_byte", "long_number", "surrogate", "types"],
+    )
+    def test_a_text_that_cannot_be_evaluated_raises_expression_error(self, text: str) -> None:
+        with pytest.raises(ExpressionError):
+            evaluate_expression(text, {"x": 1})
+
     def test_unsupported_node_raises(self) -> None:
         with pytest.raises(ExpressionError):
             evaluate_expression("import os", {})

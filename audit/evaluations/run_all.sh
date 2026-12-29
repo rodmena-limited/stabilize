@@ -25,7 +25,7 @@ fi
 # without it; "could not run" is NOT "failed" -- a
 # runner that conflates them reports a red that means nothing, which is the
 # defect this harness exists to catch. PROBE_REQUIRE_PG=1 fails a SKIP. Select with PROBE_SET.
-POSTGRES_PROBES="$(cd audit/evaluations && grep -lE "probe_dsn\(|fresh_database\(|postgres_dsn\(|backends\(\)|STABILIZE_PROBE_DSN" probe_*.py | sort)"
+POSTGRES_PROBES="$(cd audit/evaluations && grep -lE "probe_dsn\(|fresh_database\(|postgres_dsn\(|backends\(\)|STABILIZE_PROBE_DSN|from _servers import" probe_*.py | sort)"
 
 # PROBE_SET: all (default) | sqlite (skip PostgreSQL probes) | postgres (only those)
 PROBE_SET="${PROBE_SET:-all}"

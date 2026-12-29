@@ -8,15 +8,11 @@ from typing import TYPE_CHECKING
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.complete_stage.planner import CompleteStagePlannerMixin
 from stabilize.handlers.complete_stage.split_logic import CompleteStagesSplitMixin
-from stabilize.handlers.multi_merge import rearm
-from stabilize.models.stage import JoinType
 from stabilize.models.status import WorkflowStatus
 from stabilize.queue.messages import CompleteStage, CompleteWorkflow
 
 if TYPE_CHECKING:
     from stabilize.models.stage import StageExecution
-    from stabilize.models.workflow import Workflow
-    from stabilize.persistence.store.transaction import StoreTransaction
     from stabilize.tasks.registry import TaskRegistry
 
 logger = logging.getLogger("stabilize.handlers.complete_stage.handler")
@@ -27,7 +23,7 @@ class CompleteStageSupport(
     CompleteStagePlannerMixin,
     StabilizeHandler[CompleteStage],
 ):
-    """Cleanup, completion events and multi-merge re-arming for CompleteStageHandler."""
+    """Cleanup, completion events and late messages for CompleteStageHandler."""
 
     task_registry: TaskRegistry | None
 
@@ -56,13 +52,6 @@ class CompleteStageSupport(
                     stage.name,
                     e,
                 )
-
-    def _rearm_multi_merge(self, stage: StageExecution, execution: Workflow, txn: StoreTransaction) -> bool:
-        """Re-arm a multi-merge stage for its next upstream. True if re-armed."""
-        if stage.join_type != JoinType.MULTI_MERGE:
-            return False
-        upstreams = self.repository.get_upstream_stages(execution.id, stage.ref_id) or []
-        return rearm(self, txn, stage, upstreams)
 
     def _skip_siblings_behind(self, stage: StageExecution) -> list[StageExecution]:
         """Mark the children of the same parent that wait for *stage* SKIPPED; the caller stores them."""

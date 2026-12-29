@@ -173,7 +173,7 @@ class PostgresEventStore(
         answers what the name actually binds to on THIS connection, which is the
         artefact the engine will read and write.
         """
-        with self._pool.connection() as conn, conn.cursor() as cur:
+        with acquire(self._pool) as conn, conn.cursor() as cur:
             resolved: dict[str, str] = {}
             namespaces: dict[str, str] = {}
             misplaced: list[str] = []

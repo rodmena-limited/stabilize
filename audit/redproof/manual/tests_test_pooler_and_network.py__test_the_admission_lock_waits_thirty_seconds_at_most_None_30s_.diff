@@ -1,0 +1,13 @@
+test-id: tests/test_pooler_and_network.py::test_the_admission_lock_waits_thirty_seconds_at_most[None-30s]
+test-id: tests/test_pooler_and_network.py::test_the_admission_lock_waits_thirty_seconds_at_most[120.0-30s]
+--- a/src/stabilize/persistence/pool_timeouts.py
++++ b/src/stabilize/persistence/pool_timeouts.py
+@@ -14,7 +14,7 @@
+ TIMEOUT_SETTINGS = ("lock_timeout", "statement_timeout", "idle_in_transaction_session_timeout")
+ EXPECTED_ATTRIBUTE = "stabilize_expected_timeouts"
+ ADMISSION_LOCK_TIMEOUT = (
+-    "SELECT set_config('lock_timeout', '30s', true) "
++    "SELECT set_config('lock_timeout', '31s', true) "
+     "WHERE current_setting('lock_timeout')::interval NOT BETWEEN interval '1 ms' AND interval '30 s'"
+ )
+ 

@@ -1,0 +1,76 @@
+declare "$o"
+declare "$o=1"
+declare "$o"=1
+declare -a "$o"
+export "$o=1"
+f() { local "$o=1"; }; f
+readonly "$o=1"
+typeset "$o=1"
+unset "$o"
+sleep 0 & wait -p "$o" $!
+mapfile "$o" <<< 1
+getopts x "$o" -x
+echo ${!o}
+echo ${a[$o]}
+a[$o]=1
+a[o]=1
+echo ${a[o]}
+a=([$o]=1)
+x=12; echo ${x:0:$o}
+x=12; echo ${x:o}
+for (($o;0;)); do :; done
+for ((i=0;i<o;i++)); do break; done
+echo $[ $o ]
+echo $[o]
+declare -n r="$o"; echo "$r"
+declare -n r="$o"; r=1
+declare -i i; i=$o
+declare -i i; i+=o
+printf -v "$o" x
+read "$o" <<< 1
+read -ra "$o" <<< 1
+[ -v "$o" ]
+[[ -v $o ]]
+[[ 1 -lt o ]]
+let i=o
+let "i = $o"
+((i+=o))
+while ((o)); do break; done
+if ((o)); then :; fi
+until ((1+o)); do break; done
+x=$((o)) :
+echo "$((o))" > z
+cat <<< $((o))
+cat <<E⏎$((o))⏎E
+z() { (( $1 )); }; z "$o"
+z() { (( $1 )); }; z o
+z() { local -i q=$1; }; z "$o"
+echo ${x:-$((o))}
+echo ${x:+1}${y:=$((o))}
+case $((o)) in *) ;; esac
+for i in $((o)); do :; done
+exec {q}<&$((o))
+(( o )) &⏎wait
+( (( o )) )
+{ (( o )); }
+! (( o ))
+time (( o ))
+coproc (( o ))⏎wait
+x=$( (( o )) )
+ulimit -n $((o))
+test $((o)) = 1
+p=o; (( p ))
+p=o; q=p; (( q ))
+p=("$o"); (( p ))
+p=(x "$o"); (( p[1] ))
+p=$o; (( p ))
+declare -A m; m[k]=$o; (( m[k] ))
+declare -A m; (( m[$o] ))
+declare -A m; [[ -v m[$o] ]]
+declare -A m; unset "m[$o]"
+bash -c "(( $o ))"
+bash -c '(( $1 ))' _ "$o"
+o=$o bash -c "(( o ))"
+export o; bash -c "(( o ))"
+eval "(( o ))"
+trap "(( o ))" EXIT

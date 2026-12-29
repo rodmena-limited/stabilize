@@ -4,7 +4,7 @@ An AI on-call engineer that works a production incident from alert to
 post-mortem, built on stabilize. It is a self-contained showcase: the
 "production environment" is simulated with deterministic tools (so the run is
 reproducible), while the reasoning — triage, diagnosis, root-cause consensus,
-and the write-up — is done by a real model (ollama.com cloud `glm-5.2`).
+and the write-up — is done by a real model (`INCIDENT_MODEL`).
 
 ## The incident
 
@@ -55,7 +55,7 @@ Each behaviour is a plain property or return value:
 ## Run it
 
 ```bash
-export OLLAMA_API_KEY=...     # optional; deterministic offline stubs otherwise
+export OPENAI_API_KEY=...     # optional; deterministic offline stubs otherwise
 python examples/incident_commander/main.py
 ```
 

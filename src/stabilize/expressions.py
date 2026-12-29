@@ -86,8 +86,15 @@ def evaluate_expression(expression: str, context: dict[str, Any]) -> Any:
         tree = ast.parse(expr, mode="eval")
     except SyntaxError as e:
         raise ExpressionError(f"Invalid expression syntax: {e}") from e
+    except (ValueError, RecursionError, MemoryError) as e:
+        raise ExpressionError(f"The expression cannot be parsed: {type(e).__name__}: {e}") from e
 
-    return _eval_node(tree.body, context)
+    try:
+        return _eval_node(tree.body, context)
+    except ExpressionError:
+        raise
+    except Exception as e:
+        raise ExpressionError(f"The expression cannot be evaluated: {type(e).__name__}: {e}") from e
 
 
 def _eval_node(node: ast.AST, context: dict[str, Any]) -> Any:

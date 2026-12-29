@@ -5,8 +5,8 @@ test-id: tests/test_bulkhead_wait.py::test_a_run_task_handed_back_for_capacity_h
  )
  
  RELEASE_SQL = (
--    "UPDATE {table} SET locked_until = NULL, attempts = GREATEST(attempts - 1, 0){unheld} "
-+    "UPDATE {table} SET locked_until = NULL, attempts = GREATEST(attempts, 0){unheld} "
+-    "UPDATE {table} SET locked_until = NULL, attempts = GREATEST(attempts - 1, 0){unheld}{later} "
++    "UPDATE {table} SET locked_until = NULL, attempts = GREATEST(attempts, 0){unheld}{later} "
      "WHERE id = %(id)s AND (%(attempts)s::int IS NULL OR attempts = %(attempts)s::int) "
      "AND stabilize_tenant = %(tenant)s"
  )

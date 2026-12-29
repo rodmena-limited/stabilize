@@ -72,14 +72,14 @@ def test_a_signal_racing_the_suspend_is_delivered(
 
     status_read = threading.Event()
     suspend_committed = threading.Event()
-    original = repository.pending_signal_count
+    original = repository.transaction
 
-    def paused_count(execution_id: str, stage_ref_id: str) -> int:
-        status_read.set()
-        assert suspend_committed.wait(30), "the suspend never committed"
-        return original(execution_id, stage_ref_id)
+    def paused_transaction(*args: Any, **kwargs: Any) -> Any:
+        if threading.current_thread() is worker and not status_read.is_set():
+            status_read.set()
+            assert suspend_committed.wait(30), "the suspend never committed"
+        return original(*args, **kwargs)
 
-    repository.pending_signal_count = paused_count  # type: ignore[method-assign]
     signal_handler = processor._handlers[SignalStage]
     signal = SignalStage(
         execution_type=wf.type.value,
@@ -98,16 +98,17 @@ def test_a_signal_racing_the_suspend_is_delivered(
             failures.append(exc)
 
     worker = threading.Thread(target=signal_worker)
+    repository.transaction = paused_transaction  # type: ignore[method-assign]
     worker.start()
     try:
-        assert status_read.wait(30), "the signal handler never reached its buffer decision"
+        assert status_read.wait(30), "the signal handler never opened its transaction"
         processor._handlers[RunTask].handle(run_task)
         queue.ack(run_task)
         assert repository.retrieve(wf.id).stage_by_ref_id("gate").status == WorkflowStatus.SUSPENDED
         suspend_committed.set()
         worker.join(60)
     finally:
-        repository.pending_signal_count = original  # type: ignore[method-assign]
+        repository.transaction = original  # type: ignore[method-assign]
         suspend_committed.set()
     assert not worker.is_alive() and failures == [], failures
 

@@ -272,7 +272,7 @@ def executing_at_the_jump(store: Any, queue: Any, report: Any, kind: str) -> Non
     stages = {s.ref_id: s for s in workflow.stages}
     statuses = [stages[ref].status.name for ref in first]
     runs = _runs(workflow.id)
-    dead = len(queue.list_dlq())
+    dead = sum(workflow.id in str(entry["payload"]) for entry in queue.list_dlq())
     later = sorted(ref for ref in runs if ref not in first)
     report(
         statuses == ["SKIPPED", "SKIPPED"]

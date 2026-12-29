@@ -123,6 +123,7 @@ def _cancel_stage(stack: Stack) -> Case:
 def _start_waiting(stack: Stack) -> Case:
     workflow = one_stage_workflow(is_limit_concurrent=True, max_concurrent_executions=1)
     workflow.pipeline_config_id = f"cfg-{workflow.id}"
+    workflow.start_time = 1
     workflow.status = WorkflowStatus.BUFFERED
     stack.store.store(workflow)
     message = StartWaitingWorkflows(
@@ -237,6 +238,7 @@ def test_a_skip_that_rolls_back_leaves_no_event(stack: Stack, monkeypatch: pytes
 def test_a_completion_that_rolls_back_leaves_no_event(stack: Stack, monkeypatch: pytest.MonkeyPatch) -> None:
     workflow = one_stage_workflow()
     workflow.pipeline_config_id = f"cfg-{workflow.id}"
+    workflow.start_time = 1
     set_statuses(workflow, WorkflowStatus.RUNNING, WorkflowStatus.SUCCEEDED)
     stack.store.store(workflow)
     published: list[Event] = []

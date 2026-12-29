@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from stabilize.dag.merge import LAST_OUTPUTS
+from stabilize.dag.passes import REACHED_BEFORE, remember_arrivals
 from stabilize.dag.readiness import MM_CONSUMED, MM_TRIGGER, PRUNED_FROM
 from stabilize.models.stage.displaced_request import restore_displaced
 from stabilize.models.stage.engine_keys import SIGNAL_KEYS
@@ -28,12 +29,17 @@ STAGE_RESET_KEYS: tuple[str, ...] = (
     "_mm_consumed",
     "_mm_trigger",
     "_mm_firings",
+    "_mm_open",
+    "_mm_due",
+    "_mm_last",
     "_task_completion",
     "_gate_checked",
     "_on_failure_planned",
     "_concurrency_waiting_since",
     "_deferred_choice_failed",
     "_jump_bypass",
+    "_pending_jump",
+    REACHED_BEFORE,
     LAST_OUTPUTS,
     PLANNING_FAILED,
 )
@@ -118,12 +124,14 @@ def reset_for_jump(
     source_id: str,
     scope: AbstractSet[str],
     readers: AbstractSet[str],
+    arrived: AbstractSet[str] = frozenset(),
     task_registry: TaskRegistry | None = None,
 ) -> None:
     """Reset *stage*, which a jump runs again together with the other stages in *scope*.
 
     What it recorded about the upstreams outside *scope* stays, except the start of a firing that did not
-    end. *readers* are the stages outside *scope* that have read its outputs.
+    end. *readers* are the stages outside *scope* that have read its outputs, and *arrived* are those
+    that have completed.
     """
     outside = stage.requisite_stage_ref_ids - scope
     pruned = [ref for ref in stage.context.get(PRUNED_FROM) or () if ref in outside]
@@ -136,6 +144,7 @@ def reset_for_jump(
         stage.context[PRUNED_FROM] = pruned
     if consumed:
         stage.context[MM_CONSUMED] = consumed
+    remember_arrivals(stage, arrived)
 
 
 def _end(stage: StageExecution, tasks: Iterable[TaskExecution], status: WorkflowStatus, end_time: int) -> None:

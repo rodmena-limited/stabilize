@@ -1,9 +1,6 @@
-"""Dependency-light chat client for OpenAI-compatible / Ollama endpoints.
+"""Chat client for any server that speaks the OpenAI chat-completions format.
 
-Uses only the standard library (urllib) so the LLM toolkit adds no runtime
-dependency and runs on a laptop. The endpoint and credentials are injectable
-so the same code targets Ollama (local or ollama.com cloud), OpenAI, or any
-OpenAI-compatible gateway.
+Uses only the standard library (urllib), so the LLM toolkit adds no runtime dependency.
 """
 
 from __future__ import annotations
@@ -19,8 +16,18 @@ from typing import Any
 
 from stabilize.errors.permanent import PermanentError
 from stabilize.errors.transient import TransientError
+from stabilize.redaction import redact_userinfo
+from stabilize.tasks.http.guarded_opener import is_blocked_peer
+from stabilize.tasks.stage_endpoint import NoRedirect
 
+FORMAT = "openai"
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
 _TRY_LATER = frozenset({408, 429})
+
+
+def own_endpoint() -> str:
+    """The model server of this process: ``OPENAI_BASE_URL``, or the default."""
+    return os.getenv("OPENAI_BASE_URL") or DEFAULT_BASE_URL
 
 
 @dataclass
@@ -60,17 +67,11 @@ class ChatResponse:
 
 
 class LLMClient:
-    """Minimal OpenAI-compatible / Ollama chat client (stdlib only).
+    """Chat client for one model on one server (stdlib only).
 
-    Two wire formats are supported:
-    - ``api="openai"`` (default): POST ``{base_url}/chat/completions`` with
-      the OpenAI schema. Works for OpenAI and OpenAI-compatible gateways,
-      including ollama.com cloud's OpenAI endpoint.
-    - ``api="ollama"``: POST ``{base_url}/api/chat`` with the native Ollama
-      schema (for a local ``ollama serve``).
-
-    Credentials default to the ``OLLAMA_API_KEY`` / ``OPENAI_API_KEY`` env
-    vars; never hard-code keys.
+    It sends ``POST {base_url}/chat/completions`` in the OpenAI format, which most model servers and
+    gateways accept. Without a ``base_url`` it takes ``OPENAI_BASE_URL``, and without an ``api_key`` it takes
+    ``OPENAI_API_KEY``. ``api`` names the format, and ``openai`` is the only one.
     """
 
     def __init__(
@@ -78,21 +79,22 @@ class LLMClient:
         model: str,
         base_url: str | None = None,
         api_key: str | None = None,
-        api: str = "openai",
+        api: str = FORMAT,
         timeout: float = 120.0,
         default_options: dict[str, Any] | None = None,
     ) -> None:
+        if api != FORMAT:
+            raise ValueError(
+                f"'api' is {api!r}, and the client speaks the {FORMAT!r} format only. Leave 'api' out and set "
+                "'base_url' to the address under which the server offers /chat/completions"
+            )
         self.model = model
         self.api = api
         self.timeout = timeout
         self.default_options = default_options or {}
-        self.api_key = api_key or os.getenv("OLLAMA_API_KEY") or os.getenv("OPENAI_API_KEY")
-        if base_url is not None:
-            self.base_url = base_url.rstrip("/")
-        elif api == "ollama":
-            self.base_url = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
-        else:
-            self.base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+        self.base_url = (base_url or own_endpoint()).rstrip("/")
+        self.api_key = api_key or os.getenv("OPENAI_API_KEY")
+        self.opener: urllib.request.OpenerDirector | None = None
 
     def chat(
         self,
@@ -105,23 +107,10 @@ class LLMClient:
 
         Args:
             messages: Conversation so far.
-            tools: Optional OpenAI-style tool/function schemas to expose.
+            tools: Optional tool/function schemas to expose.
             temperature: Sampling temperature (falls back to default_options).
             **options: Extra provider options merged into the request.
         """
-        if self.api == "ollama":
-            return self._chat_ollama(messages, tools, temperature, options)
-        return self._chat_openai(messages, tools, temperature, options)
-
-    # ---- OpenAI-compatible ----
-
-    def _chat_openai(
-        self,
-        messages: list[ChatMessage],
-        tools: list[dict[str, Any]] | None,
-        temperature: float | None,
-        options: dict[str, Any],
-    ) -> ChatResponse:
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [m.to_dict() for m in messages],
@@ -142,59 +131,33 @@ class LLMClient:
             raw=data,
         )
 
-    # ---- Native Ollama ----
-
-    def _chat_ollama(
-        self,
-        messages: list[ChatMessage],
-        tools: list[dict[str, Any]] | None,
-        temperature: float | None,
-        options: dict[str, Any],
-    ) -> ChatResponse:
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "messages": [m.to_dict() for m in messages],
-            "stream": False,
-        }
-        if tools:
-            payload["tools"] = tools
-        opts = dict(self.default_options)
-        if temperature is not None:
-            opts["temperature"] = temperature
-        if opts:
-            payload["options"] = opts
-        payload.update(options)
-
-        data = self._post(f"{self.base_url}/api/chat", payload)
-        msg = data.get("message", {})
-        return ChatResponse(
-            content=msg.get("content") or "",
-            tool_calls=msg.get("tool_calls") or [],
-            raw=data,
-        )
-
     def _post(self, url: str, payload: dict[str, Any]) -> dict[str, Any]:
         body = json.dumps(payload).encode("utf-8")
-        headers = {"Content-Type": "application/json"}
+        request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
         if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
-        request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            request.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
+        opener = self.opener or urllib.request.build_opener(NoRedirect())
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with opener.open(request, timeout=self.timeout) as response:
                 parsed: dict[str, Any] = json.loads(response.read().decode("utf-8"))
                 return parsed
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", errors="replace")
             message = f"LLM request failed ({e.code}): {detail}"
+            if 300 <= e.code < 400:
+                target = redact_userinfo(e.headers.get("Location") or "another address")
+                message = f"LLM request failed ({e.code}): the endpoint redirects to {target}, which is not followed"
             if e.code in _TRY_LATER or e.code >= 500:
                 raise LLMUnavailableError(message, retry_after=_retry_after(e)) from e
             raise LLMRequestError(message) from e
         except urllib.error.URLError as e:
             message = f"LLM request failed: {e.reason}"
-            if isinstance(e.reason, ssl.SSLCertVerificationError):
+            if isinstance(e.reason, ssl.SSLCertVerificationError) or is_blocked_peer(e):
                 raise LLMRequestError(message) from e
             raise LLMUnavailableError(message) from e
         except (OSError, http.client.HTTPException) as e:
+            if is_blocked_peer(e):
+                raise LLMRequestError(f"LLM request failed: {e}") from e
             raise LLMUnavailableError(f"LLM request failed: {type(e).__name__}: {e}") from e
         except ValueError as e:
             raise LLMRequestError(f"LLM answered with something other than JSON: {e}") from e

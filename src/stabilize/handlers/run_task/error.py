@@ -20,6 +20,7 @@ from stabilize.errors.delivery import DuplicateDeliveryError
 from stabilize.finalizers import get_finalizer_registry
 from stabilize.handlers.run_task.generation import same_generation
 from stabilize.models.status import WorkflowStatus
+from stabilize.persistence.save_window import keep_saving
 from stabilize.persistence.tenancy import TenancyModeChanged, TenantContextError, TenantMismatchError
 from stabilize.queue.messages import CompleteTask
 from stabilize.resilience.bulkhead_slots import CAPACITY_RETRY_SECONDS
@@ -27,6 +28,7 @@ from stabilize.resilience.bulkhead_slots import CAPACITY_RETRY_SECONDS
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from stabilize.events.recorder import EventRecorder
     from stabilize.models.stage import StageExecution
     from stabilize.models.task import TaskExecution
     from stabilize.persistence.store import WorkflowStore
@@ -151,6 +153,7 @@ def handle_exception(
     txn_helper: TransactionHelper,
     get_backoff_fn: Callable[[StageExecution, TaskExecution, RunTask, int], timedelta],
     retry_on_concurrency_error: Callable[[Callable[[], None], str], None],
+    recorder: EventRecorder | None,
 ) -> None:
     """Handle task execution exception.
 
@@ -171,6 +174,7 @@ def handle_exception(
         txn_helper: Transaction helper for atomic operations
         get_backoff_fn: Function to get backoff period
         retry_on_concurrency_error: Function to retry on concurrency errors
+        recorder: The event recorder of the handler, if it has one
     """
     if isinstance(exception, BulkheadCapacityError):
         requeue_for_capacity(task_model, message, exception, txn_helper)
@@ -199,6 +203,7 @@ def handle_exception(
                 txn_helper,
                 get_backoff_fn,
                 retry_on_concurrency_error,
+                recorder,
             )
             return
 
@@ -261,6 +266,7 @@ def _handle_transient_retry(
     txn_helper: TransactionHelper,
     get_backoff_fn: Callable[[StageExecution, TaskExecution, RunTask, int], timedelta],
     retry_on_concurrency_error: Callable[[Callable[[], None], str], None],
+    recorder: EventRecorder | None,
 ) -> None:
     """Handle transient error with retry."""
     next_attempt = current_attempts + 1
@@ -270,9 +276,6 @@ def _handle_transient_retry(
     task_model.set_exception_details({"details": {"error": truncate_error(error_text(exception))}})
 
     def _record_retry() -> None:
-        from stabilize.events.recorder import get_event_recorder
-
-        recorder = get_event_recorder()
         if recorder is not None:
             recorder.record_task_retried(
                 task=task_model,
@@ -318,13 +321,16 @@ def _handle_transient_retry(
             _mark_terminal(task_model, message, refused, repository, txn_helper, retry_on_concurrency_error)
             return
     else:
-        # Atomic: push retry message (no stage update needed)
-        txn_helper.execute_atomic(
-            source_message=message,
-            messages_to_push=[(retry_message, delay.total_seconds())],
-            handler_name="RunTask",
-            during_txn=_record_retry,
-        )
+
+        def do_push_retry() -> None:
+            txn_helper.execute_atomic(
+                source_message=message,
+                messages_to_push=[(retry_message, delay.total_seconds())],
+                handler_name="RunTask",
+                during_txn=_record_retry,
+            )
+
+        keep_saving(do_push_retry, f"queueing the retry of task {task_model.name}")
 
     logger.debug(
         "Task %s rescheduled for retry %d/%d with delay %s",

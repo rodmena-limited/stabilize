@@ -1,6 +1,6 @@
 """HTTPTask for making HTTP requests using Python stdlib.
 
-This module provides a production-ready HTTPTask with:
+This module provides HTTPTask with:
 - All HTTP methods (GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS)
 - JSON and form-encoded request bodies
 - File upload (multipart/form-data)
@@ -16,22 +16,21 @@ Zero external dependencies - uses only Python stdlib.
 
 from __future__ import annotations
 
-import ipaddress
 import logging
-import socket
 import time
 from datetime import timedelta
 from http.client import HTTPException
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
-from urllib.request import BaseHandler, HTTPRedirectHandler, HTTPSHandler, build_opener
+from urllib.request import BaseHandler, HTTPSHandler, build_opener
 
 from resilient_circuit import ExponentialDelay, RetryWithBackoffPolicy
 from resilient_circuit.exceptions import RetryLimitReached
 
-from stabilize.models.stage.planned_digests import declared_or_current
+from stabilize.models.stage.planned_digests import declared_or_current, guarded_context
 from stabilize.redaction import redact_userinfo
+from stabilize.tasks.addresses import is_blocked as _is_blocked
 from stabilize.tasks.http.constants import (
     DEFAULT_RETRY_ON_STATUS,
     DEFAULT_TIMEOUT,
@@ -44,17 +43,17 @@ from stabilize.tasks.http.kept import kept_session
 from stabilize.tasks.http.request import build_request
 from stabilize.tasks.http.response import process_response
 from stabilize.tasks.http.ssl_context import build_ssl_context
+from stabilize.tasks.http.url_guard import CarefulRedirectHandler
+from stabilize.tasks.http.url_guard import validate_url_safety as _validate_url_safety
 from stabilize.tasks.http.utils import (
     format_error,
-    mask_secrets,
     substitute_placeholders,
 )
-from stabilize.tasks.interface import Task
+from stabilize.tasks.secret_values import masked, secret_values, url_forms, without_secrets
+from stabilize.tasks.worker_policy import GuardedTask
 
 if TYPE_CHECKING:
-    from http.client import HTTPMessage, HTTPResponse
-    from typing import IO
-    from urllib.request import Request
+    from http.client import HTTPResponse
 
     from stabilize.models.stage import StageExecution
     from stabilize.tasks.http.kept import KeptSession
@@ -62,104 +61,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_BLOCKED_NETWORKS = [
-    ipaddress.ip_network("127.0.0.0/8"),
-    ipaddress.ip_network("10.0.0.0/8"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("192.168.0.0/16"),
-    ipaddress.ip_network("169.254.0.0/16"),
-    ipaddress.ip_network("100.64.0.0/10"),
-    ipaddress.ip_network("::1/128"),
-    ipaddress.ip_network("fc00::/7"),
-    ipaddress.ip_network("fe80::/10"),
-]
 
-_ALLOWED_SCHEMES = {"http", "https"}
-
-
-def _normalize_address(
-    addr: ipaddress.IPv4Address | ipaddress.IPv6Address,
-) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
-    """Collapse IPv4-mapped and 6to4 IPv6 forms to the IPv4 address they denote.
-
-    ``::ffff:127.0.0.1`` is loopback, but matches no IPv4 CIDR and is not
-    caught by IPv6Address.is_loopback, so it must be unwrapped before any
-    range check.
-    """
-    if isinstance(addr, ipaddress.IPv6Address):
-        if addr.ipv4_mapped is not None:
-            return addr.ipv4_mapped
-        if addr.sixtofour is not None:
-            return addr.sixtofour
-        if addr.teredo is not None:
-            return addr.teredo[1]
-    return addr
-
-
-def _is_blocked(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    """Whether *addr* is one an outbound workflow request must never reach."""
-    addr = _normalize_address(addr)
-    if (
-        addr.is_private
-        or addr.is_loopback
-        or addr.is_link_local
-        or addr.is_multicast
-        or addr.is_reserved
-        or addr.is_unspecified
-    ):
-        return True
-    return any(addr in net for net in _BLOCKED_NETWORKS)
-
-
-def _validate_url_safety(url: str) -> None:
-    """Raise ValueError if URL resolves to a private/loopback address (SSRF protection)."""
-    parsed = urlparse(url)
-    scheme = (parsed.scheme or "").lower()
-    if scheme not in _ALLOWED_SCHEMES:
-        raise ValueError(f"SSRF blocked: scheme '{scheme}' is not permitted (use http or https)")
-    hostname = parsed.hostname
-    if not hostname:
-        raise ValueError(f"Cannot extract hostname from URL: {redact_userinfo(url)}")
-    try:
-        addr = ipaddress.ip_address(hostname)
-    except ValueError:
-        # Hostname is a DNS name — resolve it
-        try:
-            resolved = socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
-            addrs = {ipaddress.ip_address(r[4][0]) for r in resolved}
-        except socket.gaierror as exc:
-            # Fail closed: an unresolvable name must not pass the guard and be
-            # resolved again, differently, by the connection itself.
-            raise ValueError(f"SSRF blocked: cannot resolve host '{hostname}': {exc}") from exc
-        if not addrs:
-            raise ValueError(f"SSRF blocked: host '{hostname}' resolved to no addresses") from None
-        for addr in addrs:
-            if _is_blocked(addr):
-                raise ValueError(
-                    f"SSRF blocked: URL '{redact_userinfo(url)}' resolves to blocked address {addr}"
-                ) from None
-        return
-
-    if _is_blocked(addr):
-        raise ValueError(f"SSRF blocked: URL '{redact_userinfo(url)}' targets blocked address {addr}")
-
-
-class _SafeRedirectHandler(HTTPRedirectHandler):
-    """Validates each redirect target against SSRF rules."""
-
-    def __init__(self, allow_private: bool = False) -> None:
-        super().__init__()
-        self._allow_private = allow_private
-
-    def redirect_request(
-        self, req: Request, fp: IO[bytes], code: int, msg: str, headers: HTTPMessage, newurl: str
-    ) -> Request | None:
-        if not self._allow_private:
-            _validate_url_safety(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-class HTTPTask(Task):
+class HTTPTask(GuardedTask):
     """Make HTTP requests using Python's stdlib urllib.
 
     Supports all standard HTTP methods, file upload/download, authentication,
@@ -181,13 +84,14 @@ class HTTPTask(Task):
             bearer_token (str): Bearer token for Authorization header
 
         File Upload (multipart/form-data):
-            upload_file (str): Path to file to upload
+            upload_file (str): Path to file to upload, in a directory the worker allows
+                (STABILIZE_TASK_FILE_ROOTS, by default its working directory)
             upload_field (str): Form field name (default: "file")
             upload_filename (str): Override filename in upload
             upload_form (dict): Additional form fields with upload
 
         File Download:
-            download_to (str): Path to save response body (streams large files)
+            download_to (str): Path to save response body (streams large files), in such a directory
 
         Timeouts & Retries:
             timeout (int|float): Request timeout in seconds (default: 30)
@@ -271,15 +175,16 @@ class HTTPTask(Task):
         """Execute HTTP request."""
         sessions: list[KeptSession] = []
         try:
-            return self._execute(stage, sessions)
+            return without_secrets(self._execute(stage, sessions), stage.context)
         finally:
             for session in sessions:
                 session.settle()
 
     def _execute(self, stage: StageExecution, sessions: list[KeptSession]) -> TaskResult:
-        context = stage.context
+        context = guarded_context(stage.context, "http")
         continue_on_failure = context.get("continue_on_failure", False)
-        secrets = context.get("secrets", [])
+        secrets = context.get("secrets") or []
+        hidden = url_forms(secret_values(secrets, context))
 
         # Extract and validate URL
         url = declared_or_current(context, "url")
@@ -294,7 +199,7 @@ class HTTPTask(Task):
             try:
                 _validate_url_safety(url)
             except ValueError as e:
-                return failure(str(e), BLOCKED_ADDRESS)
+                return failure(masked(str(e), hidden), BLOCKED_ADDRESS)
 
         # Validate method
         method = context.get("method", "GET").upper()
@@ -303,6 +208,7 @@ class HTTPTask(Task):
 
         # Build request
         try:
+            save_to = self._allowed_files(context)
             request, body_bytes = build_request(method, url, context, secrets)
         except ValueError as e:
             return failure(str(e), INVALID_REQUEST)
@@ -318,7 +224,7 @@ class HTTPTask(Task):
         # answer the two lookups differently. The guarded handlers check the
         # address the socket actually reached.
         allow_private = context.get("allow_private_urls", False)
-        opener_handlers: list[BaseHandler] = [_SafeRedirectHandler(allow_private=allow_private)]
+        opener_handlers: list[BaseHandler] = [CarefulRedirectHandler(None if allow_private else _validate_url_safety)]
         kept: KeptSession | None = None
         if context.get("keep_alive"):
             kept, kept_handlers = kept_session(
@@ -347,7 +253,7 @@ class HTTPTask(Task):
         timeout = context.get("timeout", DEFAULT_TIMEOUT)
 
         # Logging (mask secrets)
-        log_url = redact_userinfo(mask_secrets(url, context, secrets))
+        log_url = redact_userinfo(masked(url, hidden))
         logger.debug("HTTPTask %s %s", method, log_url)
 
         # Execute with retries using resilient-circuit
@@ -416,7 +322,7 @@ class HTTPTask(Task):
 
             except (URLError, TimeoutError, OSError, HTTPException) as e:
                 last_error = e
-                logger.debug("HTTPTask error: %s, will retry", e)
+                logger.debug("HTTPTask error: %s, will retry", masked(format_error(e), hidden))
                 raise
             else:
                 return resp
@@ -469,9 +375,9 @@ class HTTPTask(Task):
 
         # Handle connection/timeout errors
         if last_response is None and last_error is not None:
-            attempt = {"elapsed_ms": elapsed_ms, "url": redact_userinfo(url)}
+            attempt = {"elapsed_ms": elapsed_ms, "url": log_url}
             return failure(
-                format_error(last_error),
+                masked(format_error(last_error), hidden),
                 transport_code(last_error),
                 continue_on_failure=continue_on_failure,
                 outputs=attempt,
@@ -486,4 +392,18 @@ class HTTPTask(Task):
             elapsed_ms=elapsed_ms,
             continue_on_failure=continue_on_failure,
             body_read=kept.body_read if kept is not None else None,
+            save_to=save_to,
+            hidden=hidden,
         )
+
+    def _allowed_files(self, context: dict[str, Any]) -> str | None:
+        """Put the checked paths of the files to read into *context*; return the one of ``download_to``."""
+        policy = self.worker_policy()
+        for key in ("ca_cert", "client_cert", "client_key"):
+            if context.get(key):
+                context[key] = policy.allowed_file(key, context[key])
+        if upload := context.get("upload_file"):
+            context.setdefault("upload_filename", Path(upload).name)
+            context["upload_file"] = policy.allowed_file("upload_file", upload)
+        download = context.get("download_to")
+        return policy.allowed_file("download_to", download) if download else None

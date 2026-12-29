@@ -14,33 +14,18 @@ from stabilize.models.status import WorkflowStatus
 from stabilize.persistence.recovery_page import RecoveryPage
 from stabilize.queue.pending_targets import PendingTargets
 from stabilize.recovery_plan import plan_running_workflow
+from stabilize.recovery_queue import PendingView, QueueView
+from stabilize.recovery_result import RecoveryResult
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from stabilize.models.workflow import Workflow
-    from stabilize.recovery import RecoveryResult
 
 logger = logging.getLogger(__name__)
 
 NOTHING_TO_PUSH = "No recovery messages to push"
 ALREADY_QUEUED = "A message is already queued"
-
-
-class QueueView:
-    """The pending-message lookups of a Queue, answered from one page read."""
-
-    def __init__(self, targets: PendingTargets) -> None:
-        self._targets = targets
-
-    def has_pending_message_for_task(self, task_id: str) -> bool:
-        return task_id in self._targets.tasks
-
-    def has_pending_message_for_stage(self, stage_id: str) -> bool:
-        return stage_id in self._targets.stages
-
-    def has_pending_message_for_execution(self, execution_id: str) -> bool:
-        return execution_id in self._targets.executions
 
 
 class StoreView:
@@ -61,8 +46,11 @@ class StoreView:
         times = [ms for (owner, _), ms in self._page.signalled.items() if owner == execution_id]
         return max(times) if times else None
 
+    def cancel_requests(self, execution_ids: list[str]) -> set[str]:
+        return self._page.cancel_requests
 
-def read_page(store: Any, queue: Any, execution_ids: list[str]) -> tuple[list[Workflow], QueueView, StoreView] | None:
+
+def read_page(store: Any, queue: Any, execution_ids: list[str]) -> tuple[list[Workflow], PendingView, StoreView] | None:
     """One page with its views, or None when this store or queue cannot read one."""
     page_of = getattr(store, "recovery_page", None)
     targets_of = getattr(queue, "pending_targets", None)
@@ -77,23 +65,21 @@ def read_page(store: Any, queue: Any, execution_ids: list[str]) -> tuple[list[Wo
 
 def decide(
     workflow: Workflow,
-    queue: QueueView,
+    queue: PendingView,
     store: StoreView,
     stale_of: Callable[[Workflow, Any], RecoveryResult | None],
 ) -> RecoveryResult | None:
     """What the page alone settles for *workflow*; None when it has to be examined on its own."""
-    from stabilize.recovery import RecoveryResult
-
-    if workflow.status not in (WorkflowStatus.RUNNING, WorkflowStatus.NOT_STARTED):
+    if workflow.status == WorkflowStatus.BUFFERED and not workflow.is_canceled:
         return None
     stale = stale_of(workflow, store)
     if stale is not None:
         return stale
-    if workflow.status == WorkflowStatus.NOT_STARTED:
+    if workflow.status == WorkflowStatus.NOT_STARTED and not workflow.is_canceled:
         if queue.has_pending_message_for_execution(workflow.id):
             return RecoveryResult(workflow_id=workflow.id, status="skipped", message=ALREADY_QUEUED)
         return None
-    if plan_running_workflow(workflow, queue, store):  # type: ignore[arg-type]
+    if plan_running_workflow(workflow, queue, store):
         return None
     return RecoveryResult(workflow_id=workflow.id, status="skipped", message=NOTHING_TO_PUSH)
 

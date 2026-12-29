@@ -2,7 +2,7 @@
 
 Optional, dependency-light (stdlib-only) building blocks for LLM agents:
 
-- :class:`LLMClient` — OpenAI-compatible / Ollama chat client.
+- :class:`LLMClient` — chat client for any server with the OpenAI format.
 - :class:`LLMTask` — call a model once as a workflow task.
 - :class:`AgentLoopTask` — a bounded ReAct tool-calling loop as one task.
 - :func:`tool` / :class:`ToolRegistry` — define and dispatch tools.

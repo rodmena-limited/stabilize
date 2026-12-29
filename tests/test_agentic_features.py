@@ -217,7 +217,7 @@ class TestLLMToolkit:
         assert fn["parameters"]["properties"]["a"]["type"] == "integer"
         assert set(fn["parameters"]["required"]) == {"a", "b"}
 
-    def test_tool_dispatch_openai_and_ollama_shapes(self) -> None:
+    def test_tool_dispatch_takes_arguments_as_text_and_as_an_object(self) -> None:
         from stabilize.llm import ToolRegistry, tool
 
         @tool
@@ -227,9 +227,9 @@ class TestLLMToolkit:
 
         registry = ToolRegistry().add(echo)
         openai_call = {"id": "1", "function": {"name": "echo", "arguments": '{"text": "hi"}'}}
-        ollama_call = {"function": {"name": "echo", "arguments": {"text": "yo"}}}
+        object_call = {"function": {"name": "echo", "arguments": {"text": "yo"}}}
         assert registry.dispatch(openai_call) == "HI"
-        assert registry.dispatch(ollama_call) == "YO"
+        assert registry.dispatch(object_call) == "YO"
 
     def test_llm_task_with_fake_client(self) -> None:
         from stabilize.llm import ChatResponse, LLMTask

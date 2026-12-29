@@ -23,6 +23,7 @@ from stabilize.queue.messages import CompleteWorkflow
 from tests.flow_engine import Engine, show, stage
 
 ACTIVE = {S.RUNNING, S.PAUSED, S.SUSPENDED, S.BUFFERED}
+MAY_CLOSE_A_MERGE = {S.CANCELED, S.STOPPED}
 
 
 def _with(status: S, made: StageExecution) -> StageExecution:
@@ -70,7 +71,7 @@ def test_a_workflow_is_withheld_only_while_completion_has_nothing_to_do(
             assert _has_nothing_to_do(handler, whole), f"withheld, but completion would act on {case}"
         else:
             assert {(s.ref_id, len(s.tasks)) for s in read.stages} == {("a", 1), ("b", 1), ("child", 1)}, case
-            if {first, second} & ACTIVE and not canceled:
+            if {first, second} & ACTIVE and not canceled and not {first, second} & MAY_CLOSE_A_MERGE:
                 assert not _has_nothing_to_do(handler, whole), f"read as a whole for nothing: {case}"
     assert bool(withheld) == (status == S.TERMINAL or not canceled)
 

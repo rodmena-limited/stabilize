@@ -10,11 +10,11 @@ suspends until approved; then a packager writes the README. Progress streams
 live to the terminal, every step is event-sourced, and a --chaos run proves
 durable recovery by SIGKILL-ing the worker mid-run and resuming.
 
-Requires OLLAMA_API_KEY for the cloud model (default glm-5.2); without it the
+The model server comes from OPENAI_API_KEY and OPENAI_BASE_URL; without a key the
 tasks fall back to offline stubs so the engine still runs end to end.
 
 Usage:
-    export OLLAMA_API_KEY=...            # optional (offline stubs otherwise)
+    export OPENAI_API_KEY=...            # optional (offline stubs otherwise)
     python examples/agent_team/main.py            # normal run
     python examples/agent_team/main.py --chaos    # kill worker mid-run, recover
     python examples/agent_team/main.py --worker <db>   # (internal) worker process
@@ -355,11 +355,11 @@ def main() -> int:
     PROJECT_DIR.mkdir(parents=True, exist_ok=True)
 
     mode = "CHAOS (kill + recover)" if chaos else "normal"
-    model = os.getenv("AGENT_TEAM_MODEL", "glm-5.2")
-    have_key = "yes" if os.getenv("OLLAMA_API_KEY") else "no (offline stubs)"
+    model = os.getenv("AGENT_TEAM_MODEL", "gpt-4o-mini")
+    have_key = "yes" if os.getenv("OPENAI_API_KEY") else "no (offline stubs)"
     print(f"=== Multi-Agent Software Team on stabilize ({mode}) ===")
     print(f"  goal:   {GOAL}")
-    print(f"  model:  {model}  |  OLLAMA_API_KEY: {have_key}")
+    print(f"  model:  {model}  |  OPENAI_API_KEY: {have_key}")
     print(f"  output: {PROJECT_DIR}\n")
 
     workflow, store, event_store = (run_chaos if chaos else run_normal)(db_path)

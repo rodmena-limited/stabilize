@@ -27,7 +27,15 @@ from stabilize.errors import TransientError
 from stabilize.events import EventReplayer, SqliteEventStore, configure_event_recorder, reset_event_recorder
 from stabilize.events.txn_scope import discard_held
 from stabilize.models.stage import JoinType, SplitType
-from stabilize.queue.messages import CompleteWorkflow, RunTask, SignalStage, StartStage
+from stabilize.queue.messages import (
+    CancelRegion,
+    CancelWorkflow,
+    CompleteWorkflow,
+    RestartStage,
+    RunTask,
+    SignalStage,
+    StartStage,
+)
 from stabilize.resilience.config import HandlerConfig
 from stabilize.stages.builder import StageDefinitionBuilder, register_builder
 from stabilize.stages.multi_instance_builder import MultiInstanceBuilder
@@ -37,6 +45,7 @@ from stabilize.tasks.interface import RetryableTask
 HAPPENED: collections.Counter[str] = collections.Counter()
 FLOWS: dict[str, dict[str, Node]] = {}
 RUNS: dict[str, list[tuple[str, frozenset[str]]]] = collections.defaultdict(list)
+NOTES: dict[str, list[tuple[str, list[str]]]] = collections.defaultdict(list)
 CALLS: collections.Counter[tuple[str, str, int]] = collections.Counter()
 SENT_AGAIN: collections.Counter[str] = collections.Counter()
 MANY = 100
@@ -68,11 +77,15 @@ class Body(RetryableTask):
         if node.body == "signal" and stage.context.get("_signal_name") != "go":
             return TaskResult.suspend()
         RUNS[flow].append((node.ref, frozenset(k[5:] for k in stage.context if k.startswith("from_"))))
+        if node.reduces:
+            NOTES[flow].append((node.ref, list(stage.context.get("note") or [])))
         if node.body in ("fail", "stop"):
             return TaskResult.terminal("meant to fail")
         if node.jump and lap < node.jump[1]:
             return TaskResult.jump_to(node.jump[0], context={"lap": lap + 1})
         outputs = {f"from_{node.ref}": 1, **({"lap": lap} if lap else {})}
+        if node.writes:
+            outputs["note"] = node.ref
         if node.body == "continue":
             return TaskResult.failed_continue("meant to go on", outputs=outputs)
         return TaskResult.success(outputs=outputs)
@@ -162,6 +175,8 @@ def build(nodes: dict[str, Node]) -> list[StageExecution]:
             stage.split_type = SplitType.OR
             stage.split_conditions = {s: "1 == 1" if chosen else "1 == 2" for s, chosen in node.split.items()}
         stage.mutex_key, stage.deferred_choice_group = node.mutex, node.group
+        if node.reduces:
+            stage.output_reducers = {"note": "collect"}
         if node.slot:
             stage.concurrency_key, stage.concurrency_limit = node.slot
         if node.milestone:
@@ -173,12 +188,24 @@ def build(nodes: dict[str, Node]) -> list[StageExecution]:
     return stages
 
 
+def is_request(message: Any) -> bool:
+    """Whether the message asks for something that the store does not hold yet, so that only the sender has it."""
+    if isinstance(message, SignalStage):
+        return message.signal_row_id is None
+    return isinstance(message, (CancelRegion, CancelWorkflow, RestartStage))
+
+
 class ShuffledQueue(SqliteQueue):
-    """Holds up to *width* claimed messages, as other workers would, and hands out one of them at random."""
+    """Holds up to *width* claimed messages, as other workers would, and hands out one of them at random.
+
+    It loses a share of *loses* of the messages, but none that is a request.
+    """
 
     rng = random.Random(0)
     width = 1
     slow = 0.0
+    loses = 0.0
+    lost: list[str]
 
     def poll_one(self) -> Any:
         self.held = getattr(self, "held", [])
@@ -187,6 +214,11 @@ class ShuffledQueue(SqliteQueue):
         if not self.held:
             return None
         message = self.held.pop(self.rng.randrange(len(self.held)))
+        if self.loses and self.rng.random() < self.loses and not is_request(message):
+            self.ack(message)
+            self.lost.append(type(message).__name__)
+            HAPPENED["lost messages"] += 1
+            return self.poll_one()
         if self.rng.random() < self.slow:
             time.sleep(1.5 * self.lock_duration.total_seconds())
         HAPPENED["repeated deliveries"] += (message.attempts or 0) > 1

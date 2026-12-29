@@ -18,6 +18,7 @@ from stabilize.queue.messages import (
     CompleteTask,
     StartTask,
 )
+from stabilize.tasks.loop_steps import clear_loop
 
 if TYPE_CHECKING:
     from datetime import timedelta
@@ -118,6 +119,7 @@ class CompleteTaskHandler(StabilizeHandler[CompleteTask]):
             self.set_task_status(task, message.status)
             task.end_time = self.current_time_millis()
             clear_completion(stage, task.id)
+            clear_loop(stage, task.id)
 
             logger.debug("Task %s completed with status %s", task.name, message.status)
 

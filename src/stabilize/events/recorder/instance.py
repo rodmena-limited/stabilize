@@ -57,13 +57,22 @@ def reset_event_recorder() -> None:
         _event_recorder = None
 
 
+def recorded_tenant(recorder: EventRecorder) -> str | None:
+    """The tenant whose events *recorder* stores; None when its event store knows no tenants."""
+    tenant = getattr(getattr(recorder, "_event_store", None), "tenant", None)
+    return tenant if isinstance(tenant, str) else None
+
+
 def recorder_for(tenant: str) -> EventRecorder | None:
-    """The global recorder when it records the given tenant's store, else None."""
+    """The global recorder when it records the given tenant's events, else None.
+
+    An event store without a ``tenant`` attribute takes the events of every tenant.
+    """
     recorder = get_event_recorder()
     if recorder is None:
         return None
-    store_tenant = getattr(getattr(recorder, "_event_store", None), "tenant", "") or ""
-    if store_tenant != (tenant or ""):
+    store_tenant = recorded_tenant(recorder)
+    if store_tenant is not None and store_tenant != (tenant or ""):
         logger.debug("No recorder for tenant %r: the configured recorder records tenant %r", tenant, store_tenant)
         return None
     return recorder

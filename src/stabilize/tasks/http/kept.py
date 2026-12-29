@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.error import URLError
 from urllib.request import HTTPHandler, HTTPSHandler
 
+from stabilize.persistence.tenancy import current_tenant
 from stabilize.tasks.http.guarded_opener import guarded_connections
 
 if TYPE_CHECKING:
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
     from urllib.request import Request
 
 MAX_IDLE_PER_KEY = 8
+MAX_IDLE = 64
 MAX_IDLE_SECONDS = 30.0
 REPLAYED_METHODS = frozenset({"GET", "HEAD", "PUT", "DELETE", "OPTIONS"})
 
@@ -49,6 +51,12 @@ def spent(response: http.client.HTTPResponse, *, chunked_counts: bool) -> bool:
 
 
 class KeptConnections:
+    """Idle connections of this process, by what they may be used for.
+
+    It holds ``MAX_IDLE`` at most and ``MAX_IDLE_PER_KEY`` for one key. Each connection that is given back
+    also closes those that have been idle for longer than ``MAX_IDLE_SECONDS``, whatever their key.
+    """
+
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._idle: dict[Key, list[tuple[float, http.client.HTTPConnection]]] = {}
@@ -68,18 +76,43 @@ class KeptConnections:
                 if not idle:
                     return None
                 since, connection = idle.pop()
+                if not idle:
+                    del self._idle[key]
             if time.monotonic() - since <= MAX_IDLE_SECONDS and peer_is_quiet(connection):
                 return connection
             connection.close()
 
     def give(self, key: Key, connection: http.client.HTTPConnection) -> None:
         self._own_process()
+        now = time.monotonic()
         with self._lock:
-            idle = self._idle.setdefault(key, [])
-            if len(idle) < MAX_IDLE_PER_KEY:
-                idle.append((time.monotonic(), connection))
-                return
-        connection.close()
+            surplus = self._drop_expired(now - MAX_IDLE_SECONDS)
+            if len(self._idle.get(key, ())) >= MAX_IDLE_PER_KEY:
+                surplus.append(connection)
+            else:
+                if sum(len(idle) for idle in self._idle.values()) >= MAX_IDLE:
+                    surplus.append(self._drop_oldest())
+                self._idle.setdefault(key, []).append((now, connection))
+        for unwanted in surplus:
+            unwanted.close()
+
+    def _drop_expired(self, before: float) -> list[http.client.HTTPConnection]:
+        dropped_now: list[http.client.HTTPConnection] = []
+        for key, idle in list(self._idle.items()):
+            fresh = [entry for entry in idle if entry[0] >= before]
+            dropped_now += [connection for since, connection in idle if since < before]
+            if fresh:
+                self._idle[key] = fresh
+            else:
+                del self._idle[key]
+        return dropped_now
+
+    def _drop_oldest(self) -> http.client.HTTPConnection:
+        key = min(self._idle, key=lambda k: self._idle[k][0][0])
+        _, connection = self._idle[key].pop(0)
+        if not self._idle[key]:
+            del self._idle[key]
+        return connection
 
     def idle_count(self) -> int:
         self._own_process()
@@ -185,7 +218,7 @@ def kept_session(
     ssl_context: Any | None,
 ) -> tuple[KeptSession, list[HTTPHandler | HTTPSHandler]]:
     tls = tuple(context.get(name) for name in ("verify_ssl", "ca_cert", "client_cert", "client_key"))
-    session = KeptSession((not allow_private, tls))
+    session = KeptSession((current_tenant(), not allow_private, tls))
     if allow_private:
         return session, session.handlers(http.client.HTTPConnection, http.client.HTTPSConnection, ssl_context)
     return session, session.handlers(*guarded_connections(is_blocked), ssl_context)

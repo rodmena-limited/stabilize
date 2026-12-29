@@ -72,7 +72,7 @@ Core Handlers
 Control-Flow Pattern Handlers
 -----------------------------
 
-These handlers support advanced workflow control-flow patterns (WCP 6-43).
+These handlers support advanced workflow control-flow patterns (see :doc:`/guide/flow_control`).
 
 .. automodule:: stabilize.handlers.signal_stage
    :members:

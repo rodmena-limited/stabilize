@@ -1,0 +1,12 @@
+test-id: tests/test_store_health.py::test_a_limit_on_temporary_files_does_not_make_the_store_unhealthy
+--- a/src/stabilize/persistence/health.py
++++ b/src/stabilize/persistence/health.py
+@@ -16,7 +16,7 @@
+ POSTGRES_CHECK = (
+     "SET LOCAL work_mem = '64kB'; SET LOCAL temp_tablespaces = ''; "
+     "SELECT pg_is_in_recovery() AS standby, current_setting('transaction_read_only') AS read_only, "
+-    f"CASE WHEN pg_size_bytes(current_setting('temp_file_limit')) NOT BETWEEN 0 AND {ROOM_BYTES} "
++    f"CASE WHEN pg_size_bytes(current_setting('temp_file_limit')) NOT BETWEEN 0 AND 0 "
+     f"THEN (SELECT count(*) FROM generate_series(1, {SPILLED_ROWS})) END AS spilled"
+ )
+ 

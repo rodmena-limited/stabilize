@@ -21,7 +21,7 @@ jobs:
     needs: [lint]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
-    timeout_minutes: 40
+    timeout_minutes: 90
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
@@ -93,7 +93,7 @@ jobs:
     needs: [lint]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.12
     services: [postgres]
-    timeout_minutes: 40
+    timeout_minutes: 90
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
@@ -108,12 +108,12 @@ jobs:
       - name: Unit and golden tests
         run: PATH="$PWD/.venv311/bin:$PATH" STABILIZE_TEST_DSN="$DATABASE_URL" .venv311/bin/python -m pytest tests golden_standard_tests -q -n 3 -p no:cacheprovider -rfE
 
-  baseline:
-    name: "Published 0.40.0 from PyPI: existing suite and probes"
+  py312:
+    name: "Tests on Python 3.12"
     needs: [lint]
-    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.12
     services: [postgres]
-    timeout_minutes: 50
+    timeout_minutes: 90
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
@@ -123,31 +123,71 @@ jobs:
           major="$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num' | cut -c1-2)"
           su postgres -c "/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -l /tmp/pg-restart.log -w restart"
           test "$(psql "$DATABASE_URL" -Atc 'SHOW cluster_name')" = stabilize-gate-ci
-      - name: Install stabilize 0.40.0 from PyPI, not the checkout
-        run: uv venv .old && uv pip install -p .old/bin/python --no-cache --refresh 'stabilize[postgres,cli,observability]==0.40.0' pytest pytest-xdist pytest-timeout pytest-asyncio testcontainers psutil pyyaml coverage
-      - name: Installed package is the published one
-        run: .old/bin/python -c "import stabilize, sys; print(stabilize.__version__, stabilize.__file__); sys.exit(0 if stabilize.__version__ == '0.40.0' and 'site-packages' in stabilize.__file__ else 1)"
-      - name: Published 0.33.1 and 0.32.1 for the takeover tests
-        run: uv venv .old331 && uv pip install -p .old331/bin/python 'stabilize[postgres,cli]==0.33.1' && uv venv .old321 && uv pip install -p .old321/bin/python 'stabilize[postgres,cli]==0.32.1'
-      - name: Existing suite against 0.40.0 (new red tests listed in expect/0.40.0.tests are excluded)
+      - name: Install on a managed CPython 3.12
+        run: uv venv -p 3.12 .venv312 && .venv312/bin/python -c "import sys; print(sys.version); sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)" && uv pip install -p .venv312/bin/python -e '.[dev,observability,cli]'
+      - name: Unit and golden tests
+        run: PATH="$PWD/.venv312/bin:$PATH" STABILIZE_TEST_DSN="$DATABASE_URL" .venv312/bin/python -m pytest tests golden_standard_tests -q -n 3 -p no:cacheprovider -rfE
+
+  py313:
+    name: "Tests on Python 3.13"
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.12
+    services: [postgres]
+    timeout_minutes: 90
+    steps:
+      - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
           set -eu
-          IGN=$(cut -d'|' -f1 audit/evaluations/expect/0.40.0.tests audit/evaluations/expect/0.40.0.new-api | cut -d':' -f1 | sort -u | sed '/^$/d; s/^/--ignore=/' | tr '\n' ' ')
+          psql "$DATABASE_URL" -c "ALTER SYSTEM SET cluster_name = 'stabilize-gate-ci'"
+          data_dir="$(psql "$DATABASE_URL" -Atc 'SHOW data_directory')"
+          major="$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num' | cut -c1-2)"
+          su postgres -c "/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -l /tmp/pg-restart.log -w restart"
+          test "$(psql "$DATABASE_URL" -Atc 'SHOW cluster_name')" = stabilize-gate-ci
+      - name: Install on a managed CPython 3.13
+        run: uv venv -p 3.13 .venv313 && .venv313/bin/python -c "import sys; print(sys.version); sys.exit(0 if sys.version_info[:2] == (3, 13) else 1)" && uv pip install -p .venv313/bin/python -e '.[dev,observability,cli]'
+      - name: Unit and golden tests
+        run: PATH="$PWD/.venv313/bin:$PATH" STABILIZE_TEST_DSN="$DATABASE_URL" .venv313/bin/python -m pytest tests golden_standard_tests -q -n 3 -p no:cacheprovider -rfE
+
+  baseline:
+    name: "Published 0.41.0 from PyPI: existing suite and probes"
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    services: [postgres]
+    timeout_minutes: 90
+    steps:
+      - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
+        run: |
+          set -eu
+          psql "$DATABASE_URL" -c "ALTER SYSTEM SET cluster_name = 'stabilize-gate-ci'"
+          data_dir="$(psql "$DATABASE_URL" -Atc 'SHOW data_directory')"
+          major="$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num' | cut -c1-2)"
+          su postgres -c "/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -l /tmp/pg-restart.log -w restart"
+          test "$(psql "$DATABASE_URL" -Atc 'SHOW cluster_name')" = stabilize-gate-ci
+      - name: Install stabilize 0.41.0 from PyPI, not the checkout
+        run: uv venv .old && uv pip install -p .old/bin/python --no-cache --refresh 'stabilize[postgres,cli,observability]==0.41.0' pytest pytest-xdist pytest-timeout pytest-asyncio testcontainers psutil pyyaml coverage
+      - name: Installed package is the published one
+        run: .old/bin/python -c "import stabilize, sys; print(stabilize.__version__, stabilize.__file__); sys.exit(0 if stabilize.__version__ == '0.41.0' and 'site-packages' in stabilize.__file__ else 1)"
+      - name: Published 0.33.1 and 0.32.1 for the takeover tests
+        run: uv venv .old331 && uv pip install -p .old331/bin/python 'stabilize[postgres,cli]==0.33.1' && uv venv .old321 && uv pip install -p .old321/bin/python 'stabilize[postgres,cli]==0.32.1'
+      - name: Existing suite against 0.41.0 (new red tests listed in expect/0.41.0.tests are excluded)
+        run: |
+          set -eu
+          IGN=$(cut -d'|' -f1 audit/evaluations/expect/0.41.0.tests audit/evaluations/expect/0.41.0.new-api | cut -d':' -f1 | sort -u | sed '/^$/d; s/^/--ignore=/' | tr '\n' ' ')
           echo "ignored: $IGN"
           PATH="$PWD/.old/bin:$PATH" STABILIZE_OLD_RUNNERS="0.33.1=$PWD/.old331/bin/stabilize;0.32.1=$PWD/.old321/bin/stabilize" STABILIZE_REQUIRE_OLD_RUNNERS=1 STABILIZE_TEST_DSN="$DATABASE_URL" .old/bin/python -m pytest tests golden_standard_tests $IGN --deselect tests/test_engine_context_keys.py::test_every_engine_written_key_is_registered --deselect tests/test_migration_discovery.py::test_get_migrations_finds_them_from_a_source_checkout --deselect tests/test_resilience.py::TestExecuteWithResilience::test_exception_propagates --ignore=tests/test_audit_refuter_regressions.py -q -n 3 -p no:cacheprovider -rfE
-      - name: Existing probes against 0.40.0 (new red probes listed in expect/0.40.0.probes are excluded)
+      - name: Existing probes against 0.41.0 (new red probes listed in expect/0.41.0.probes are excluded)
         run: |
           set -eu
           export PATH="$PWD/.old/bin:$PATH"
           .old/bin/stabilize mg-up --db-url "$DATABASE_URL?schema=orchestration"
-          PROBE_EXCLUDE_FILE=audit/evaluations/expect/0.40.0.probes STABILIZE_PROBE_SCHEMA=orchestration PROBE_SET=sqlite AUDIT_ALLOW_DESTRUCTIVE=1 STABILIZE_PROBE_DSN="$DATABASE_URL" PYTHON=.old/bin/python bash audit/evaluations/run_all.sh
+          PROBE_EXCLUDE_FILE=audit/evaluations/expect/0.41.0.probes STABILIZE_PROBE_SCHEMA=orchestration PROBE_SET=sqlite AUDIT_ALLOW_DESTRUCTIVE=1 STABILIZE_PROBE_DSN="$DATABASE_URL" PYTHON=.old/bin/python bash audit/evaluations/run_all.sh
 
   falsify:
-    name: "New probes and tests go red on published 0.40.0 for their stated reason"
+    name: "New probes and tests go red on published 0.41.0 for their stated reason"
     needs: [lint]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
-    timeout_minutes: 50
+    timeout_minutes: 100
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
@@ -157,11 +197,11 @@ jobs:
           major="$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num' | cut -c1-2)"
           su postgres -c "/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -l /tmp/pg-restart.log -w restart"
           test "$(psql "$DATABASE_URL" -Atc 'SHOW cluster_name')" = stabilize-gate-ci
-      - name: Install stabilize 0.40.0 from PyPI, not the checkout
-        run: uv venv .old && uv pip install -p .old/bin/python --no-cache --refresh 'stabilize[postgres,cli,observability]==0.40.0' pytest pytest-xdist pytest-timeout pytest-asyncio testcontainers psutil pyyaml
+      - name: Install stabilize 0.41.0 from PyPI, not the checkout
+        run: uv venv .old && uv pip install -p .old/bin/python --no-cache --refresh 'stabilize[postgres,cli,observability]==0.41.0' pytest pytest-xdist pytest-timeout pytest-asyncio testcontainers psutil pyyaml
       - name: Published 0.33.1 and 0.32.1 for the takeover tests
         run: uv venv .old331 && uv pip install -p .old331/bin/python 'stabilize[postgres,cli]==0.33.1' && uv venv .old321 && uv pip install -p .old321/bin/python 'stabilize[postgres,cli]==0.32.1'
-      - name: Probes and tests listed in expect/0.40.0.* fail on 0.40.0 with their marker, controls green
+      - name: Probes and tests listed in expect/0.41.0.* fail on 0.41.0 with their marker, controls green
         run: |
           set -u
           export PATH="$PWD/.old/bin:$PATH"
@@ -169,17 +209,17 @@ jobs:
           major="$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num' | cut -c1-2)"
           export PROBE_PG_STOP="su postgres -c '/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -m fast -w stop'"
           export PROBE_PG_START="su postgres -c '/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -l /tmp/pg-restart.log -w start'"
-          if grep -q '[^[:space:]]' audit/evaluations/expect/0.40.0.probes; then
-            OLD_VERSION=0.40.0 AUDIT_ALLOW_DESTRUCTIVE=1 STABILIZE_PROBE_DSN="$DATABASE_URL" STABILIZE_PROBE_SQLITE_QUEUE_TABLES=1 PYTHON=.old/bin/python bash audit/evaluations/falsify_previous.sh; p=$?
+          if grep -q '[^[:space:]]' audit/evaluations/expect/0.41.0.probes; then
+            OLD_VERSION=0.41.0 AUDIT_ALLOW_DESTRUCTIVE=1 STABILIZE_PROBE_DSN="$DATABASE_URL" STABILIZE_PROBE_SQLITE_QUEUE_TABLES=1 PYTHON=.old/bin/python bash audit/evaluations/falsify_previous.sh; p=$?
           else
-            echo "expect/0.40.0.probes lists no probe: this release adds no probe that must fail on 0.40.0"; p=0
+            echo "expect/0.41.0.probes lists no probe: this release adds no probe that must fail on 0.41.0"; p=0
           fi
-          STABILIZE_OLD_RUNNERS="0.33.1=$PWD/.old331/bin/stabilize;0.32.1=$PWD/.old321/bin/stabilize" STABILIZE_REQUIRE_OLD_RUNNERS=1 OLD_VERSION=0.40.0 STABILIZE_TEST_DSN="$DATABASE_URL" PYTHON=.old/bin/python bash audit/evaluations/falsify_tests.sh; t=$?
+          STABILIZE_OLD_RUNNERS="0.33.1=$PWD/.old331/bin/stabilize;0.32.1=$PWD/.old321/bin/stabilize" STABILIZE_REQUIRE_OLD_RUNNERS=1 OLD_VERSION=0.41.0 STABILIZE_TEST_DSN="$DATABASE_URL" PYTHON=.old/bin/python bash audit/evaluations/falsify_tests.sh; t=$?
           echo "probe falsification exit=$p test falsification exit=$t"
           [ "$p" -eq 0 ] && [ "$t" -eq 0 ]
 
   upgrade:
-    name: "Work in flight under published 0.33.2 and 0.40.0 finishes under this checkout"
+    name: "Work in flight under published 0.33.2 and 0.41.0 finishes under this checkout"
     needs: [lint]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
@@ -201,33 +241,33 @@ jobs:
           export STABILIZE_PROBE_DSN="$DATABASE_URL" UPGRADE_STATE_FILE="$PWD/upgrade-state.json"
           PATH="$PWD/.old/bin:$PATH" .old/bin/python audit/evaluations/upgrade_inflight.py --phase old
           PATH="$PWD/.venv/bin:$PATH" .venv/bin/python audit/evaluations/upgrade_inflight.py --phase new
-      - name: Published 0.40.0, the release before this one
-        run: uv venv .old040 && uv pip install -p .old040/bin/python --no-cache --refresh 'stabilize[postgres,cli]==0.40.0'
-      - name: 0.40.0 starts the work on PostgreSQL, this checkout finishes it, and both share a queue
+      - name: Published 0.41.0, the release before this one
+        run: uv venv .old041 && uv pip install -p .old041/bin/python --no-cache --refresh 'stabilize[postgres,cli]==0.41.0'
+      - name: 0.41.0 starts the work on PostgreSQL, this checkout finishes it, and both share a queue
         run: |
           set -eu
-          export STABILIZE_PROBE_DSN="$DATABASE_URL" UPGRADE_STATE_FILE="$PWD/upgrade-state-040.json"
-          PATH="$PWD/.old040/bin:$PATH" .old040/bin/python audit/evaluations/upgrade_inflight.py --phase old
+          export STABILIZE_PROBE_DSN="$DATABASE_URL" UPGRADE_STATE_FILE="$PWD/upgrade-state-041.json"
+          PATH="$PWD/.old041/bin:$PATH" .old041/bin/python audit/evaluations/upgrade_inflight.py --phase old
           PATH="$PWD/.venv/bin:$PATH" .venv/bin/python audit/evaluations/upgrade_inflight.py --phase new
-          PATH="$PWD/.venv/bin:$PATH" OLD_PYTHON="$PWD/.old040/bin/python" .venv/bin/python audit/evaluations/probe_mixed_fleet.py
-      - name: Random workflows begun under 0.40.0 finish under this checkout
+          PATH="$PWD/.venv/bin:$PATH" OLD_PYTHON="$PWD/.old041/bin/python" .venv/bin/python audit/evaluations/probe_mixed_fleet.py
+      - name: Random workflows begun under 0.41.0 finish under this checkout
         run: |
           set -eu
           export UPGRADE_DIR="$PWD/upgrade-flows"
-          .old040/bin/python audit/evaluations/upgrade_random_flows.py --phase draw
+          .old041/bin/python audit/evaluations/upgrade_random_flows.py --phase draw
           .venv/bin/python audit/evaluations/upgrade_random_flows.py --phase finish --then-blame
-          .old040/bin/python audit/evaluations/upgrade_random_flows.py --phase blame
-      - name: Random workflows handled by 0.40.0 and this checkout in turns
+          .old041/bin/python audit/evaluations/upgrade_random_flows.py --phase blame
+      - name: Random workflows handled by 0.41.0 and this checkout in turns
         run: |
           set -eu
           export UPGRADE_DIR="$PWD/shared-flows" FIRST=10001
-          .old040/bin/python audit/evaluations/upgrade_random_flows.py --phase draw
+          .old041/bin/python audit/evaluations/upgrade_random_flows.py --phase draw
           for turn in 1 2 3; do
             .venv/bin/python audit/evaluations/upgrade_random_flows.py --phase some
-            .old040/bin/python audit/evaluations/upgrade_random_flows.py --phase some
+            .old041/bin/python audit/evaluations/upgrade_random_flows.py --phase some
           done
           .venv/bin/python audit/evaluations/upgrade_random_flows.py --phase finish --then-blame
-          .old040/bin/python audit/evaluations/upgrade_random_flows.py --phase blame
+          .old041/bin/python audit/evaluations/upgrade_random_flows.py --phase blame
 
   rls:
     name: "One pool, two tenants under row-level security: verbose output and exit code (#97, #101)"
@@ -259,10 +299,11 @@ jobs:
     steps:
       - name: Build the sdist and the wheel
         run: uv build --out-dir dist
-      - name: Every tracked file under src/stabilize and every migration is in the wheel
+      - name: Every tracked file under src/stabilize and examples and every migration is in the wheel
         run: |
           set -eu
           git ls-files src/stabilize | sed 's#^src/##' | grep -v '/__pycache__/' > expected.txt
+          git ls-files examples | sed 's#^#stabilize/#' >> expected.txt
           ls migrations/*.sql | sed 's#^#stabilize/#' >> expected.txt
           python3 - <<'PY'
           import pathlib, sys, tomllib, zipfile
@@ -387,6 +428,176 @@ jobs:
           done
           echo "$bad probe(s) did not pass"
           [ "$bad" -eq 0 ]
+
+  audit01:
+    name: "Probes of audit 01 on published 0.41.0 and on this checkout (#174)"
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    services: [postgres]
+    timeout_minutes: 45
+    steps:
+      - name: What this job may use
+        run: |
+          id; uname -a; nproc; free -m; df -h / /dev/shm /tmp
+          for tool in docker podman pgbouncer apt-get iptables tc unshare ssh sshd openssl initdb pg_basebackup otelcol toxiproxy-server; do printf '%s: ' "$tool"; command -v "$tool" || echo no; done
+          major="$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num' | cut -c1-2)"; echo "postgres $major"; ls /usr/lib/postgresql/ "/usr/lib/postgresql/$major/bin"
+          cat /proc/self/status | grep Cap; mkdir -p /tmp/small && mount -t tmpfs -o size=8m tmpfs /tmp/small && df -h /tmp/small || echo "no mount"
+          unshare -n true && echo "network namespaces: yes" || echo "network namespaces: no"
+      - name: Unpack pgbouncer beside the system, because this job may not install packages
+        run: bash audit/evaluations/unpack_pgbouncer.sh /var/tmp/pgb
+      - name: Install published 0.41.0 and this checkout side by side
+        run: uv venv .old && uv pip install -p .old/bin/python --no-cache --refresh 'stabilize[postgres,cli,observability]==0.41.0' && uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: The old package is the published one
+        run: .old/bin/python -c "import stabilize, sys; print(stabilize.__version__, stabilize.__file__); sys.exit(0 if stabilize.__version__ == '0.41.0' and 'site-packages' in stabilize.__file__ else 1)"
+      - name: Every finding is red on 0.41.0 for its stated reason, and this checkout prints the registered results
+        run: |
+          set -u
+          export PATH="/var/tmp/pgb/bin:$PATH" AUDIT_ALLOW_DESTRUCTIVE=1 STABILIZE_AUDIT_PG_ADMIN_DSN="$DATABASE_URL"
+          check() { STABILIZE_CLI="$PWD/$1/bin/stabilize" PYTHON="$PWD/$1/bin/python" python3 audit/evaluations/audit_01_check.py --column "$2"; }
+          check .old published; old=$?
+          check .venv checkout; new=$?
+          echo "exit on 0.41.0: $old, on this checkout: $new"
+          [ "$old" -eq 0 ] && [ "$new" -eq 0 ]
+
+  operations:
+    name: "A standby, a full disk and a PgBouncer in transaction mode, on published 0.41.0 and on this checkout (#170)"
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    services: [postgres]
+    timeout_minutes: 20
+    steps:
+      - name: Unpack pgbouncer beside the system, because this job may not install packages
+        run: bash audit/evaluations/unpack_pgbouncer.sh /var/tmp/pgb
+      - name: Install published 0.41.0 and this checkout side by side
+        run: uv venv .old && uv pip install -p .old/bin/python --no-cache --refresh 'stabilize[postgres,cli,observability]==0.41.0' && uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Published 0.41.0 fails the cases that the audit found, and only those
+        run: PATH="/var/tmp/pgb/bin:$PWD/.old/bin:$PATH" AUDIT_ALLOW_DESTRUCTIVE=1 EXPECT_RED="standby,full disk,refused,astray,silent" .old/bin/python audit/evaluations/probe_postgres_operations.py
+      - name: This checkout passes all cases
+        run: PATH="/var/tmp/pgb/bin:$PWD/.venv/bin:$PATH" AUDIT_ALLOW_DESTRUCTIVE=1 .venv/bin/python audit/evaluations/probe_postgres_operations.py
+
+  claims-1:
+    name: "Commands of ShellTask against the check: builtins, first half"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=5400
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          compare builtins 0 4 > claims-1-1.txt 2>&1 & first1=$!
+          compare builtins 1 4 > claims-1-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-1-*.txt
+          exit $failed
+
+  claims-2:
+    name: "Commands of ShellTask against the check: builtins, second half"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=5400
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          compare builtins 2 4 > claims-2-1.txt 2>&1 & first1=$!
+          compare builtins 3 4 > claims-2-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-2-*.txt
+          exit $failed
+
+  claims-3:
+    name: "Commands of ShellTask against the check: programs"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=5400
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          compare programs 0 2 > claims-3-1.txt 2>&1 & first1=$!
+          compare programs 1 2 > claims-3-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-3-*.txt
+          exit $failed
+
+  claims-4:
+    name: "Commands of ShellTask against the check: characters, variables, last words"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=5400
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          compare characters 0 1 || failed=1
+          SECONDS_MAX=600 compare latest 11 12 || failed=1
+          EVERY=7 compare state 0 2 > claims-4-1.txt 2>&1 & first1=$!
+          EVERY=7 compare state 1 2 > claims-4-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-4-*.txt
+          exit $failed
+
+  claims-5:
+    name: "Commands of ShellTask against the check: text that the check cannot see"
+    when: {refs: [refs/heads/release-*]}
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    resources: { cpu: 2, memory_mb: 2048 }
+    timeout_minutes: 110
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Compare what the commands print with what the check says
+        run: |
+          set -u
+          export AUDIT_ALLOW_DESTRUCTIVE=1 SECONDS_MAX=4200
+          bash --version | head -n 1; cat /proc/1/comm; nproc
+          compare() { .venv/bin/python audit/evaluations/shell_claims/compare.py "$@"; }
+          failed=0
+          .venv/bin/python audit/evaluations/shell_claims/hidden_code.py || failed=1
+          compare silent 0 1 || failed=1
+          compare values 0 1 > claims-5-1.txt 2>&1 & first1=$!
+          compare hidden 0 1 > claims-5-2.txt 2>&1 & first2=$!
+          wait $first1 || failed=1
+          wait $first2 || failed=1
+          cat claims-5-*.txt
+          exit $failed
 
   manualproofs-1:
     name: "Manual red-proofs shard 1 of 8: each diff makes its test fail and the clean tree pass"

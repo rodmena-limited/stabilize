@@ -7,10 +7,12 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from stabilize.errors.delivery import DeliveryContractError, DuplicateDeliveryError
+from stabilize.errors.delivery import DeliveryContractError, DeliveryPostponedError, DuplicateDeliveryError
 from stabilize.errors.store_errors import is_store_unavailable
 from stabilize.persistence.committed_marks import strict_delivery
-from stabilize.queue.processor.lease_guard import check_sync_lease, start_lock_heartbeat
+from stabilize.persistence.save_window import SaveWindow, save_window
+from stabilize.queue.processor.lease_guard import check_sync_lease, lock_seconds, start_lock_heartbeat
+from stabilize.queue.processor.poll_loop import postpone
 from stabilize.queue.processor.redelivery import redelivery_delay
 
 if TYPE_CHECKING:
@@ -39,6 +41,7 @@ class SynchronousDrainMixin:
     last_drain: DrainResult
     _processing_lock: threading.Lock
     _last_dlq_check: float
+    _drain_ends_at: float | None = None
 
     if TYPE_CHECKING:
 
@@ -67,8 +70,13 @@ class SynchronousDrainMixin:
         If the handler raises, the message is rescheduled by
         ``config.retry_delay`` and the exception is re-raised to the caller.
         The message is delivered again by a later call once that delay has
-        passed. A task result held because the store was unavailable is saved
-        by that redelivery without executing the task again.
+        passed. While the store is unavailable, a task's result is saved again
+        for as long as the message lock may hold, or until the budget of the
+        ``process_all`` that called ends. After that the result is held, and
+        the redelivery saves it without executing the task again.
+
+        A message whose task is being executed elsewhere returns to the queue
+        and counts as processed.
 
         Returns:
             True if a message was processed, False otherwise
@@ -79,10 +87,16 @@ class SynchronousDrainMixin:
         self._warn_once_if_lease_unrenewed()
         message = self.queue.poll_one()
         if message:
-            heartbeat_stop = start_lock_heartbeat(self.queue, self.config, message)
+            window = SaveWindow(lock_seconds(self.queue), self._drain_ends_at)
+            heartbeat_stop = start_lock_heartbeat(self.queue, self.config, message, window)
             try:
-                self._handle_message(message)
+                with save_window(window):
+                    self._handle_message(message)
                 self._settle_or_ack(message)
+            except DeliveryPostponedError as e:
+                logger.info("%s; the message returns in %.2f s", e, e.delay.total_seconds())
+                postpone(self.queue, message, e.delay)
+                return True
             except DuplicateDeliveryError as e:
                 logger.info("%s; acknowledged without a second push", e)
                 self.queue.ack(message)
@@ -136,6 +150,7 @@ class SynchronousDrainMixin:
             self.last_drain = result
             defects_before = len(self.delivery_defects)
             start = time.monotonic()
+            self._drain_ends_at = start + timeout
 
             if time.monotonic() - self._last_dlq_check > 30.0:
                 self._check_dlq()
@@ -174,4 +189,5 @@ class SynchronousDrainMixin:
                 )
             return result.processed
         finally:
+            self._drain_ends_at = None
             self._processing_lock.release()

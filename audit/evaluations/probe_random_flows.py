@@ -10,15 +10,26 @@ them on the engine and compares.
   pause    as order, with pauses of the workflow in between and signals that come late
   cancel   the workflow is canceled at a random moment and leaves no stage open
   stop     stages stop their own branch, a region is canceled at a random moment and signals come late: the
-           other branches run as in order, and the workflow ends when nothing else can run
+           other branches run as in order, and the workflow ends when nothing else can run. In every fourth
+           workflow the region is in a workflow with a backward jump
   grow     stages add instances while they run: each instance runs once, and the join waits for all of them.
            In every third workflow stages stop or are canceled, as in stop
   restart  stages that have completed are restarted, on the way and after the end: as order otherwise
   crash    the process dies at random transaction boundaries and is started again with recovery: statuses
            match, and each stage runs at least as often as it must
   stale    message locks run out while messages are held, and messages are delivered twice: as crash
+  lost     messages vanish from the queue, and recovery sweeps at random moments and when the queue is empty. The
+           workflows of loop, stop, pause, cancel, grow, restart and order take turns. Statuses, runs and
+           outputs match as they do without a loss, and no sweep pushes a message when none was lost
+  swept    no message is lost, and recovery sweeps and further CompleteWorkflow messages come at random moments.
+           The same workflows take turns. Everything matches as it does without them, and no sweep pushes
   threads  PostgreSQL (STABILIZE_PROBE_DSN), 3 threaded processors, 25 workflows at a time: as order
+A stage with a reducer that waits for all its branches receives the value of the nearest stage on each branch,
+once. In order this is checked for each such stage, elsewhere where no stage is run again or added.
+
   CONTROL  a model that expects one more run of the first stage is refuted by one of the first 20
+
+In pause and cancel every third workflow has a backward jump.
 
 Two in five of the workflows, and all of the threads mode, record events in the database of the workflow. A
 replay of these events must show the status that the store holds of the workflow and of each stage. In each mode
@@ -54,6 +65,7 @@ logging.disable(logging.CRITICAL)
 from _random_engine import (  # noqa: E402
     FLOWS,
     HAPPENED,
+    NOTES,
     RUNS,
     Died,
     ShuffledQueue,
@@ -75,6 +87,7 @@ from _random_flows import (  # noqa: E402
     Node,
     behind_a_failure,
     carries,
+    collected,
     expected,
     halted,
     spec,
@@ -82,12 +95,13 @@ from _random_flows import (  # noqa: E402
 from _random_operator import LATE_SIGNALS, Operator  # noqa: E402
 
 from stabilize import QueueProcessor, SqliteWorkflowStore, Workflow  # noqa: E402
+from stabilize.queue.messages import CompleteWorkflow  # noqa: E402
 from stabilize.recovery import recover_on_startup  # noqa: E402
 
-LIMIT_S = float(os.environ.get("LIMIT_S", "15"))
+LIMIT_S = float(os.environ.get("LIMIT_S", "60"))
 ENOUGH = 10
 MUST_HAPPEN = {
-    "order": ["with events"],
+    "order": ["with events", "reduced values"],
     "crash": ["restarts"],
     "stale": ["repeated deliveries"],
     "pause": ["pauses", "late signals"],
@@ -95,20 +109,34 @@ MUST_HAPPEN = {
     "stop": ["canceled regions", "late signals"],
     "grow": ["added instances"],
     "restart": ["restarts on the way", "restarts after the end"],
+    "lost": ["lost messages", "sweeps that pushed", "pauses", "cancellations", "canceled regions", "added instances"],
+    "swept": ["sweeps", "further completions", "pauses", "cancellations", "canceled regions", "added instances"],
 }
+KINDS = ("loop", "stop", "pause", "cancel", "grow", "restart", "order")
+PUSHED = {"recovered", "partial", "dead_letter_stale"}
 FEATURES = ("split", "disabled", "mutex", "slot", "group", "milestone", "before", "after", "jump", "region", "grows")
 ERRORS: list[str] = []
 Result = tuple[str, int, list[str], "collections.Counter[str]", list[str]]
 
 
+def kind_of(mode: str, seed: int) -> str:
+    """The mode that gives the workflow of a seed its shape and its operator."""
+    return KINDS[seed % len(KINDS)] if mode in ("lost", "swept") else mode
+
+
 def drawn(mode: str, seed: int) -> dict[str, Node]:
     """The workflow of a seed in a mode."""
+    if mode in ("lost", "swept"):
+        return drawn(kind_of(mode, seed), seed // len(KINDS))
     if mode == "threads":
         return spec(seed, loops=seed % 4 == 0, stops=seed % 4 == 1, grows=seed % 4 == 2)
     recovers = mode in ("crash", "stale")
     nodes = spec(
         seed,
-        loops=mode == "loop" or (recovers and seed % 3 == 0),
+        loops=mode == "loop"
+        or (mode in ("pause", "cancel") and seed % 3 == 0)
+        or (recovers and seed % 3 == 0)
+        or (mode == "stop" and seed % 4 == 3),
         stops=mode == "stop" or (recovers and seed % 3 == 1) or (mode == "grow" and seed % 3 == 0),
         grows=mode == "grow" or (recovers and seed % 6 == 2),
     )
@@ -156,12 +184,13 @@ def judge(
         wrong.append(f"left open: {open_stages}")
     stuck = halted(nodes, fates, won_before) if failed else set()
     if not any("TERMINAL" in fates[ref].status for ref in restarted or ()):
-        gated = [n.ref for n in nodes.values() if seen[n.ref] == "SKIPPED" and behind_a_failure(nodes, fates, n)]
+        gated = [n.ref for n in nodes.values() if seen[n.ref] == "SKIPPED" and behind_a_failure(nodes, seen, fates, n)]
         early = [ref for ref in gated if not nodes[ref].disabled and not fates[ref].pruned]
         wrong += [f"{ref} was skipped, and its milestone waits for a stage that failed" for ref in early]
+    ran_in_an_earlier_pass = any(n.jump for n in nodes.values()) and any(n.region for n in nodes.values())
     for ref, fate in fates.items():
         if failed:
-            if ref in stuck and ran[ref]:
+            if ref in stuck and ran[ref] and not ran_in_an_earlier_pass:
                 wrong.append(f"{ref} ran {ran[ref]} times behind a stage that failed")
             if exact and ran[ref] > fate.high:
                 wrong.append(f"{ref} ran {ran[ref]} times, at most {fate.high}")
@@ -171,6 +200,8 @@ def judge(
         if ran[ref] < fate.low or (exact and ran[ref] > fate.high) or (not fate.high and ran[ref]):
             wrong.append(f"{ref} ran {ran[ref]} times, not {fate.low} to {fate.high}")
         wrong += _inputs(workflow.id, nodes[ref], fate) + _children(ran, nodes[ref], fate, exact)
+        if nodes[ref].reduces and nodes[ref].join in ("AND", "OR") and not restarted:
+            wrong += _notes(workflow.id, nodes, fates, ref)
     wrong += _winners(nodes, seen, fates) if not failed else []
     return wrong
 
@@ -188,6 +219,19 @@ def _ends(nodes: dict[str, Node], seen: dict[str, str], fates: dict[str, Fate]) 
 def _inputs(flow: str, node: Node, fate: Fate) -> list[str]:
     missing = [sorted(fate.sees - keys) for ref, keys in RUNS[flow] if ref == node.ref and fate.sees - keys]
     return [f"{node.ref} did not receive the outputs of {missing[0]}"] if missing else []
+
+
+def _notes(flow: str, nodes: dict[str, Node], fates: dict[str, Fate], ref: str) -> list[str]:
+    """Whether the reducer of a stage that waits for all its branches gave each value it has to give, once."""
+    if any(node.jump or node.role for node in nodes.values()):
+        return []
+    want = collected(nodes, fates, ref)
+    if want is None:
+        return []
+    got = [sorted(notes) for one, notes in NOTES[flow] if one == ref]
+    HAPPENED["reduced values"] += len(got) * len(want)
+    wrong = [notes for notes in got if notes != want]
+    return [f"the reducer of {ref} gave {wrong[0]}, not {want}"] if wrong else []
 
 
 def _children(ran: collections.Counter[str], node: Node, fate: Fate, exact: bool) -> list[str]:
@@ -221,6 +265,7 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
     """The differences of one workflow, and the messages it handled."""
     trace: list[str] = []
     nodes = drawn(mode, seed)
+    kind = kind_of(mode, seed)
     rng = random.Random(seed * 7919 + 1)
     lock = {"crash": 0.15, "stale": 0.01}.get(mode, 60.0)
     patience = int(50 + 500 * min(lock, 0.5))
@@ -234,18 +279,35 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
                 url, table_name="queue_messages", lock_duration=timedelta(seconds=lock), max_attempts=200
             )
             queue.rng, queue.width, queue.slow = rng, rng.randint(1, 4), 0.2 if mode == "stale" else 0.0
+            queue.loses, queue.lost = 0.08 if mode == "lost" else 0.0, []
             return store, queue, processor(store, queue), events
 
         store, queue, engine, events = opened(True)
-        flow = begin(store, queue, nodes, f"{mode}-{seed}", signals=mode not in LATE_SIGNALS)
+        flow = begin(store, queue, nodes, f"{mode}-{seed}", signals=kind not in LATE_SIGNALS)
         chance = 0.03 if mode == "crash" else 0.0
         mortal(store, rng, chance)
         traced(engine, store, flow, trace.append, deep)
-        operator = Operator(mode, rng, flow)
+        operator = Operator(kind, rng, flow)
         ends = time.monotonic() + LIMIT_S
-        idle = 0
+        idle = pushes = 0
+
+        def swept() -> bool:
+            pushed = any(result.status in PUSHED for result in recover_on_startup(store, queue))
+            HAPPENED["sweeps that pushed"] += pushed
+            if pushed:
+                trace.append(f"-- a sweep pushed messages; lost so far: {queue.lost}")
+            return pushed
+
         while time.monotonic() < ends:
             operator.before_a_message(store, queue)
+            if mode == "lost" and rng.random() < 0.05:
+                pushes += swept()
+            if mode == "swept" and rng.random() < 0.3:
+                HAPPENED["sweeps"] += 1
+                pushes += swept()
+            if mode == "swept" and rng.random() < 0.15 and queue.size() > 0:
+                HAPPENED["further completions"] += 1
+                queue.push(CompleteWorkflow(execution_type="PIPELINE", execution_id=flow))
             try:
                 worked = engine.process_one()
             except Died:
@@ -264,6 +326,9 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
             idle = 0 if worked or (queue.next_ready_in() or 0.0) > 0.0 else idle + 1
             if worked:
                 continue
+            if mode == "lost" and queue.size() == 0 and swept():
+                pushes += 1
+                continue
             if store.retrieve(flow).status.is_complete:
                 if (queue.size() == 0 or idle > patience) and not operator.at_the_end(store, queue):
                     break
@@ -274,12 +339,14 @@ def alone(mode: str, seed: int, extra: int = 0, deep: bool = False) -> tuple[lis
         exact = mode not in ("crash", "stale")
         ended = store.retrieve(flow)
         wrong = judge(ended, nodes, exact, extra, operator.restarted, operator.won_before)
+        if pushes > len(queue.lost):
+            wrong.append(f"{pushes} sweeps pushed messages, and {len(queue.lost)} were lost")
         wrong += waited(flow)
         wrong += replayed(events, ended) if events else []
         wrong += [f"{d.message_type}: {' / '.join(d.reasons)}" for d in engine.delivery_defects]
         left = queue.size()
         if left:
-            wrong.append(f"{left} messages left in the queue")
+            wrong.insert(0, f"{left} messages left in the queue after {time.monotonic() - ends + LIMIT_S:.0f} s")
         put_away(engine, queue, store)
         return wrong, trace
 
@@ -383,6 +450,10 @@ def again(mode: str, seed: int, times: int) -> None:
 def features(mode: str, seed: int) -> set[str]:
     nodes = drawn(mode, seed).values()
     names = {n.join for n in nodes} | {n.body for n in nodes} | {n.claim for n in nodes if n.group}
+    if sum(bool(n.milestone) for n in nodes) > 1:
+        names.add("gates")
+    if any(n.jump for n in nodes) and any(n.region for n in nodes):
+        names.add("jump+region")
     return names | {name for name in FEATURES if any(getattr(n, name) for n in nodes)}
 
 
@@ -409,7 +480,7 @@ def main() -> int:
         print(f"{len(ERRORS)} handler errors: {collections.Counter(ERRORS).most_common(3)}")
         return 0
     amount, first = int(os.environ.get("FLOWS", "150")), int(os.environ.get("FIRST", "1"))
-    modes = os.environ.get("MODES", "order loop pause cancel stop grow restart crash stale threads").split()
+    modes = os.environ.get("MODES", "order loop pause cancel stop grow restart crash stale lost threads").split()
     refuted = (alone("order", seed, extra=1)[0] for seed in range(first, first + 20))
     control = next((differences for differences in refuted if differences), [])
     print(f"[PASS] CONTROL refuted: {control[0]}" if control else "[FAIL] CONTROL the comparison sees nothing")

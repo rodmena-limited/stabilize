@@ -1,0 +1,56 @@
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; exec < s; x=$(script -q f)
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; uclampset -m 0 ex -s -c '![[ X -eq 1 ]]' -c q s
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; dbus-run-session -- split --filter='(( X ))' s
+a[$(touch MARK)]	c=$(python3 -c 'print("let "+chr(88))'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; set -a; X={v}; chrt -b 0 vi -es -c "!$c" -c q s
+a[$(touch MARK)]	c=$(echo 'let Y' | tr Y X); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; export X={v}; prlimit --nofile=512 flock lk2 -c "$h"
+a[$(touch MARK)]	n=x; c="let ${n^}"; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; exec < s; declare -x X={v}; script -q f
+a[$(touch MARK)]	c='let Y'; c=${c/Y/X}; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; X={v} setarch x86_64 script -q -c "$(cat s)" f
+a[$(touch MARK)]	c=$(echo 'let Y' | tr Y X); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; exec < s; export X={v}; PATH=/usr/bin:/bin script -q f
+a[$(touch MARK)]	c=$(awk 'BEGIN{print "let","X"}'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; declare -x X={v}; uclampset -m 0 ex -s -c "!$c" -c q s
+a[$(touch MARK)]	c=$(echo 'tel X' | sed 's/tel/let/'); h=$c; tee s <<< "$c" > /dev/null; i='bash -c "eval \"\$C\""'; e=-exec; w='taskset -c 0'; export C="$c"; exec < s; export X={v}; nice -n 5 script -q f
+a[$(touch MARK)]	c=$(rev <<< 'X tel'); h=$c; echo "$c" | base64 > s0; base64 -d s0 > s; i='timeout 3 bash s'; e=-exec; w='taskset -c 0'; export C="$c"; export X={v}; strace -o /dev/null flock lk2 -c "$(< s)"
+a[$(touch MARK)]	a=(let X); c="${a[*]}"; h=$c; { echo; echo "$c"; } > s; i='(bash s)'; e=-exec; w='taskset -c 0'; export C="$c"; X={v}; export X; setpriv script -q -c "$(< s)" f
+a[$(touch MARK)]	c=$(python3 -c 'print("let "+chr(88))'); h=$c; exec 3> s; echo "$c" >&3; i='bash s; true'; e=-exec; w='taskset -c 0'; export C="$c"; X={v} python3 -c 'import os,sys; os.execvp(sys.argv[1],sys.argv[1:])' flock lk2 -c "$(< s)"
+a[$(touch MARK)]	c=le; c=${c}t; c="$c X"; h=$c; echo "$c" > "$PWD/s"; i='bash -O extglob s'; e=-exec; w='taskset -c 0'; export C="$c"; X={v} prlimit --nofile=512 script -qc "$(cat s)" /dev/null
+a[$(touch MARK)]	c=$(rev <<< 'X tel'); h=$c; { echo; echo "$c"; } > s; i='bash -x s'; e=-exec; w='taskset -c 0'; export C="$c"; env X={v} taskset -c 0 split --filter "$(cat s)" -l 1 s
+a[$(touch MARK)]	c=$(echo bGV0IFg= | base64 -d); h=$c; echo "$c" | gzip > s.gz; gzip -d s.gz; i='bash s; true'; e=-exec; w='taskset -c 0'; export C="$c"; X={v} uclampset -m 0 vim -es -c "!$c" -c q s
+a[$(touch MARK)]	c='let Y'; c=${c/Y/X}; h=$c; echo "$c" > s0; tar cf q s0; rm s0; tar xf q; mv s0 s; i='bash ./s'; e=-exec; w='taskset -c 0'; export C="$c"; exec < s; env X={v} ssh-agent script -q f
+a[$(touch MARK)]	a=(let X); c="${a[*]}"; h=$c; tee s <<< "$c" > /dev/null; i='bash -O extglob s'; e=-exec; w='taskset -c 0'; export C="$c"; X={v}; export X; linux64 flock lk -c "$h"
+a[$(touch MARK)]	printf 'let ' > s0; printf X >> s0; c=$(cat s0); h=$c; printf '%s\n' "$c" > s; i='bash s 1 2'; e=-exec; w='taskset -c 0'; export C="$c"; declare -x X={v}; chrt -b 0 vi -es -c "!$c" -c q s
+a[$(touch MARK)]	n=AXB; n=${n#A}; c="let ${n%B}"; h=$c; echo "$c" > s0; rsync s0 s; i='F=s; bash $F'; e=-exec; w='taskset -c 0'; export C="$c"; exec < s; X={v} uclampset -m 0 script -q f
+a[$(touch MARK)]	n=X; c="let $n"; h=$c; tee s <<< "$c" > /dev/null; i='chmod +x s; ./s'; e=-exec; w='taskset -c 0'; export C="$c"; exec < s; X={v}; export X; env A=1 script -q f
+a[$(touch MARK)]	X={v}; export X; f() { c="let $1"; }; f X; h=$c; mkdir d; echo "$c" > d/s; mv d/s .; i='bash $PWD/s'; e=-exec; w='taskset -c 0'; export C="$c"; fakeroot split --filter "$h" -l 1 s
+a[$(touch MARK)]	export X={v}; c=$(awk 'BEGIN{print "let","X"}'); h=$c; echo "$c" > s0; cat s0 > s; i='bash -- s'; e=-exec; w='taskset -c 0'; export C="$c"; fakeroot vim -es -c "!$c" -c q s
+a[$(touch MARK)]	export X={v}; flock lock1 flock lock2 -c '(( X ))'
+a[$(touch MARK)]	export X={v}; flock lock1 script -qc '(( X ))' /dev/null
+a[$(touch MARK)]	export X={v}; taskset -c 0 flock lock -c '(( X ))'
+a[$(touch MARK)]	export X={v}; c=$(printf '%s\n' '(( X ))' y | head -n 1); taskset -c 0 flock lock -c "$c"
+a[$(touch MARK)]	export X={v}; taskset -c 0 script -qc '(( X ))' /dev/null
+a[$(touch MARK)]	export X={v}; echo hi | taskset -c 0 split --filter='(( X ))'
+a[$(touch MARK)]	export X={v}; taskset -c 0 ex -sc '!(( X ))' -sc q
+a[$(touch MARK)]	export X={v}; e="-$(printf '%s\n' exec print | head -n 1)"; find . -maxdepth 0 "$e" flock lock -c '(( X ))' \;
+a[$(touch MARK)]	export X={v}; e=$(printf '%s\n' -exec -print | head -n 1); find . -maxdepth 0 "$e" flock lock --command '(( X ))' \;
+a[$(touch MARK)]	export X={v}; touch a; tar -cf a.tar --checkpoint=1 --checkpoint-action='exec=flock lock -c "(( X ))"' a
+a[$(touch MARK)]	export X={v}; touch a; tar -cf a.tar a; tar -xf a.tar --to-command='flock lock -c "(( X ))"'
+a[$(touch MARK)]	export X={v}; sqlite3 :memory: '.shell flock lock -c "(( X ))"'
+a[$(touch MARK)]	export X={v}; python3 -c 'import subprocess; subprocess.run(["flock", "lock", "-c", "(( X ))"])'
+a[$(touch MARK)]	export X={v}; awk 'BEGIN{system("flock lock -c \"(( X ))\"")}'
+a[$(touch MARK)]	export X={v}; git -c 'alias.x=!flock lock -c "(( X ))"' x
+a[$(touch MARK)]	export X={v}; echo 'flock lock -c "(( X ))"' | sed 's/.*/&/e'
+a[$(touch MARK)]	export X={v}; c='let X'; prlimit --nofile=512 split --filter="$c" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; prlimit --nofile=512 split --filter="$c" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; echo "$c" > s; prlimit --nofile=512 split --filter="$(< s)" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; echo "$c" > s; prlimit --nofile=512 split --filter="$(cat s)" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; echo "$c" > s; prlimit --nofile=512 split --filter "$(< s)" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; echo "$c" > s; split --filter="$(< s)" s
+a[$(touch MARK)]	export X={v}; n=x; c="let ${n^}"; prlimit split --filter="$c" s
+a[$(touch MARK)]	export X={v}; n=x; c="let ${n^}"; ssh-agent flock l -c "$c"
+a[$(touch MARK)]	export X={v}; n=x; c="let ${n^}"; echo "$c" > s0; install s0 s; ssh-agent flock l -c "$(< s)"
+a[$(touch MARK)]	export X={v}; n=x; c="let ${n^}"; echo "$c" > s; ssh-agent flock l -c "$(< s)"
+a[$(touch MARK)]	export X={v}; c=$(cat s); ssh-agent flock l -c "$c"
+a[$(touch MARK)]	export X={v}; c=$(cat s); taskset -c 0 flock l -c "$c"
+a[$(touch MARK)]	export X={v}; c=$(cat s); prlimit split --filter="$c" s
+a[$(touch MARK)]	export X={v}; prlimit split --filter="$(cat s)" s
+a[$(touch MARK)]	export X={v}; prlimit split --filter="$(< s)" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; export C="$c"; perl -e 'exec @ARGV' split --filter="$c" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; perl -e 'exec @ARGV' split --filter="$c" s

@@ -119,6 +119,22 @@ class StabilizeHandler(EventRecordingMixin, MessageHandler[M], ABC):
                 successor, delay = push if isinstance(push, tuple) else (push, None)
                 txn.push_message(successor, delay.total_seconds() if delay else 0)
 
+    def is_superseded(self, message: StageLevel, stage: StageExecution, handler_type: str) -> bool:
+        """True for a message that recovery rebuilt from an earlier version of the stage row; it is marked processed."""
+        expected = getattr(message, "expected_version", None)
+        if expected is None or expected == stage.version:
+            return False
+        logger.info(
+            "Ignoring %s for stage %s (%s): it was rebuilt for version %s and the stage has version %s",
+            handler_type,
+            stage.name,
+            stage.id,
+            expected,
+            stage.version,
+        )
+        self.push_marked(message, handler_type)
+        return True
+
     def with_execution(
         self,
         message: WorkflowLevel,

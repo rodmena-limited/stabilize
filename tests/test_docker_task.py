@@ -46,8 +46,9 @@ class TestDockerTaskRun:
         assert "FOO=bar" in cmd
         assert "BAZ=qux" in cmd
 
-    def test_run_with_volumes(self) -> None:
+    def test_run_with_volumes(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test run with volume mounts."""
+        monkeypatch.setenv("STABILIZE_TASK_FILE_ROOTS", "/host:/data")
         task = DockerTask()
         context = {
             "image": "alpine",
@@ -131,8 +132,9 @@ class TestDockerTaskRun:
         assert "--cpus" in cmd
         assert "0.5" in cmd
 
-    def test_run_with_gpus(self) -> None:
+    def test_run_with_gpus(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test run with GPU access."""
+        monkeypatch.setenv("STABILIZE_TASK_DOCKER_ALLOW", "gpus")
         task = DockerTask()
         context = {
             "image": "nvidia/cuda",
@@ -144,8 +146,9 @@ class TestDockerTaskRun:
         assert "--gpus" in cmd
         assert "all" in cmd
 
-    def test_run_privileged(self) -> None:
+    def test_run_privileged(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test run in privileged mode."""
+        monkeypatch.setenv("STABILIZE_TASK_DOCKER_ALLOW", "privileged")
         task = DockerTask()
         context = {
             "image": "alpine",
@@ -157,7 +160,8 @@ class TestDockerTaskRun:
 
         assert "--privileged" in cmd
 
-    def test_run_with_capabilities(self) -> None:
+    def test_run_with_capabilities(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("STABILIZE_TASK_DOCKER_ALLOW", "capabilities")
         task = DockerTask()
         context = {
             "image": "alpine",

@@ -7,6 +7,10 @@ from typing import TYPE_CHECKING, Any
 
 from stabilize.errors import ConcurrencyError
 from stabilize.errors.delivery import DuplicateDeliveryError
+from stabilize.persistence.postgres.transaction_admission import (
+    ADMISSION_LOCK_CLASS,
+    PostgresAdmissionTransactionMixin,
+)
 from stabilize.persistence.postgres.transaction_signals import PostgresSignalTransactionMixin
 from stabilize.persistence.postgres.transaction_slots import PostgresSlotTransactionMixin
 from stabilize.persistence.store import StoreTransaction
@@ -26,9 +30,9 @@ if TYPE_CHECKING:
     from stabilize.queue.messages import Message
 
 
-logger = logging.getLogger(__name__)
+__all__ = ["ADMISSION_LOCK_CLASS", "PostgresTransaction"]
 
-ADMISSION_LOCK_CLASS = 0x5354424C
+logger = logging.getLogger(__name__)
 
 _MARK_SQL = """
     INSERT INTO processed_messages (
@@ -57,7 +61,9 @@ _MARK_AND_ACK_SQL = """
 """
 
 
-class PostgresTransaction(PostgresSignalTransactionMixin, PostgresSlotTransactionMixin, StoreTransaction):
+class PostgresTransaction(
+    PostgresAdmissionTransactionMixin, PostgresSignalTransactionMixin, PostgresSlotTransactionMixin, StoreTransaction
+):
     """Atomic transaction spanning store and queue operations for PostgreSQL.
 
     This transaction ensures true database-level atomicity for all operations.
@@ -109,7 +115,9 @@ class PostgresTransaction(PostgresSignalTransactionMixin, PostgresSlotTransactio
         if self._acked is not None:
             record_acked(self._acked[0])
             if not self._acked[1]:
-                logger.warning("ack(%s): the lease was taken by another worker; not deleted", self._acked[0])
+                logger.warning(
+                    "ack(%s): a jump or restart removed the message, or another delivery took it", self._acked[0]
+                )
         commit_captured(self._written_tasks)
         self._written_tasks = []
         announce = getattr(self._queue, "announce_ready", None)
@@ -419,61 +427,6 @@ class PostgresTransaction(PostgresSignalTransactionMixin, PostgresSlotTransactio
             )
             row = cur.fetchone()
         return bool(row["taken"]) if row else False
-
-    def lock_admission(self, key: str) -> None:
-        with self._conn.cursor() as cur:
-            cur.execute("SET LOCAL lock_timeout = '30s'")
-            if self._tenant:
-                cur.execute(
-                    "SELECT pg_advisory_xact_lock(hashtextextended(%(key)s, 0))",
-                    {"key": f"admission\x1f{self._tenant}\x1f{key}"},
-                )
-            else:
-                cur.execute(
-                    "SELECT pg_advisory_xact_lock(%(class_id)s, hashtext(%(key)s))",
-                    {"class_id": ADMISSION_LOCK_CLASS, "key": key},
-                )
-
-    def count_running(self, pipeline_config_id: str) -> int:
-        with self._conn.cursor() as cur:
-            cur.execute(
-                "SELECT COUNT(*) AS n FROM pipeline_executions "
-                "WHERE pipeline_config_id = %(c)s AND status = 'RUNNING' AND stabilize_tenant = %(tenant)s",
-                {"c": pipeline_config_id, "tenant": self._tenant},
-            )
-            row = cur.fetchone()
-        return int(row["n"] if isinstance(row, dict) else row[0])
-
-    def buffered_ids(self, pipeline_config_id: str, queue_table: str | None = None) -> list[str]:
-        scope = ""
-        params: dict[str, Any] = {"c": pipeline_config_id, "tenant": self._tenant}
-        if queue_table is not None:
-            scope = " AND (queue_table = %(queue_table)s OR (%(own_default)s AND queue_table IS NULL))"
-            params["queue_table"] = queue_table
-            params["own_default"] = queue_table == "queue_messages"
-        with self._conn.cursor() as cur:
-            cur.execute(
-                "SELECT id FROM pipeline_executions "
-                "WHERE pipeline_config_id = %(c)s AND status = 'BUFFERED' "
-                f"AND stabilize_tenant = %(tenant)s{scope} ORDER BY id",
-                params,
-            )
-            rows = cur.fetchall()
-        return [r["id"] if isinstance(r, dict) else r[0] for r in rows]
-
-    def workflow_status(self, workflow_id: str) -> tuple[str | None, bool]:
-        with self._conn.cursor() as cur:
-            cur.execute(
-                "SELECT status, is_canceled FROM pipeline_executions "
-                "WHERE id = %(id)s AND stabilize_tenant = %(tenant)s",
-                {"id": workflow_id, "tenant": self._tenant},
-            )
-            row = cur.fetchone()
-        if row is None:
-            return None, False
-        if isinstance(row, dict):
-            return str(row["status"]), bool(row["is_canceled"])
-        return str(row[0]), bool(row[1])
 
     def paused_stage_ids(self, workflow_id: str) -> list[str]:
         with self._conn.cursor() as cur:

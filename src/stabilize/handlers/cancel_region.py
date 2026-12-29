@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from stabilize.dag.concurrency import cancel_claim
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.queue.messages import CancelRegion, CancelStage
 
@@ -84,6 +85,7 @@ class CancelRegionHandler(StabilizeHandler[CancelRegion]):
                         execution_id=message.execution_id,
                     )
                 for stage in stages_to_cancel:
+                    txn.acquire_claim(message.execution_id, cancel_claim(stage.id), stage.id)
                     txn.push_message(
                         CancelStage(
                             execution_type=message.execution_type,

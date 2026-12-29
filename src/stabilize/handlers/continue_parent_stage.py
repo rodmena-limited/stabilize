@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from stabilize.dag.multi_merge import is_open
 from stabilize.dag.startable import by_ref_id, fires_again
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.live_children import cancel_messages
@@ -38,9 +39,9 @@ _ACTIVE = frozenset({WorkflowStatus.RUNNING, WorkflowStatus.PAUSED, WorkflowStat
 
 
 def _unsettled(children: list[StageExecution]) -> bool:
-    """Whether a child is active, or is a multi-merge stage whose next firing is queued."""
+    """Whether a child is active, or is a multi-merge stage that can still fire."""
     known = by_ref_id(children)
-    return any(child.status in _ACTIVE or fires_again(child, known) for child in children)
+    return any(child.status in _ACTIVE or is_open(child) or fires_again(child, known) for child in children)
 
 
 class ContinueParentStageHandler(StabilizeHandler[ContinueParentStage]):

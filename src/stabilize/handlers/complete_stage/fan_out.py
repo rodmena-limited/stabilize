@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING, Any
 
-from stabilize.dag.readiness import PRUNED_FROM
+from stabilize.errors import ConcurrencyError
+from stabilize.handlers.complete_stage.following import Following, start_following, what_follows
 from stabilize.handlers.live_children import cancel_messages
+from stabilize.handlers.multi_merge import next_firing, stays_open
 from stabilize.models.status import WorkflowStatus
-from stabilize.queue.messages import CompleteStage, CompleteWorkflow, ContinueParentStage, StartStage
+from stabilize.queue.messages import CompleteStage, CompleteWorkflow
+from stabilize.stages.dynamic_instance import INSTANCE_COUNT
+from stabilize.stages.runtime_instances import add_counted_instances
 
 if TYPE_CHECKING:
     from stabilize.models.stage import StageExecution
-
-logger = logging.getLogger(__name__)
 
 
 def _any(handler: object) -> Any:
@@ -32,8 +33,15 @@ class CompleteStageFanOutMixin:
 
     def _fan_out_once(self, stage: StageExecution, status: WorkflowStatus, message: CompleteStage) -> None:
         handler = _any(self)
-        with handler.repository.transaction(handler.queue) as txn:
-            self._fan_out_in(txn, stage, status, message)
+        counted = stage.context.get(INSTANCE_COUNT)
+        try:
+            with handler.repository.transaction(handler.queue) as txn:
+                self._fan_out_in(txn, stage, status, message)
+        except ConcurrencyError:
+            stage.context.pop(INSTANCE_COUNT, None)
+            if counted is not None:
+                stage.context[INSTANCE_COUNT] = counted
+            raise
 
     def _halt_in(self, txn: Any, stage: StageExecution, status: WorkflowStatus, message: CompleteStage) -> None:
         """A halted stage: store it, mark the delivery, cancel its children and complete the workflow or the parent."""
@@ -60,92 +68,23 @@ class CompleteStageFanOutMixin:
             )
 
     def _fan_out_in(self, txn: Any, stage: StageExecution, status: WorkflowStatus, message: CompleteStage) -> None:
-        """Store the completed stage, mark the delivery and start what follows, inside *txn*."""
+        """Store the completed stage, mark the delivery and start what follows, inside *txn*.
+
+        Behind a multi-merge stage that can run again nothing starts yet. It gets a StartStage of its own, which
+        reads the upstreams after this commit.
+        """
         handler = _any(self)
-        execution = stage.execution
-        downstream_stages = handler.repository.get_downstream_stages(execution.id, stage.ref_id)
-        phase = stage.synthetic_stage_owner
-
-        activated_downstreams, skipped_downstreams = handler._apply_split_logic(stage, downstream_stages)
-
-        if True:
-            txn.store_stage(stage)
-            handler.record_stage_end(stage)
-            handler._update_join_tracking(stage, activated_downstreams, txn)
-
-            if message.message_id:
-                txn.mark_message_processed(
-                    message_id=message.message_id,
-                    handler_type="CompleteStage",
-                    execution_id=message.execution_id,
-                )
-
-            if status == WorkflowStatus.FAILED_CONTINUE:
-                for cancel in cancel_messages(stage, message):
-                    txn.push_message(cancel)
-
-            if handler._rearm_multi_merge(stage, execution, txn):
-                return
-
-            logger.debug(
-                "CompleteStage decision for %s: down=%d (act=%d, skip=%d), phase=%s, parent=%s",
-                stage.name,
-                len(downstream_stages),
-                len(activated_downstreams),
-                len(skipped_downstreams),
-                phase,
-                stage.parent_stage_id,
-            )
-            if activated_downstreams or skipped_downstreams:
-                for downstream in activated_downstreams:
-                    txn.push_message(
-                        StartStage(
-                            execution_type=execution.type.value,
-                            execution_id=execution.id,
-                            stage_id=downstream.id,
-                        )
-                    )
-                for downstream in skipped_downstreams:
-                    dead_edges = set(downstream.context.get(PRUNED_FROM) or ())
-                    dead_edges.add(stage.ref_id)
-                    downstream.context[PRUNED_FROM] = sorted(dead_edges)
-                    txn.store_stage(downstream)
-                    txn.push_message(
-                        StartStage(
-                            execution_type=execution.type.value,
-                            execution_id=execution.id,
-                            stage_id=downstream.id,
-                        )
-                    )
-            elif downstream_stages and not skipped_downstreams:
-                for downstream in downstream_stages:
-                    txn.push_message(
-                        StartStage(
-                            execution_type=execution.type.value,
-                            execution_id=execution.id,
-                            stage_id=downstream.id,
-                        )
-                    )
-            elif not downstream_stages and phase is not None:
-                parent_id = stage.parent_stage_id
-                logger.info(
-                    "Pushing ContinueParentStage for parent %s from child %s",
-                    parent_id,
-                    stage.name,
-                )
-                if parent_id:
-                    txn.push_message(
-                        ContinueParentStage(
-                            execution_type=execution.type.value,
-                            execution_id=execution.id,
-                            stage_id=parent_id,
-                            phase=phase,
-                        )
-                    )
-            elif not downstream_stages:
-                txn.push_message(
-                    CompleteWorkflow(
-                        execution_type=execution.type.value,
-                        execution_id=execution.id,
-                    )
-                )
+        more = stays_open(handler.repository, stage)
+        following = Following() if more else what_follows(handler, stage)
+        join = add_counted_instances(txn, stage, [*following.activated, *following.left_out])
+        txn.store_stage(stage)
+        handler.record_stage_end(stage)
+        handler._update_join_tracking(stage, [one for one in following.activated if one is not join], txn)
+        handler.mark_in(txn, message, "CompleteStage")
+        if status == WorkflowStatus.FAILED_CONTINUE:
+            for cancel in cancel_messages(stage, message):
+                txn.push_message(cancel)
+        if more:
+            txn.push_message(next_firing(stage))
+            return
+        start_following(txn, stage, following)

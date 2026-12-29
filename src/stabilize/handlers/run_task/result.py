@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from stabilize.errors import truncate_error
 from stabilize.handlers.suspend_wake import arm_wake, clear_wake
 from stabilize.models.failure import error_in
+from stabilize.models.stage.completion_records import record_jump
 from stabilize.models.status import WorkflowStatus
 from stabilize.queue.messages import CompleteTask, JumpToStage
 from stabilize.tasks.interface import RetryableTask
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
 
     from resilient_circuit import ExponentialDelay
 
+    from stabilize.events.recorder import EventRecorder
     from stabilize.models.stage import StageExecution
     from stabilize.models.task import TaskExecution
     from stabilize.persistence.store import StoreTransaction
@@ -38,6 +40,7 @@ def process_result(
     message: RunTask,
     txn_helper: TransactionHelper,
     get_backoff_fn: Callable[[StageExecution, TaskExecution, RunTask, int], timedelta],
+    recorder: EventRecorder | None,
 ) -> None:
     """Process a task result.
 
@@ -52,6 +55,7 @@ def process_result(
         message: The original RunTask message
         txn_helper: Transaction helper for atomic operations
         get_backoff_fn: Function to get backoff period for retries
+        recorder: The event recorder of the handler, if it has one
     """
     # Store outputs in stage (with defensive type checks for user-defined tasks)
     if result.context and isinstance(result.context, dict):
@@ -86,7 +90,7 @@ def process_result(
         _handle_success_like(stage, result, message, txn_helper)
 
     elif result.status == WorkflowStatus.SUSPENDED:
-        _handle_suspended(stage, task_model, result, message, txn_helper)
+        _handle_suspended(stage, task_model, result, message, txn_helper, recorder)
 
     elif result.status == WorkflowStatus.CANCELED:
         _handle_canceled(stage, result, message, txn_helper)
@@ -138,6 +142,7 @@ def _handle_redirect(
         raise ValueError("REDIRECT result without target_stage_ref_id")
 
     logger.info("Task %s requested jump to stage %s", task_model.name, target)
+    record_jump(stage, task_model, target, result.context or {}, result.outputs or {})
 
     # Atomic: store stage + mark processed + push JumpToStage + CompleteTask
     txn_helper.execute_atomic(
@@ -204,6 +209,7 @@ def _handle_suspended(
     result: TaskResult,
     message: RunTask,
     txn_helper: TransactionHelper,
+    recorder: EventRecorder | None,
 ) -> None:
     """The task waits for a signal (WCP-23/24).
 
@@ -264,9 +270,6 @@ def _handle_suspended(
     def record_suspension() -> None:
         if resumed:
             return
-        from stabilize.events.recorder import get_event_recorder
-
-        recorder = get_event_recorder()
         if recorder is not None:
             recorder.record_stage_suspended(stage, source_handler="RunTaskHandler")
 

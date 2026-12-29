@@ -33,6 +33,11 @@ PER_STAGE_SINGLE_TENANT = 52
 ONE_BY_ONE_PER_STAGE = 90
 
 
+@pytest.fixture(autouse=True)
+def framed_at_any_distance(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(SWITCH, "1")
+
+
 class Noop(Task):
     def execute(self, stage: StageExecution) -> TaskResult:
         return TaskResult.success()

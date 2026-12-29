@@ -47,7 +47,7 @@ class DecisionDefaults:
         """The workflow, or None while CompleteWorkflow has nothing to do for it.
 
         That is the case for a workflow that is complete or paused, and for one with a top-level
-        stage in progress and no TERMINAL one.
+        stage in progress and no halted one.
 
         Raises:
             WorkflowNotFoundError: If not found

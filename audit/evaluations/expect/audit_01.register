@@ -1,0 +1,25 @@
+CTRL-FC19|PASS|PASS|status=SUCCEEDED, max_active=1
+FC-06|FAIL|FAIL|wf2_during_pause=RUNNING
+FC-04|FAIL|PASS|wf=SUCCEEDED, join=NOT_STARTED
+FC-07|FAIL|PASS|wf=TERMINAL
+FC-08|FAIL|PASS|(expected 30)
+FC-02|FAIL|PASS|WCP-8 Multi-Merge skipped on fast upstream A
+FC-03|FAIL|PASS|d never saw firing m:B
+FC-01|FAIL|PASS|built 0 stages
+FC-09|FAIL|PASS|raised ValueError=False
+FC-10|FAIL|FAIL|expected CANCELED per WCP-29
+FC-16|FAIL|PASS|preserved top-level context: {}
+FC-20|FAIL|PASS|wf=SUCCEEDED
+FC-17|FAIL|PASS|STABILIZE_SIGNAL_BUFFER_MAX=2
+FC-12|RACE|RACE|unconsumed row(s)
+CR-01|FAIL|PASS|got 2
+CR-02|FAIL|PASS|wf=RUNNING, queue_size=0
+CR-03|FAIL|PASS|final=RUNNING
+CR-04|FAIL|PASS|final=RUNNING
+CR-05|FAIL|PASS|final=RUNNING
+CR-06|FAIL|FAIL|TransientError repeated task side effect 2 times
+OP-08b|FAIL|PASS|retained 12 live sockets
+OP-01b|FAIL|PASS|hung_over_2s=True
+OP-01c|FAIL|PASS|'status': 'acquired'
+OP-03|FAIL|PASS|is_healthy()=True (expected False)
+OP-05|FAIL|PASS|silently written to public=1

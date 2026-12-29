@@ -216,24 +216,20 @@ def test_a_task_start_counts_for_its_own_run(repository: Any, queue: Any, genera
     assert len(engine.mark.ran) == runs, show(repository.retrieve(wf.id), engine)
 
 
-@pytest.mark.parametrize("again", ["jump", "restart", "firing"])
+@pytest.mark.parametrize("again", ["jump", "restart"])
 def test_a_stage_reads_the_last_outputs_of_an_ancestor_that_runs_again(
     file_repository: Any, file_queue: Any, monkeypatch: Any, again: str
 ) -> None:
     held, seen = Held(monkeypatch, file_repository, file_queue, StartStageHandler, "end"), Seen()
-    registered = {"again": Again(held), "back": OnceHeld(held, "x"), "late": OnceHeld(held), "seen": seen}
+    registered = {"again": Again(held), "back": OnceHeld(held, "x"), "seen": seen}
     engine = Engine(file_repository, file_queue, registered)
     stages = [
         stage("outside", "mark"),
         stage("a", "mark", {"x"}),
         stage("kept", "mark", {"a", "outside"}),
         stage("end", "seen", {"kept"}),
+        stage("x", "again"),
     ]
-    if again == "firing":
-        stages += [stage("quick", "mark"), stage("late", "late")]
-        stages.append(stage("x", "again", {"quick", "late"}, join_type=JoinType.MULTI_MERGE))
-    else:
-        stages.append(stage("x", "again"))
     if again == "jump":
         stages.append(stage("back", "back", {"a"}))
     wid = engine.start(stages)

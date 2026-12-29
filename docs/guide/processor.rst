@@ -24,6 +24,15 @@ One poll claims a message for each free worker. On PostgreSQL that is one statem
 The processor holds no lock while it polls. A poll that returns after ``request_stop()`` or ``stop()``
 hands its messages back with their attempt restored.
 
+When polling fails
+------------------
+
+While the database is away each poll fails. From 0.42.0 the processor then waits longer after each failed
+poll, twice as long as before, from ``poll_frequency_ms`` up to 5 s. After an outage the first poll
+therefore comes within 5 s, and from the first poll that works the processor polls at
+``poll_frequency_ms`` again. The first failure is logged with its traceback. The next ones log one line
+each, until the error has another type or another SQLSTATE.
+
 A chain runs on one worker
 --------------------------
 
@@ -94,19 +103,19 @@ Things to know before turning it on:
 What one process can hold
 -------------------------
 
-The changes above remove waiting. They do not change much what a message costs to handle. On the
-synchronous path in tenancy mode a message is about 21 database round trips, and a profile shows most of
-a message's CPU time inside the driver. One process is therefore limited by CPU time per message, and
-more worker threads do not raise that limit.
+The changes above remove waiting. They do not change much what a message costs to handle. A one-stage
+workflow is seven messages, and :doc:`query_budget` gives its round trips. A profile shows most of a
+message's CPU time inside the driver. One process is therefore limited by CPU time per message, and more
+worker threads do not raise that limit.
 
-Measured on one CI machine with PostgreSQL 18 in tenancy mode, a backlog of 500 one-stage workflows at 8
+Measured with 0.35.0 on one CI machine with PostgreSQL 18 in tenancy mode, a backlog of 500 one-stage workflows at 8
 workers completed at 4.4 to 7.9 workflows a second in three runs with psycopg's pure-Python
 implementation, and at 15.1 in one run with its C implementation. 0.34.6 gave 4.3 to 6.2 and 10.4 on the
 same machine. Two processes on one tenant gave 8.2 to 13.5 workflows a second and four gave 11.1 to
 24.6, with the pure-Python implementation, and each task ran once. The low end of each range is a run
 on a busy machine.
 
-For more throughput, install ``stabilize[c]`` and run more processes on the tenant. Below that limit
+For more throughput, run more processes on the tenant. Below that limit
 one process keeps latency low. At 5 workflows a second the p95 from start to task was 0.09 to 0.18 s.
 
 Stopping
@@ -114,8 +123,8 @@ Stopping
 
 ``stop()`` waits for running handlers up to ``shutdown_timeout_seconds``. When the database is
 unreachable, a handler or poll waiting for a pooled connection gives up within 5 s of the stop, and a
-borrow made after the stop waits 1 s at most. With default options a ``stop()`` during an outage returns
-in about 6 s. Before 0.35.0 it took 27 to 61 s, because a borrow waits ``acquire_timeout`` (30 s) and the
+borrow made after the stop waits 1 s at most. A result that the database refused is saved again for at
+most 5 s after the stop. With default options a ``stop()`` during an outage returns in about 6 s. Before 0.35.0 it took 27 to 61 s, because a borrow waits ``acquire_timeout`` (30 s) and the
 poll held the processor lock meanwhile.
 
 Borrows on threads that are not a processor's own wait ``acquire_timeout`` as before.
@@ -138,6 +147,9 @@ They are sent as libpq ``options`` when a connection opens. A value for the same
 server default. If a new connection does not hold the value the engine asked for, the first borrow logs
 a warning that names the setting and the value found.
 
+A start or an end of a workflow with a concurrency limit takes a lock on its pipeline. That wait follows
+``lock_timeout`` too, and lasts 30 s at most. Up to 0.41.0 it was 30 s whatever ``lock_timeout`` said.
+
 ``statement_timeout`` is unset by default because a host may run long reads through the engine's pool,
 such as an event replay.
 
@@ -153,22 +165,27 @@ runs out. A supervised process can resume sooner with a worker id:
     queue = PostgresQueue(dsn, options=options)
 
 At most one live process may use a given worker id for a queue table and tenant. A supervisor's program
-slot or a systemd unit gives that. The queue records the id on each message it leases, and the pool's
-sessions carry the id and a per-process incarnation in ``application_name``.
+slot or a systemd unit gives that. The pool's sessions carry the id and a per-process incarnation in
+``application_name``, and the queue records both on each message it leases, as ``rules-1/<incarnation>`` in
+``locked_by``.
 
-When a processor with a worker id starts, it looks at ``pg_stat_activity``. If it sees its own session
-and no session of another incarnation of its id, it releases every lease held under the id.
-``processor.last_reclaim`` holds the count and the reason. If another incarnation still has a session,
-or the check cannot see its own session, nothing is released, a warning is logged, and the leases run
-out as before.
+When a processor with a worker id starts, it reads the leases that its tenant's messages hold under the id
+and looks at ``pg_stat_activity``. It releases each lease whose incarnation has no session any more. A lease
+whose incarnation still has a session is left, a warning is logged, and the lease runs out as before.
+``processor.last_reclaim`` holds the count and the reason. If the check cannot see its own session, nothing
+is released.
+
+Up to 0.41.0 a lease held the id alone, and one live process with the same id kept every lease from being
+released, also when it worked for another tenant. A lease that such a version took is still handled this way.
+A query of your own that compares ``locked_by`` with a worker id has to compare the part before the ``/``.
 
 It needs the ``locked_by`` column, which ``stabilize mg-up`` adds to ``queue_messages``. For a queue
 table of your own, run ``ALTER TABLE <table> ADD COLUMN locked_by TEXT``. A host that sets no worker id
 needs no schema change. Do not set ``application_name`` yourself on a pool with a worker id.
 
-Two processes that run with the same worker id at the same time can release each other's leases at
-start, and a released message is delivered again. Tasks must already tolerate a second delivery,
-because a lease that runs out has the same effect.
+A process that has lost all its connections while it still runs a task looks like a dead one, and its message
+is then delivered again. Tasks must already tolerate a second delivery, because a lease that runs out has the
+same effect.
 
 A shorter ``lock_duration`` also resumes work sooner. Its cost is that a database failover longer than
 the lock makes every running message visible to another worker.

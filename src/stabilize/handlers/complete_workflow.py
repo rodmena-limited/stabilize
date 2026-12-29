@@ -11,10 +11,15 @@ from typing import TYPE_CHECKING
 
 from stabilize import metrics
 from stabilize.dag.concurrency import waits_for_slot
-from stabilize.dag.milestone import held_by
-from stabilize.dag.startable import IN_PROGRESS, by_ref_id, can_go_on, fires_again
+from stabilize.dag.edges import JUMP_BYPASS
+from stabilize.dag.held import held_by
+from stabilize.dag.milestone import is_failing
+from stabilize.dag.passes import REACHED_BEFORE, is_left_behind
+from stabilize.dag.quorum import misses_quorum
+from stabilize.dag.startable import IN_PROGRESS, by_ref_id, can_go_on, closes, fires_again, start_would_act
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.deferred_choice import fail_member, lost_choices
+from stabilize.handlers.never_started import cancel_never_started
 from stabilize.models.status import CONTINUABLE_STATUSES, WorkflowStatus
 from stabilize.queue.messages import (
     CancelStage,
@@ -94,9 +99,13 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
                 logger.info("Execution %s is PAUSED; completion waits for unpause", execution.id)
                 return
 
+            if self._start_left_behind(execution, message):
+                return
+
             lost = [] if execution.is_canceled else lost_choices(execution.top_level_stages())
             for stage in lost:
                 fail_member(stage)
+            missed = self._end_missed_joins(execution)
 
             # Determine final status
             status = self._determine_final_status(execution, message)
@@ -112,25 +121,21 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
             if status != WorkflowStatus.SUCCEEDED:
                 running_stages = [s for s in execution.top_level_stages() if s.status in IN_PROGRESS]
 
-            never_started: list[StageExecution] = []
-            if status == WorkflowStatus.CANCELED and execution.is_canceled:
-                never_started = [s for s in execution.stages if s.status == WorkflowStatus.NOT_STARTED]
-
             # Save pipeline_config_id before cleanup
             pipeline_config_id = execution.pipeline_config_id
             keep_waiting_pipelines = execution.keep_waiting_pipelines
 
             # Atomic: update execution status + cancel stages + start waiting workflows
             with self.repository.transaction(self.queue) as txn:
-                for stage in never_started:
-                    self.set_stage_status(stage, WorkflowStatus.CANCELED)
-                    stage.end_time = end_time
-                    txn.store_stage(stage)
-                    self.record_stage_end(stage)
+                if status == WorkflowStatus.CANCELED and execution.is_canceled:
+                    cancel_never_started(self, txn, execution, end_time)
                 for stage in lost:
                     logger.info("Deferred choice %s failed with its member %s", stage.deferred_choice_group, stage.name)
                     txn.store_stage(stage)
                     self.record_stage_change(stage, WorkflowStatus.SKIPPED)
+                for stage in missed:
+                    txn.store_stage(stage)
+                    self.record_stage_end(stage)
 
                 # Cancel any running stages if not successful
                 for stage in running_stages:
@@ -143,7 +148,7 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
                     )
 
                 # Start waiting executions if configured
-                if pipeline_config_id:
+                if pipeline_config_id and execution.start_time is not None:
                     txn.push_message(
                         StartWaitingWorkflows(
                             pipeline_config_id=pipeline_config_id,
@@ -192,7 +197,7 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
             if task.generation or task.status not in _WITHOUT_FAILURE
         }
         try:
-            self.circuit_factory.clear_workflow_circuits(execution.id, failed)
+            self.circuit_factory.clear_workflow_circuits(execution.id, failed, execution.tenant)
         except Exception:
             logger.warning("The circuit breaker state of workflow %s was not deleted", execution.id, exc_info=True)
 
@@ -210,10 +215,11 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
 
         known = by_ref_id(stages)
         due = [s for s in stages if fires_again(s, known)]
+        closing = [s for s in stages if closes(s, stages)]
 
         # All succeeded/skipped/failed_continue -> SUCCEEDED
         if all(s in CONTINUABLE_STATUSES for s in statuses):
-            if not due:
+            if not due and not closing:
                 return WorkflowStatus.SUCCEEDED
             if execution.is_canceled:
                 return WorkflowStatus.CANCELED
@@ -222,8 +228,8 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
         if WorkflowStatus.TERMINAL in statuses:
             return WorkflowStatus.TERMINAL
 
-        if due and not execution.is_canceled:
-            self._fire_again(due, message)
+        if (due or closing) and not execution.is_canceled:
+            self._fire_again([*due, *closing], message)
             return None
 
         goes_on = can_go_on(stages)
@@ -283,8 +289,46 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
         self.push_marked(message, "CompleteWorkflow", (new_message, self.retry_delay))
         return None
 
+    def _end_missed_joins(self, execution: Workflow) -> list[StageExecution]:
+        """End each N-of-M join that a branch has reached and that too few others can still reach as TERMINAL."""
+        stages = execution.top_level_stages()
+        if execution.is_canceled or is_failing(stages):
+            return []
+        missed = [stage for stage in stages if misses_quorum(stage, stages)]
+        for stage in missed:
+            logger.warning("N-of-M join %s cannot reach its threshold of %d", stage.name, stage.join_threshold)
+            self.set_stage_status(stage, WorkflowStatus.TERMINAL)
+            stage.end_time = self.current_time_millis()
+            reason = f"N-of-M join: too few branches are left to reach the threshold of {stage.join_threshold}"
+            stage.context["exception"] = {"details": {"error": reason}}
+        return missed
+
+    def _start_left_behind(self, execution: Workflow, message: CompleteWorkflow) -> bool:
+        """Start each join that a jump has reset and that no branch can reach again, on those that reached it before."""
+        stages = execution.top_level_stages()
+        if execution.is_canceled or is_failing(stages):
+            return False
+        left = [stage for stage in stages if is_left_behind(stage, stages)]
+        if not left:
+            return False
+        known = by_ref_id(stages)
+        with self.repository.transaction(self.queue) as txn:
+            for stage in left:
+                logger.info("No branch can reach %s again after the jump; it starts on the earlier ones", stage.name)
+                stage.context.pop(REACHED_BEFORE)
+                if not start_would_act(stage, known):
+                    stage.context[JUMP_BYPASS] = True
+                txn.store_stage(stage)
+                txn.push_message(
+                    StartStage(
+                        execution_type=message.execution_type, execution_id=message.execution_id, stage_id=stage.id
+                    )
+                )
+            self.mark_in(txn, message, "CompleteWorkflow")
+        return True
+
     def _fire_again(self, due: list[StageExecution], message: CompleteWorkflow) -> None:
-        """Start each completed multi-merge stage that has an upstream it has not fired for."""
+        """Send StartStage to each multi-merge stage that can fire again, or whose followers are due."""
         starts = [
             StartStage(execution_type=message.execution_type, execution_id=message.execution_id, stage_id=stage.id)
             for stage in due

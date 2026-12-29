@@ -75,39 +75,6 @@ class SqliteTransactionOps:
             self._conn.execute("BEGIN IMMEDIATE")
         return True
 
-    def lock_admission(self, key: str) -> None:
-        if self._conn.in_transaction:
-            raise RuntimeError("lock_admission must be the first statement of its transaction")
-        self._conn.execute("BEGIN IMMEDIATE")
-
-    def count_running(self, pipeline_config_id: str) -> int:
-        row = self._conn.execute(
-            "SELECT COUNT(*) FROM pipeline_executions "
-            "WHERE pipeline_config_id = ? AND status = 'RUNNING' AND stabilize_tenant = ?",
-            (pipeline_config_id, self._tenant),
-        ).fetchone()
-        return int(row[0])
-
-    def buffered_ids(self, pipeline_config_id: str, queue_table: str | None = None) -> list[str]:
-        scope = ""
-        params: list[Any] = [pipeline_config_id, self._tenant]
-        if queue_table is not None:
-            scope = " AND (queue_table = ? OR (? = 1 AND queue_table IS NULL))"
-            params.extend([queue_table, 1 if queue_table == "queue_messages" else 0])
-        rows = self._conn.execute(
-            "SELECT id FROM pipeline_executions "
-            f"WHERE pipeline_config_id = ? AND status = 'BUFFERED' AND stabilize_tenant = ?{scope} ORDER BY id",
-            params,
-        ).fetchall()
-        return [r[0] for r in rows]
-
-    def workflow_status(self, workflow_id: str) -> tuple[str | None, bool]:
-        row = self._conn.execute(
-            "SELECT status, is_canceled FROM pipeline_executions WHERE id = ? AND stabilize_tenant = ?",
-            (workflow_id, self._tenant),
-        ).fetchone()
-        return (None, False) if row is None else (str(row[0]), bool(row[1]))
-
     def paused_stage_ids(self, workflow_id: str) -> list[str]:
         rows = self._conn.execute(
             "SELECT id FROM stage_executions "
@@ -117,6 +84,8 @@ class SqliteTransactionOps:
         return [str(r[0]) for r in rows]
 
     def lock_stage(self, stage_id: str) -> str | None:
+        if not self._conn.in_transaction:
+            self._conn.execute("BEGIN IMMEDIATE")
         row = self._conn.execute(
             "SELECT status FROM stage_executions WHERE id = ? AND stabilize_tenant = ?", (stage_id, self._tenant)
         ).fetchone()
@@ -161,6 +130,14 @@ class SqliteTransactionOps:
             user=user,
             persistent=persistent,
         )
+
+    def pending_signal_count(self, execution_id: str, stage_ref_id: str) -> int:
+        row = self._conn.execute(
+            "SELECT COUNT(*) FROM workflow_signals WHERE execution_id = :e AND stage_ref_id = :s AND consumed = 0 "
+            "AND stabilize_tenant = :tenant",
+            {"e": execution_id, "s": stage_ref_id, "tenant": self._tenant},
+        ).fetchone()
+        return int(row[0])
 
     def discard_signals(self, execution_id: str, stage_ref_id: str) -> int:
         cursor = self._conn.execute(

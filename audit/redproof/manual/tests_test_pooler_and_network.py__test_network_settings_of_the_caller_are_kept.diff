@@ -1,0 +1,10 @@
+test-id: tests/test_pooler_and_network.py::test_network_settings_of_the_caller_are_kept
+--- a/src/stabilize/persistence/network_options.py
++++ b/src/stabilize/persistence/network_options.py
+@@ -28,5 +28,5 @@
+     return {
+         name: value
+         for name, value in NETWORK_DEFAULTS.items()
+-        if name not in connect_kwargs and name not in own and not os.environ.get(_ENVIRONMENT.get(name, ""))
++        if name not in connect_kwargs and not os.environ.get(_ENVIRONMENT.get(name, ""))
+     }

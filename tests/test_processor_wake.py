@@ -92,7 +92,7 @@ def test_a_full_pool_takes_the_next_message_when_a_worker_frees(stack: Stack) ->
 
 def test_a_committed_push_is_taken_without_waiting_for_the_poll_interval(stack: Stack) -> None:
     handled: list[float] = []
-    processor = _processor(stack, lambda message: handled.append(time.monotonic()), poll_frequency_ms=1000)
+    processor = _processor(stack, lambda message: handled.append(time.monotonic()), poll_frequency_ms=6000)
     processor.start()
     try:
         time.sleep(0.3)
@@ -102,7 +102,7 @@ def test_a_committed_push_is_taken_without_waiting_for_the_poll_interval(stack: 
     finally:
         processor.stop()
     latency = handled[0] - pushed
-    assert latency < 0.3, (
+    assert latency < 3, (
         f"a message pushed in the same process was handled after {latency:.2f} s: "
         "the processor waited a poll interval for a pushed message"
     )

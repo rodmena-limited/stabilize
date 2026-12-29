@@ -7,6 +7,7 @@ STARVED holds each borrow that timed out, with the sites that held the pool's co
 from __future__ import annotations
 
 import os
+import re
 import sys
 import threading
 import traceback
@@ -109,7 +110,7 @@ def _shrink_pools(size: int, wait: float) -> None:
 def _enforced() -> bool:
     import stabilize
 
-    version = tuple(int(part) for part in stabilize.__version__.split(".")[:3])
+    version = tuple(int(part) for part in re.findall(r"\d+", stabilize.__version__)[:3])
     return version >= ENFORCED_FROM and not os.environ.get(RECORD_DIR_ENV)
 
 

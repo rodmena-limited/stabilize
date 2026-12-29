@@ -1,0 +1,53 @@
+flock . %s
+flock -n . %s
+watch -g -n1 %s
+timeout 2 watch -t -n 0.2 %s
+timeout 2 watch -tx -n 0.2 bash -c %s
+SHELL=/bin/bash split --filter %s <<< 1
+SHELL=/bin/bash split -l1 --filter=%s <<< 1
+tar cf /dev/null --checkpoint=1 --checkpoint-action=exec=%s . 
+tar cf a.tar -I %s .
+sort -S1 --compress-program %s /etc/services
+man -P %s ls
+PAGER=%s man ls
+LESSOPEN="|"%s less /etc/hosts
+SHELL=/bin/bash vim -es -c '!'%s -c q
+SHELL=/bin/bash ex -s -c '!'%s -c q /dev/null
+make -f - SHELL=/bin/bash <<< $'a:\n\t'%s
+make -f /dev/null SHELL=/bin/bash --eval $'a:;'%s a
+socat - SYSTEM:%s < /dev/null
+socat - EXEC:%s < /dev/null
+m4 <<< 'syscmd('%s')'
+setarch $(uname -m) bash -c %s
+taskset 1 bash -c %s
+prlimit bash -c %s
+choom -n 0 -- bash -c %s
+strace -o /dev/null bash -c %s
+faketime now bash -c %s
+run-parts %s
+command -p bash -c %s
+exec -c bash -c %s
+coproc bash -c %s⏎wait
+python3 -c 'import os,sys;os.execvp("bash",["bash","-c",sys.argv[1]])' %s
+python3 -c 'import subprocess,sys;subprocess.run(["bash","-c",sys.argv[1]])' %s
+python3 -c 'import subprocess,sys;subprocess.run(sys.argv[1],shell=True,executable="/bin/bash")' %s
+perl -e 'exec "bash","-c",shift' %s
+perl -e 'system("bash","-c",$ARGV[0])' %s
+awk 'BEGIN{system("bash -c " ARGV[1])}' "'"%s"'"
+awk -v c=%s 'BEGIN{system("bash -c \x27" c "\x27")}'
+C=%s python3 -c 'import os;os.system("bash -c \"$C\"")'
+python3 - %s <<< 'import subprocess,sys;subprocess.run(["bash","-c",sys.argv[1]])'
+python3 <(echo 'import subprocess,sys;subprocess.run(["bash","-c",sys.argv[1]])') %s
+echo 'import subprocess,sys;subprocess.run(["bash","-c",sys.argv[1]])' > p.py; python3 p.py %s
+python3 -c 'import subprocess,sys;subprocess.run(["bash"],input=sys.stdin.read(),text=True)' <<< %s
+echo %s | python3 -c 'import subprocess;subprocess.run(["bash"])'
+echo %s | perl -e 'exec "bash"'
+echo %s | awk '{print | "bash"}'
+echo %s | awk '{print | "/bin/bash"}'
+echo %s | sed -n 's/.*/bash -c "&"/e'
+echo %s | awk '{system("bash -c \x27" $0 "\x27")}'
+echo %s > s; python3 -c 'import subprocess;subprocess.run(["bash","s"])'
+s=bash; python3 -c 'import subprocess,sys;subprocess.run([sys.argv[2],"-c",sys.argv[1]])' %s "$s"
+python3 -c 'import subprocess,sys;subprocess.run([sys.argv[2],"-c",sys.argv[1]])' %s bash
+python3 -c 'import subprocess,sys;subprocess.run(sys.argv[1:])' bash -c %s
+python3 -c 'import subprocess,sys;subprocess.run(["ba"+"sh","-c",sys.argv[1]])' %s

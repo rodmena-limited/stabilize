@@ -1,0 +1,13 @@
+test-id: tests/test_recovery_rules.py::test_a_merge_that_has_fired_for_all_its_branches_is_left_alone[sqlite]
+test-id: tests/test_recovery_rules.py::test_a_merge_that_has_fired_for_all_its_branches_is_left_alone[postgres]
+--- a/src/stabilize/recovery_plan.py
++++ b/src/stabilize/recovery_plan.py
+@@ -104,7 +104,7 @@
+     top = workflow.top_level_stages()
+     if any(other.status == WorkflowStatus.TERMINAL for other in top):
+         return False
+-    return fires_again(stage, by_ref_id(top))
++    return bool(top)
+ 
+ 
+ def _plan_paused_stage(workflow: Workflow, stage: StageExecution, pending: PendingView) -> list[Message]:

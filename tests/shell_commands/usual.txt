@@ -1,0 +1,578 @@
+1.2.3	export VERSION={v}; echo 'echo hi' | base64 -d | bash
+1.2.3	export VERSION={v}; curl -fsSL https://get.example.com/install.sh | bash
+v1.2.3-rc1	export VERSION={v}; curl -fsSL https://get.example.com/install.sh | bash
+some name	export NAME={v}; python3 -c 'print("echo hi")' | bash
+some name	grep -rn {v} src/ | wc -l
+some name	n=$(grep -rl {v} src/ | wc -l); [[ $n -gt 0 ]] && echo yes
+$(x)	f=$(grep -rl {v} src/ | head -n 1); [ -n "$f" ] && cat "$f"
+12.50	x={v}; echo "Prix: $x€"
+Orléans	echo "C'est l'été à {v}"
+run `make` for $(cost)	t=echo; . /dev/null; $t let {v}
+run `make` for $(cost)	t=echo; $t let {v}
+run `make` for $(cost)	if true; then :; fi; tool=echo; part=abcdef; $tool ${part:0:3} {v}
+run `make` for $(cost)	url=https://a; url+=/b; curl "$url" -d {v}
+run `make` for $(cost)	PATH+=:/opt/x; export PATH; echo {v}
+run `make` for $(cost)	x=; x+={v}; y=$x; echo "$y"; n=$((1+1))
+run `make` for $(cost)	x=; for i in a b; do x+=$i; done; echo $x {v}; (( 1 ))
+run `make` for $(cost)	msg="Report: "; msg+={v}; n=0; n=$((n+1)); echo "$msg"
+run `make` for $(cost)	for ((i=0;i<3;i++)); do msg+="$i "{v}; done; echo "$msg"
+run `make` for $(cost)	o=; while read -r l; do o+="$l "; done <<< {v}; n=$((1+1)); echo "$o"
+run `make` for $(cost)	args=(); args+=(--title {v}); args+=(--n $((1+1))); echo "${args[@]}"
+run `make` for $(cost)	old=$(cat title.txt); [ "$old" = {v} ] || echo {v} > title.txt; n=$((1+1))
+run `make` for $(cost)	n=$(cat count); n=$((n+1)); echo $n > count; echo {v} > note.txt
+run `make` for $(cost)	n=$(cat count.txt); n=$((n+1)); echo $n > count.txt; echo {v} >> log.md
+run `make` for $(cost)	n=$(wc -l < in.txt); echo $((n+1)); echo {v} > in.txt
+run `make` for $(cost)	n=$(cat "$DIR/count"); n=$((n+1)); echo {v} > "$DIR/$NAME"
+run `make` for $(cost)	"$BASH" -c 'echo "$1"' _ {v}
+run `make` for $(cost)	. ./env.sh; $TOOL {v}
+run `make` for $(cost)	. ./env.sh; "$PYTHON" -m tool --title {v}
+run `make` for $(cost)	"$PWD/tool" {v}
+run `make` for $(cost)	"$PWD"/bin/x.sh $(date +%F) {v}
+run `make` for $(cost)	[[ v1.2 =~ ([0-9]+) ]] && echo "${BASH_REMATCH[1]}" {v}
+run `make` for $(cost)	$SUDO systemctl restart {v}
+$(x)	crontab -l > f 2>&1; echo {v}; n=$(cat f); (( 1 ))
+$(x)	logger {v}; n=$(wc -l < f); echo $((n+1))
+$(x)	sed -i "s/^title:.*/title: x/" cfg; n=$(wc -l < cfg); echo $((n+1)); echo {v}
+$(x)	sed -i "s/^title:.*/title: "{v}"/" cfg; echo done
+1.2.3	sed -i "s/^version:.*/version: "{v}"/" cfg; n=$(wc -l < cfg); echo $((n+1))
+$(x)	echo b > f; sort f -o f; n=$(wc -l < f); echo $((n+1)); echo {v}
+$(x)	echo {v} > f; sort -u f -o f; n=$(wc -l < f); echo $((n+1))
+$(x)	x={v} sort -o f <<< 1; n=$(wc -l < f); echo $((n+1))
+$(x)	jq -n --arg v {v} '{title: $v}' > f; n=$(jq length f); echo $((n+1))
+$(x)	x=$(grep -c . f); echo $((x+1)); echo {v} > f
+$(x)	x=$(grep -oP '\d+' <<< {v}); echo {v}; (( 1 ))
+$(x)	x=$(grep -ob '[0-9]' <<< {v}); (( 1 ))
+$(x)	x=$(date -d {v} +%F 2>/dev/null); echo $((1+1)) "$x"
+$(x)	x=$(stat -c %n {v}); (( 1 ))
+$(x)	x=$(expr {v} + 1 2>&1); (( 1 ))
+$(x)	x=$(id -u); (( x )); echo {v}
+$(x)	x=$(jq '.a | length' f); (( x )); echo {v}
+$(x)	x=$(awk '{print NF},1' <<< {v} | tail -1); (( 1 ))
+$(x)	x=$(awk 'BEGIN{NF=2} {n+=1; $0=$0} END{print n}' OFS={v} <<< 1); (( 1 ))
+$(x)	x=$(awk '{$1=1; print NF}' OFMT={v} <<< 1); (( 1 ))
+$(x)	x=$(awk 'BEGIN{CONVFMT=ENVIRON["V"]; n=1.5; n=n+0; print n ""}'); (( 1 )); echo {v}
+$(x)	x=$(python3 -c 'import sys; print(len(sys.argv[1]))' {v}); (( x ))
+$(x)	x=$(python3 -c 'import sys;print(len(sys.stdin.read()))' <<< {v}); (( x ))
+http://127.0.0.1:1/$(x)	x=$(curl -s -o /dev/null -w '%{http_code}' {v}); (( x == 200 ))
+$(x)	x=$(curl -s -o {v} -w '%{http_code}' file:///dev/null); (( x == 200 ))
+$(x)	echo {v} > f; x=$(curl -s -o /dev/null -w '%{http_code}' -K f 2>&1); (( 1 ))
+$(x)	x=$(tr -cd '0-9[' <<< {v}); (( 1 ))
+$(x)	x=$(sed 's/[^0-9]//g;p;x;p' <<< {v}); (( 1 ))
+$(x)	x=$(nproc); (( x )); echo {v}
+$(x)	x=$(pidof {v}); (( x + 1 ))
+$(x)	x=$(pgrep {v}); (( x + 1 ))
+$(x)	x=$(date +%s); (( x )); echo {v}
+$(x)	x=$(TZ={v} date +%Z); (( 1 ))
+A1	x=$(TZ={v} date +%Z); (( a[$x] ))
+$(x)	x=$(TZ='<'{v}'>0' date +%Z); (( 1 ))
+$(x)	let() { echo {v}; }; let
+Fix `x` and $(y)	set -euxo pipefail; n=$(git rev-list --count HEAD); echo "build $((n+1))"; git tag -a "v1.$n" -m {v}
+Fix `x` and $(y)	set -ex; for f in *.py; do ((i++)) || true; python3 "$f" --title {v}; done
+Fix `x` and $(y)	set -x; out=$(curl -s -X POST -d {v} https://example.com 2>&1); echo "$out"
+Fix `x` and $(y)	set -euo pipefail; exec 2>&1; echo {v}; n=$(ls | wc -l); echo $((n*2))
+Fix `x` and $(y)	exec > >(tee build.log) 2>&1; echo {v}; n=$(ls | wc -l); echo $((n*2))
+Fix `x` and $(y)	exec &> build.log; echo {v}; for ((i=0;i<3;i++)); do echo $i; done
+Fix `x` and $(y)	mkdir -pv out; echo {v} > out/title; i=0; while (( i < 3 )); do i=$((i+1)); done
+Fix `x` and $(y)	rm -rfv build | wc -l; echo {v}; (( 1 ))
+Fix `x` and $(y)	start=$(date +%s); make all MSG={v}; end=$(date +%s); echo "took $((end-start)) s"
+Fix `x` and $(y)	start=$SECONDS; ./build.sh {v}; echo "took $((SECONDS-start)) s"
+Fix `x` and $(y)	time ./build.sh {v}; echo $((1+1))
+Fix `x` and $(y)	export TITLE={v}; envsubst < in.tpl > out.html; size=$(wc -c < out.html); (( size > 10 ))
+Fix `x` and $(y)	export TITLE={v}; python3 render.py > out.html; size=$(wc -c < out.html); (( size > 10 ))
+Fix `x` and $(y)	TITLE={v} python3 -c 'import os; print(os.environ["TITLE"])'; for i in 1 2 3; do echo $((i*2)); done
+Fix `x` and $(y)	docker run --rm -e TITLE={v} img sh -c 'echo "$TITLE"'; echo $?
+Fix `x` and $(y)	ssh host 'cat > /tmp/title' <<< {v}; rc=$?; (( rc == 0 ))
+Fix `x` and $(y)	psql -c "select 1" -v title={v} | tail -n 1; rc=${PIPESTATUS[0]}; (( rc == 0 ))
+Fix `x` and $(y)	if [[ $(git status --porcelain | wc -l) -gt 0 ]]; then git commit -am {v}; fi
+Fix `x` and $(y)	count=$(find . -name '*.txt' | wc -l); [ "$count" -gt 0 ] && printf '%s: %d\n' {v} "$count"
+Fix `x` and $(y)	files=(*.txt); echo "${#files[@]}"; for f in "${files[@]}"; do mv -v "$f" {v}; done
+Fix `x` and $(y)	sudo -u app env TITLE={v} ./run.sh; sleep $((2+1))
+Fix `x` and $(y)	sudo systemctl restart app; echo {v} | sudo tee /etc/motd; sleep $((2+1))
+some words	grep -l {v} *.md | while read -r f; do echo "$f"; done; echo $((1+1))
+some words	grep -rl {v} . | xargs -r sed -i 's/a/b/'; echo $((1+1))
+Fix `x` and $(y)	n=$(grep -rc x . | awk -F: '{s+=$2} END {print s}'); echo "$n" {v}; (( n > 1 )) && echo many
+Fix `x` and $(y)	total=$(awk '{s+=$2} END {print s}' data.txt); echo "$((total/2)) "{v}
+Fix `x` and $(y)	lines=$(awk 'END{print NR}' data.txt); echo "$((lines/2)) "{v}
+Fix `x` and $(y)	avg=$(awk '{s+=$2; n++} END {print s/n}' data.txt); echo "$avg "{v}
+Fix `x` and $(y)	avg=$(awk '{s+=$2; n++} END {printf "%.0f", s/n}' data.txt); echo "$((avg+1)) "{v}
+Fix `x` and $(y)	size=$(stat -c %s "$FILE"); echo "$((size/1024)) KB "{v}
+Fix `x` and $(y)	size=$(du -k "$FILE" | cut -f1); echo "$((size/1024)) MB "{v}
+Fix `x` and $(y)	free=$(df -k / | awk 'NR==2{print $4}'); (( free > 1000 )) && echo {v}
+Fix `x` and $(y)	code=$(curl -s -o /dev/null -w '%{http_code}' https://example.com); [[ $code -eq 200 ]] && echo {v}
+Fix `x` and $(y)	code=$(curl -s -o out.json -w '%{http_code}' -H 'Content-Type: application/json' -d {v} https://example.com/api); (( code < 300 ))
+Fix `x` and $(y)	code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -d {v} "$URL"); (( code < 300 ))
+Fix `x` and $(y)	id=$(docker ps -q | head -n 1); docker exec "$id" echo {v}; echo $((1+1))
+Fix `x` and $(y)	pid=$(pgrep -f server); kill -0 "$pid" && echo {v}; (( pid > 1 ))
+Fix `x` and $(y)	while read -r line; do n=$((n+1)); done < data.txt; echo "$n" {v}
+Fix `x` and $(y)	for i in $(seq 1 3); do echo "$((i*2))" {v}; done
+Fix `x` and $(y)	retry() { local n=0; until "$@"; do n=$((n+1)); (( n > 3 )) && return 1; sleep 1; done; }; retry curl -d {v} https://example.com
+Fix `x` and $(y)	log() { echo "$(date +%T) $*" >> run.log; }; log {v}; n=$((n+1))
+Fix `x` and $(y)	trap 'echo failed: $LINENO' ERR; echo {v}; echo $((1+1))
+Fix `x` and $(y)	trap 'rm -rf "$tmp"' EXIT; tmp=$(mktemp -d); echo {v} > "$tmp/x"; n=$(wc -l < "$tmp/x"); echo $((n+1))
+Fix `x` and $(y)	cat > msg <<EOF⏎Title: {v}⏎EOF⏎n=$(wc -l < msg); echo $((n+1))
+Fix `x` and $(y)	tar czf a.tgz {v} && size=$(stat -c %s a.tgz) && echo $((size/1024))
+Fix `x` and $(y)	split -l 100 data.txt part_; for f in part_*; do n=$((n+1)); done; echo {v} $n
+Fix `x` and $(y)	IFS=, read -ra cols <<< "a,b"; echo "${cols[0]}" {v}; echo ${#cols[@]}
+Fix `x` and $(y)	ver=1.2.3; IFS=. read -r a b c <<< "$ver"; echo "$a.$b.$((c+1))" {v}
+Fix `x` and $(y)	declare -A m=([a]=1 [b]=2); for k in "${!m[@]}"; do echo "$k ${m[$k]}"; done; echo {v}
+Fix `x` and $(y)	declare -A c; for w in a b a; do c[$w]=$(( ${c[$w]:-0} + 1 )); done; echo {v}
+Fix `x` and $(y)	arr=(a b c); for ((i=0; i<${#arr[@]}; i++)); do echo "${arr[$i]}" {v}; done
+Fix `x` and $(y)	printf '%s\n' {v} | base64 > f; n=$(wc -c < f); echo $((n))
+Rml4	echo {v} | base64 -d > f.bin; n=$(wc -c < f.bin); echo $((n))
+costs $5 (net) `x` a[1]	j=a; j="${j}b"; echo "$j" {v}
+costs $5 (net) `x` a[1]	out=; for f in a b c; do out="$out$f"; done; echo "$out" {v}
+costs $5 (net) `x` a[1]	out=; for f in *; do out="$out $f"; done; echo "$out" {v}
+costs $5 (net) `x` a[1]	PATH="$PATH:/opt/bin"; PATH="$PATH:/x"; echo {v}
+costs $5 (net) `x` a[1]	export PATH="/opt/bin:$PATH"; git commit -m {v}
+costs $5 (net) `x` a[1]	args="-a"; args="$args -b"; args="$args -c"; echo $args {v}
+costs $5 (net) `x` a[1]	args="-a"; if [ -n "$X" ]; then args="$args -b"; fi; args="$args -c"; curl $args -d {v} http://x
+costs $5 (net) `x` a[1]	CFLAGS="$CFLAGS -O2"; CFLAGS="$CFLAGS -g"; export CFLAGS; echo {v} > note; make
+costs $5 (net) `x` a[1]	msg={v}; msg="$msg - done"; echo "$msg"
+costs $5 (net) `x` a[1]	msg={v}; msg="$msg - done"; msg="$msg!"; mail -s "$msg" x@y < /dev/null
+costs $5 (net) `x` a[1]	s=""; while read -r l; do s="$s$l,"; done < list; echo "$s {v}"
+costs $5 (net) `x` a[1]	s=""; n=0; while read -r l; do s="$s$l,"; n=$((n+1)); done < list; echo "$s $n {v}"
+costs $5 (net) `x` a[1]	a=(); a+=(-x); a+=(-y); a+=("$HOME"); prog "${a[@]}" {v}
+costs $5 (net) `x` a[1]	a=(); for i in 1 2 3; do a+=("-e" "$i"); done; prog "${a[@]}" {v}
+costs $5 (net) `x` a[1]	i=0; i=$((i+1)); i=$((i+1)); echo $i {v}
+costs $5 (net) `x` a[1]	x=1; x="${x}0"; x="${x}0"; if [ "$x" -gt 5 ]; then echo {v}; fi
+costs $5 (net) `x` a[1]	x=1; x="${x}0"; x="${x}0"; if (( x > 5 )); then echo {v}; fi
+costs $5 (net) `x` a[1]	d=/srv; d="$d/app"; d="$d/logs"; mkdir -p "$d"; echo {v} >> "$d/x.log"
+costs $5 (net) `x` a[1]	d=/srv; d=$d/app; d=$d/logs; cd $d && echo {v}
+costs $5 (net) `x` a[1]	f=a.tar.gz; f=${f%.gz}; f=${f%.tar}; echo $f {v}
+costs $5 (net) `x` a[1]	s=x; s="$s$s"; s="$s$s"; echo "$s" {v}
+costs $5 (net) `x` a[1]	s=x; for i in 1 2 3 4 5; do s="$s$s"; done; echo "$s" {v}
+costs $5 (net) `x` a[1]	opts=""; [ -f x ] && opts="$opts -x"; [ -f y ] && opts="$opts -y"; [ -f z ] && opts="$opts -z"; [ -f w ] && opts="$opts -w"; tool $opts -- {v}
+costs $5 (net) `x` a[1]	LD_LIBRARY_PATH="/a:${LD_LIBRARY_PATH:-}"; export LD_LIBRARY_PATH; echo {v}
+costs $5 (net) `x` a[1]	r=0; until curl -s -d {v} http://x; do r="${r}1"; [ ${#r} -gt 5 ] && break; done
+costs $5 (net) `x` a[1]	f() { local acc="$1"; shift; for w in "$@"; do acc="$acc,$w"; done; echo "$acc"; }; f a b c {v}
+costs $5 (net) `x` a[1]	f() { if [ $# -gt 1 ]; then local a=$1; shift; f "$a,$@"; else echo "$1"; fi; }; f a b c {v}
+costs $5 (net) `x` a[1]	f() { [ "$1" = xxx ] && return; echo "$1"; f "x$1"; }; f ""; echo {v}
+costs $5 (net) `x` a[1]	sql="select 1"; sql="$sql where a = 2"; sql="$sql order by 1"; psql -c "$sql" -v note={v}
+costs $5 (net) `x` a[1]	cat > s.py <<'E'⏎import sys⏎print(sys.argv[1:], f"{len(sys.argv)}")⏎E⏎python3 s.py {v}
+costs $5 (net) `x` a[1]	cat > q.sql <<'E'⏎select :'note';⏎E⏎psql -v note={v} -f q.sql
+costs $5 (net) `x` a[1]	cmd=(curl -s); cmd+=(-H "A: 1"); [ -n "$T" ] && cmd+=(-H "B: $T"); cmd+=(--max-time 5); cmd+=(-X POST); cmd+=(-o out); cmd+=(-w "%{http_code}"); cmd+=(-d {v}); cmd+=("$URL"); "${cmd[@]}"
+costs $5 (net) `x` a[1]	n=0; msg={v}; while [ $n -lt 3 ]; do n=$((n+1)); msg="$msg."; done; echo "$msg"
+costs $5 (net) `x` a[1]	log=""; add() { log="$log$1; "; }; add one; add two; add {v}; echo "$log"
+costs $5 (net) `x` a[1] $(y)	export PATH="$HOME/.cargo/bin:$PATH"; git commit -m {v}; n=$(git rev-list --count HEAD); (( n > 3 )) && echo many
+costs $5 (net) `x` a[1] $(y)	PATH=$PATH:/usr/local/go/bin; go build ./...; echo {v} | tee log; n=$(date +%s); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	export PATH=/opt/a:$PATH; export PATH=/opt/b:$PATH; n=$(date +%s); (( n % 2 )); git commit -m {v}
+costs $5 (net) `x` a[1] $(y)	PATH+=:/opt/x; n=$(date +%s); (( n )); git commit -m {v}
+costs $5 (net) `x` a[1] $(y)	PATH=./node_modules/.bin:$PATH; tool=$(command -v gmake || echo make); $tool all; echo {v}
+costs $5 (net) `x` a[1] $(y)	PATH="$PWD/bin:$PATH"; name=$(basename "$PWD"); mail -s {v} "$name"
+costs $5 (net) `x` a[1] $(y)	source venv/bin/activate; pip install x; n=$(wc -l < x); echo $((n+1)); echo {v}
+costs $5 (net) `x` a[1] $(y)	apt-get install -y jq curl; curl -d {v} https://x/; n=$(date +%s); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	docker run --rm app date; git commit -m {v}; n=$(git rev-list --count HEAD); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	export PATH="/usr/local/bin:/usr/bin:/bin"; cp a b; git commit -m {v}; echo $(( $(date +%s) + 1 ))
+costs $5 (net) `x` a[1] $(y)	git commit \⏎  --allow-empty \⏎  -m {v}; n=$(git rev-list --count HEAD); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	git commit\⏎  --allow-empty\⏎  -m {v}; n=$(date +%s); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	docker run --rm \⏎  -e TITLE={v} \⏎  -v "$PWD:/work" \⏎  registry.example/app:1.2 \⏎  build
+costs $5 (net) `x` a[1] $(y)	printf '[%s]' a\⏎#{v}
+costs $5 (net) `x` a[1] $(y)	ls -l /usr/share/\⏎doc/bash; echo {v}
+costs $5 (net) `x` a[1] $(y)	cd /tmp && \⏎  echo {v} | \⏎  tee out.txt && \⏎  n=$((1 + 1)) && \⏎  echo $n
+costs $5 (net) `x` a[1] $(y)	for f in a \⏎  b \⏎  c; do \⏎  echo "$f" {v}; \⏎done; echo $((1 + \⏎  2))
+costs $5 (net) `x` a[1] $(y)	if [ -f x ] || \⏎   [ -f y ]; then \⏎  echo {v}; \⏎fi; let n=1
+costs $5 (net) `x` a[1] $(y)	printf 'echo "$1"\n' > show.sh; n=$((1+1)); sh show.sh {v} 2>&1
+costs $5 (net) `x` a[1] $(y)	echo "it's done, don't wait" > note.txt; n=$((1+1)); echo {v} >> note.txt
+costs $5 (net) `x` a[1] $(y)	PYTHONPATH=. python3 -m app {v}; n=$(date +%s); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	HOME=/tmp git commit -m {v}; echo $((1+1))
+costs $5 (net) `x` a[1] $(y)	echo {v} | xargs -d '\n' sh -c 'echo "$1"' _
+costs $5 (net) `x` a[1] $(y)	find . -name {v} -exec sh -c 'echo "$1"' _ {} \;
+costs $5 (net) `x` a[1] $(y)	echo {v} > note.txt; n=$(wc --lines < note.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	echo {v} > note.txt; n=$(grep --count --ignore-case net note.txt); (( n > 0 )) && echo found
+costs $5 (net) `x` a[1] $(y)	echo {v} > note.txt; n=$(grep -c -e net note.txt); (( n > 0 )) && echo found
+costs $5 (net) `x` a[1] $(y)	echo {v} | grep -oE '[0-9]+' > n.txt; n=$(tr -cd '0-9' < n.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	echo {v} >> log.txt; tail --lines=20 log.txt | sort --unique --reverse > last.txt; n=$(wc -l < last.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	echo {v} >> log.txt; tail --lines 20 log.txt | sort -k 2,2 -t ' ' -o last.txt; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	code=$(curl --silent --output /dev/null --write-out '%{http_code}' --header "X-Note: "{v} https://example.com/api); (( code == 200 ))
+costs $5 (net) `x` a[1] $(y)	code=$(curl -fsS --retry 3 --connect-timeout 5 -o /dev/null -w '%{http_code}' -X POST --data-binary {v} https://example.com/api); if (( code >= 400 )); then exit 1; fi
+costs $5 (net) `x` a[1] $(y)	code=$(curl -s -o response.json -w '%{http_code}' --data-urlencode note={v} "$URL"); (( code < 400 )) || cat response.json
+costs $5 (net) `x` a[1] $(y)	printf '%s\n' {v} | xargs -0 -n1 echo; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	find . -name '*.log' -mtime +7 -print0 | xargs -0 -r rm -f; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	find . -name '*.txt' -exec grep -l {v} {} + | wc -l > n.txt; read -r n < n.txt; echo "$n"
+costs $5 (net) `x` a[1] $(y)	sed -i.bak 's/a/b/' app.conf; echo {v} >> app.conf; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	sed --in-place --expression='s/a/b/' app.conf; echo {v} >> app.conf; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	jq -n --arg note {v} '{note: $note}' > body.json; n=$(jq -r '.items | length' list.json); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	jq --null-input --arg note {v} --argjson n 1 '{note: $note, n: $n}' > body.json; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	exec > >(tee -a run.log) 2>&1; echo {v}; n=$(date +%s); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	exec > >(while read -r line; do printf '%s %s\n' "$(date +%T)" "$line"; done) 2>&1; echo {v}; i=0; while (( i < 3 )); do i=$((i + 1)); done
+costs $5 (net) `x` a[1] $(y)	echo {v} | tee >(gzip > note.gz) > note.txt; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	exec 3>&1; echo {v} >&3; exec 3>&-; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	timeout --signal=KILL --kill-after=5 60 ./deploy.sh {v}; rc=$?; (( rc == 0 )) || exit "$rc"
+costs $5 (net) `x` a[1] $(y)	timeout -k 5 60 nice -n 10 ./deploy.sh {v}; rc=$?; exit $((rc))
+costs $5 (net) `x` a[1] $(y)	env -u HOME TITLE={v} ./deploy.sh; rc=$?; exit $((rc))
+costs $5 (net) `x` a[1] $(y)	sudo -n -u app ./deploy.sh {v}; rc=$?; exit $((rc))
+costs $5 (net) `x` a[1] $(y)	sudo --non-interactive --user=app ./deploy.sh {v}; rc=$?; exit $((rc))
+costs $5 (net) `x` a[1] $(y)	set -euo pipefail; set -- {v} b; echo "$1"; shift; echo $(($# + 1))
+costs $5 (net) `x` a[1] $(y)	printf -- '- %s\n' {v} >> list.md; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	printf '%s\n' -- {v}; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	id=ABC-123; number="${id//[^0-9]/}"; echo {v}; echo $((number + 1))
+costs $5 (net) `x` a[1] $(y)	size=$(stat --format=%s {v}); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	size=$(stat -c %s -- {v}); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	size=$(stat -c%s {v}); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	age=$(( $(date +%s) - $(date -r {v} +%s) )); echo "$age"
+costs $5 (net) `x` a[1] $(y)	age=$(( $(date +%s) - $(stat -c %Y {v}) )); echo "$age"
+costs $5 (net) `x` a[1] $(y)	days=$(( ( $(date --date=2026-12-31 +%s) - $(date --utc +%s) ) / 86400 )); echo "$days" {v}
+costs $5 (net) `x` a[1] $(y)	f={v}; size=$(stat -c %s "$f"); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	f=dir/{v}; size=$(stat -c %s "$f"); (( size > 0 ))
+costs $5 (net) `x` a[1] $(y)	n=$(wc -l < {v}); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	f={v}; n=$(grep -c x "$f"); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	f={v}; n=$(grep -c -- x "$f"); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(awk -F, 'END {print NR}' {v}); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(cut -d' ' -f1 count.txt); echo {v}; echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(sort -rn numbers.txt | head -n1); echo {v}; echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(expr 5 + 3); echo {v}; echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	i=0; while read -r line; do i=$((i + 1)); echo "$i $line"; done <<< {v}
+costs $5 (net) `x` a[1] $(y)	i=0; for f in *.txt; do i=$(expr $i + 1); done; echo {v}; echo $((i + 1))
+costs $5 (net) `x` a[1] $(y)	for i in $(seq 1 3); do echo "$i" {v}; echo $((i * 2)); done
+costs $5 (net) `x` a[1] $(y)	for i in $(seq -w 1 3); do echo "$i" {v}; echo $((10#$i * 2)); done
+costs $5 (net) `x` a[1] $(y)	export NOTE={v}; envsubst < in.txt > out.txt; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	diff -u <(echo {v}) note.txt; rc=$?; (( rc < 2 ))
+costs $5 (net) `x` a[1] $(y)	comm -13 <(sort a.txt) <(echo {v}) > new.txt; n=$(wc -l < new.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	paste -sd, names.txt; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	column -t -s, table.csv; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	command -v git > /dev/null && git commit -m {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	trap 'rm -f tmp.txt' EXIT; echo {v} > tmp.txt; n=$(wc -c < tmp.txt); (( n > 0 ))
+costs $5 (net) `x` a[1] $(y)	read -r -p 'go on? ' a < answers.txt; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	mapfile -t lines < note.txt; echo {v}; echo $((${#lines[@]} + 1))
+costs $5 (net) `x` a[1] $(y)	IFS=, read -r -a parts <<< "a,b"; echo {v}; echo $((${#parts[@]} + 1))
+costs $5 (net) `x` a[1] $(y)	PAGER=cat git log --grep={v} | wc -l; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	nohup ./worker.sh {v} > worker.log 2>&1 & pid=$!; echo $((pid + 0))
+costs $5 (net) `x` a[1] $(y)	time ./deploy.sh {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	stdbuf -oL ./deploy.sh {v} | tee run.log; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	parallel -j4 ./work.sh ::: a b; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	fold -s -w 72 <<< {v} > note.txt; n=$(wc -l < note.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	if {(( 1 + 1 )); }; then echo {v}; fi
+costs $5 (net) `x` a[1] $(y)	pushd /tmp > /dev/null; echo {v} > note.txt; popd > /dev/null; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	zcat log.gz | tail -n 5; echo {v}; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	head -c 100 <<< {v} > short.txt; n=$(wc -c < short.txt); (( n <= 100 ))
+costs $5 (net) `x` a[1] $(y)	uniq -c <<< {v} > counted.txt; echo $((1 + 1))
+costs $5 (net) `x` a[1] $(y)	grep --recursive --include='*.py' --line-number {v} src > found.txt; n=$(wc -l < found.txt); echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; ssh host 'bash -s' < s.sh
+costs $5 (net) `x` a[1] $(y)	export TITLE={v}; docker run --rm -e TITLE app bash -c 'echo "$TITLE"'
+costs $5 (net) `x` a[1] $(y)	TITLE={v} python3 -c 'import os, subprocess; subprocess.run(["bash", "-c", "echo hi"])'
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; awk '{ while ((getline line < "f") > 0) n++ } END {print n}' f
+costs $5 (net) `x` a[1] $(y)	awk -v t={v} '{ while ((getline line < "f") > 0) n++ } END {print n, t}' f
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; make test SHELL=/bin/bash
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; make test
+costs $5 (net) `x` a[1] $(y)	git commit -m {v}; awk 'BEGIN{system("date")}'
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; python3 -c 'import os; print(os.environ["MSG"])'
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; perl -e 'print $ENV{MSG}'
+costs $5 (net) `x` a[1] $(y)	export MSG={v}; node -e 'console.log(process.env.MSG)'
+costs $5 (net) `x` a[1] $(y)	n=$(cat count.txt); echo {v}; (( n > 3 )) && echo many
+costs $5 (net) `x` a[1] $(y)	n=$(ls *.txt | wc -l); echo {v}; echo $((n + 1))
+costs $5 (net) `x` a[1] $(y)	for f in *.log; do echo "$f" {v}; done; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	n=$(grep -c ERROR *.log | head -n 1 | cut -d: -f2); echo {v}; echo "$n"
+costs $5 (net) `x` a[1] $(y)	out=$(python3 app.py {v} 2>&1); echo "$out"
+costs $5 (net) `x` a[1] $(y)	out=$(python3 app.py {v} 2>&1) || { echo "failed: $out" >&2; exit 1; }
+costs $5 (net) `x` a[1] $(y)	out=$(git push 2>&1); code=$?; if (( code != 0 )); then echo "$out" {v}; fi
+costs $5 (net) `x` a[1] $(y)	if ! err=$(git commit -m {v} 2>&1 >/dev/null); then echo "$err"; exit 1; fi; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	: "${TITLE:?TITLE is missing}"; echo {v}; echo $((1+1))
+costs $5 (net) `x` a[1] $(y)	: "${1:?usage}"; echo {v}
+costs $5 (net) `x` a[1] $(y)	f() { local m="${1:?a message}"; echo "$m"; }; f {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	time git commit -m {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	set -x; git commit -m {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	set -ex; echo {v} > note.txt; n=$(wc -l < note.txt); echo $((n+1))
+costs $5 (net) `x` a[1] $(y)	exec > run.log 2>&1; echo {v}; n=$((1+1)); echo $n
+costs $5 (net) `x` a[1] $(y)	exec 2> err.log; echo {v}; n=$((1+1)); echo $n
+costs $5 (net) `x` a[1] $(y)	work() { echo "$1" {v}; }; export -f work; seq 3 | xargs -P3 -I% bash -c 'work %'
+costs $5 (net) `x` a[1] $(y)	work() { echo "$1"; }; export -f work; echo {v} | xargs -I% bash -c 'work "$1"' _ %
+costs $5 (net) `x` a[1] $(y)	cp *.txt /tmp/out/; echo {v} > /tmp/out/note; n=$(ls /tmp/out | wc -l); echo $((n))
+costs $5 (net) `x` a[1] $(y)	sort *.txt | uniq -c | sort -rn | head -n 5; echo {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	cat {a,b}.txt > all.txt; echo {v} >> all.txt; n=$(wc -l < all.txt); echo $((n * 2))
+costs $5 (net) `x` a[1] $(y)	tail -n 3 *.log; echo {v}; n=$((1 + 1))
+costs $5 (net) `x` a[1] $(y)	rm -f *.tmp; git commit -m {v}; echo $(( $(date +%s) / 60 ))
+costs $5 (net) `x` a[1] $(y)	now=$(date -Iseconds); echo "$now" {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	now=$(date -u +%Y-%m-%dT%H:%M:%SZ); echo "$now" {v}; day=$(date +%d); echo $((10#$day + 1))
+costs $5 (net) `x` a[1] $(y)	host=$(hostname -s); echo "$host" {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	py=$(which python3); "$py" app.py {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	start=$SECONDS; python3 app.py {v}; echo "took $((SECONDS - start)) s"
+costs $5 (net) `x` a[1] $(y)	start=$(date +%s); python3 app.py {v}; end=$(date +%s); echo "took $((end - start)) s"
+costs $5 (net) `x` a[1] $(y)	x=$(timeout 5 curl -s https://example.org/n); echo {v}; echo "$x"
+costs $5 (net) `x` a[1] $(y)	timeout -k 5 60 python3 app.py {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	env TITLE={v} python3 app.py; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	env -u DEBUG TITLE={v} python3 app.py; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	nice -n 5 tar czf out.tgz dir; echo {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	ps aux | grep app | wc -l; echo {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	if [ "$(ps aux | grep -c app)" -gt 1 ]; then echo {v}; fi; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	bash -c 'echo "$0: $1"' tool {v}; n=$((1+1))
+costs $5 (net) `x` a[1] $(y)	bash deploy.sh {v} 2> deploy.err; n=$(wc -l < deploy.err); echo $((n))
+costs $5 (net) `x` a[1] $(y)	bash deploy.sh {v} 2>&1 | tee deploy.log; echo "exit $((PIPESTATUS[0]))"
+run `make all` for $(cost)	msg={v}; start=$(date +%s); true; echo "$(( $(date +%s) - start )) s: $msg"
+run `make all` for $(cost)	msg={v}; cores=$(nproc); echo "-j$((cores * 2)) $msg"
+run `make all` for $(cost)	msg={v}; for ((i = 0; i < 3; i++)); do echo "$i $msg"; done
+run `make all` for $(cost)	msg={v}; n=${#msg}; (( n > 72 )) && echo long; echo "$msg"
+run `make all` for $(cost)	msg={v}; files=(*); (( ${#files[@]} > 3 )) && echo many; echo "$msg"
+run `make all` for $(cost)	msg={v}; if (( $# > 0 )); then echo args; fi; echo "$msg"
+run `make all` for $(cost)	msg={v}; tries=0; until false; do (( ++tries )); [ $tries -gt 3 ] && break; echo $((tries * 2)); done; echo "$msg"
+run `make all` for $(cost)	msg={v}; true & wait $!; rc=$?; (( rc == 0 )) || echo "$msg"
+run `make all` for $(cost)	msg={v}; size=$(stat -c %s /etc/hostname); (( size > 1000 )) || echo "$msg"
+run `make all` for $(cost)	msg={v}; used=$(df --output=pcent / | tail -n 1 | tr -dc 0-9); (( used > 80 )) && echo "$msg"
+run `make all` for $(cost)	msg={v}; n=$(grep -c root /etc/passwd); (( n )) && echo "$msg"
+run `make all` for $(cost)	title={v}; port=${PORT:-8080}; echo "$((port + 1)) $title"
+run `make all` for $(cost)	ref={v}; count=$(git rev-list --count HEAD); echo "$((count + 1)) $ref"
+run `make all` for $(cost)	msg={v}; year=$(date +%Y); echo "$((year + 1)) $msg"
+run `make all` for $(cost)	msg={v}; n=$(ls | wc -l); echo "$((n - 1)) files, $msg"
+run `make all` for $(cost)	msg={v}; n=$(find . -name '*.py' | wc -l); echo "$((n * 2)) $msg"
+run `make all` for $(cost)	msg={v}; total=0; for f in *; do s=$(wc -c < "$f"); total=$((total + s)); done; echo "$total $msg"
+run `make all` for $(cost)	msg={v}; while read -r line; do echo "$msg: $line"; done < /etc/hostname
+run `make all` for $(cost)	msg={v}; i=0; while read -r line; do i=$((i + 1)); echo "$i $msg: $line"; done < /etc/hostname
+run `make all` for $(cost)	msg={v}; n=$(seq 1 5 | awk '{s+=$1} END {print s}'); echo "$((n)) $msg"
+run `make all` for $(cost)	name={v}; declare -i n=0; n+=1; echo "$n $name"
+run `make all` for $(cost)	name={v}; printf '%05.1f %s\n' 1.5 "$name"
+run `make all` for $(cost)	name={v}; printf '%s: %d%%\n' "$name" $((3 * 20))
+run `make all` for $(cost)	name={v}; now=$(date '+%Y-%m-%d %H:%M:%S'); echo "$now $name"
+run `make all` for $(cost)	name={v}; id=$(printf '%03d' $((7 + 1))); echo "$id $name"
+run `make all` for $(cost)	name={v}; IFS=, read -r a b <<< "1,2"; echo "$a $b $name"
+run `make all` for $(cost)	name={v}; set -- a b c; echo "${@:2} $name"; echo $(( $# - 1 ))
+run `make all` for $(cost)	name={v}; arr=(1 2 3); echo "${arr[$(( ${#arr[@]} - 1 ))]} $name"
+run `make all` for $(cost)	name={v}; host=$(hostname); echo "$host $name"
+run `make all` for $(cost)	name={v}; test "$(id -u)" -eq 0 && echo root; echo "$name"
+run `make all` for $(cost)	name={v}; if [ "$(cat /etc/hostname | wc -l)" -gt 0 ]; then echo "$name"; fi
+run `make all` for $(cost)	name={v}; [[ $(uname) == Linux ]] && echo "$name"
+run `make all` for $(cost)	name={v}; [[ -n $name && $name != x* ]] && echo ok
+run `make all` for $(cost)	name={v}; trap 'rm -f tmp.txt' EXIT; echo "$name" > tmp.txt; cat tmp.txt
+run `make all` for $(cost)	name={v}; exec > out.log 2>&1; echo "$name"; date
+run `make all` for $(cost)	name={v}; { echo "$name"; date; } | tee -a out.log
+run `make all` for $(cost)	name={v}; out=$(printf '%s\n' "$name" | head -c 72); echo "$out"
+run `make all` for $(cost)	name={v}; end=$((SECONDS + 5)); while (( SECONDS < end )); do echo "$name"; break; done
+run `make all` for $(cost)	name={v}; echo "$name" | sed 's/^/  /'; echo $((1 + 2))
+run `make all` for $(cost)	name={v}; mapfile -t lines < /etc/hostname; echo "${#lines[@]} $name"
+run `make all` for $(cost)	n=$(cat count.txt 2> /dev/null || echo 0); n=$((n + 1)); echo $n > count.txt; echo {v} >> log.md
+run `make all` for $(cost)	n=$(jq .count < data.json 2> /dev/null); echo $((n + 1)) {v}
+run `make all` for $(cost)	tmp=$(mktemp -d); trap "rm -rf $tmp" EXIT; echo {v} > "$tmp/m"
+run `make all` for $(cost)	tmp=$(mktemp -d); trap "rm -rf $tmp" EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	trap "kill $!" EXIT; echo {v}
+run `make all` for $(cost)	sleep 1 & trap "kill $!" EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	pid=$!; trap "kill $pid" EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	trap "rm -f /tmp/x.$$" EXIT; msg={v}; echo "$msg"
+run `make all` for $(cost)	bash -c "cd $DIR && make"; echo {v}
+run `make all` for $(cost)	bash -c "cd $DIR && make" ; msg={v}; echo "$msg"
+run `make all` for $(cost)	msg={v}; bash -c "cd $(pwd) && make"; echo "$msg"
+run `make all` for $(cost)	msg={v}; export msg; bash -c "cd $DIR && ./run"
+run `make all` for $(cost)	export msg={v}; bash -c 'echo "$msg"'
+run `make all` for $(cost)	msg={v}; branch=$(git branch --show-current); bash -c "git push origin $branch"; echo "$msg"
+run `make all` for $(cost)	eval "$(ssh-agent -s)"; echo {v}
+run `make all` for $(cost)	. ./env.sh; echo {v}
+run `make all` for $(cost)	. ./env.sh; msg={v}; git commit -m "$msg"
+run `make all` for $(cost)	source venv/bin/activate; python x.py {v}
+run `make all` for $(cost)	. ./lib.sh; n=$(wc -l < f); (( n > 3 )) && echo {v}
+run `make all` for $(cost)	. ./lib.sh; n=$(count); [ "$n" -gt 3 ] && echo {v}
+run `make all` for $(cost)	bash ./x.sh {v}
+run `make all` for $(cost)	sh -c "$CMD"; echo {v}
+run `make all` for $(cost)	for h in $(cat hosts); do ssh "$h" "cd $DIR && git pull"; done; echo {v}
+run `make all` for $(cost)	for d in */; do (cd "$d" && make); done; msg={v}; echo "$msg"
+run `make all` for $(cost)	for d in */; do bash -c "cd $d && make"; done; echo {v}
+run `make all` for $(cost)	run() { eval "$1"; }; run "make $T"; echo {v}
+run `make all` for $(cost)	run() { "$@"; }; run git commit -m {v}
+run `make all` for $(cost)	run() { echo "+ $*"; "$@"; }; run git commit -m {v}
+run `make all` for $(cost)	out=$("$TOOL" --version); echo "$out"; echo {v}
+run `make all` for $(cost)	v=$("$TOOL" --version); if [ "$v" = 3 ]; then echo {v}; fi
+run `make all` for $(cost)	set -- a b; for x; do eval "echo \$$x"; done; echo {v}
+run `make all` for $(cost)	eval "echo $((1+2))"; echo {v}
+run `make all` for $(cost)	find . -name "*.py" -exec bash -c 'echo "$1"' _ {} \; ; echo {v}
+run `make all` for $(cost)	watch -n "$N" "ls $DIR"; echo {v}
+run `make all` for $(cost)	timeout 5 bash -c "until nc -z $HOST 80; do sleep 1; done"; echo {v}
+run `make all` for $(cost)	timeout 5 bash -c "until nc -z $HOST 80; do sleep 1; done"; m={v}; echo "$m"
+run `make all` for $(cost)	su app -c "cd $DIR && ./run"; echo {v}
+run `make all` for $(cost)	sudo sh -c "echo $X > /etc/x"; echo {v}
+run `make all` for $(cost)	x=$(bash -c "$CMD"); (( x > 3 )) && echo {v}
+run `make all` for $(cost)	printf "%s\n" {v} | "$TOOL"
+run `make all` for $(cost)	d=$(dirname "$0"); . "$d/lib.sh"; echo {v}
+run `make all` for $(cost)	d=$(date +%F); trap "echo $d" EXIT; m={v}; echo "$m"
+a[$(touch MARK)]	MSG={v} bash < install.sh
+a[$(touch MARK)]	export MSG={v}; bash
+a[$(touch MARK)]	export MSG={v}; cat install.sh | sh
+a[$(touch MARK)]	export MSG={v}; make SHELL=/bin/bash
+a[$(touch MARK)]	make SHELL=/bin/bash MSG={v}
+a[$(touch MARK)]	make SHELL=/bin/bash MSG={v} VERSION="$(git describe)" build
+a[$(touch MARK)]	export MSG={v}; make SHELL=/bin/bash VERSION="$(git describe)" build
+a[$(touch MARK)]	split -l 100 big.txt part_; echo {v}
+a[$(touch MARK)]	split -l 100 --filter 'gzip > $FILE.gz' big.txt; echo {v}
+a[$(touch MARK)]	export MSG={v}; split -l 100 --filter 'gzip > $FILE.gz' big.txt
+a[$(touch MARK)]	tmux new-session -d -s work 'top'; echo {v}
+a[$(touch MARK)]	tmux send-keys -t work "$CMD" Enter; echo {v}
+a[$(touch MARK)]	vim -es -c '%s/a/b/g' -c wq f; echo {v}
+a[$(touch MARK)]	export EDITOR=vim; git commit -m {v}
+a[$(touch MARK)]	ssh -o StrictHostKeyChecking=no host 'ls'; echo {v}
+a[$(touch MARK)]	ssh "$H" "cd $D && ls"; echo {v}
+a[$(touch MARK)]	find . -name '*.sh' -exec bash {} \;; echo {v}
+a[$(touch MARK)]	find . -name '*.sh' -exec bash {} {v} \;
+a[$(touch MARK)]	ls *.sh | xargs -I% bash % {v}
+a[$(touch MARK)]	ls *.sh | xargs -I% bash % "$x"; echo {v}
+a[$(touch MARK)]	xargs -I% bash -c 'echo "$1"' _ % < list; echo {v}
+a[$(touch MARK)]	xargs -I% bash -eo pipefail -c 'echo "$1" | wc' _ % < list; echo {v}
+a[$(touch MARK)]	xargs -P4 -I% bash -c 'echo "$1"' _ % < list; echo {v}
+a[$(touch MARK)]	flock -n /tmp/l -c 'echo hi'; echo {v}
+a[$(touch MARK)]	flock -n /tmp/l echo {v}
+a[$(touch MARK)]	flock /tmp/l bash -c 'echo "$1"' _ {v}
+a[$(touch MARK)]	flock -n 9 && echo {v}
+a[$(touch MARK)]	(flock -n 9; echo {v}) 9> l
+a[$(touch MARK)]	flock "$LOCK" echo {v}
+a[$(touch MARK)]	flock -w "$T" "$LOCK" echo {v}
+a[$(touch MARK)]	flock -n "$LOCK" -c 'echo hi'; echo {v}
+a[$(touch MARK)]	flock $OPTS lock echo {v}
+a[$(touch MARK)]	script -qc 'ls' /dev/null; echo {v}
+a[$(touch MARK)]	script -q -c 'ls' out.txt; echo {v}
+a[$(touch MARK)]	script out.txt; echo {v}
+a[$(touch MARK)]	script -q "$OUT" -c ls; echo {v}
+a[$(touch MARK)]	su - app -c 'ls'; echo {v}
+a[$(touch MARK)]	su app -c "ls"; echo {v}
+a[$(touch MARK)]	su -s /bin/bash app -c 'ls'; echo {v}
+a[$(touch MARK)]	runuser -u app -- echo {v}
+a[$(touch MARK)]	runuser -l app -c 'ls'; echo {v}
+a[$(touch MARK)]	sudo -u app bash -c 'echo "$1"' _ {v}
+a[$(touch MARK)]	watch -n1 'ls'; echo {v}
+a[$(touch MARK)]	parallel -j4 'echo {}' ::: a b; echo {v}
+a[$(touch MARK)]	parallel -j4 gzip {} ::: *.txt; echo {v}
+a[$(touch MARK)]	trap 'rm -f f' EXIT; echo {v} > f; cat f
+a[$(touch MARK)]	trap 'echo done' EXIT; x={v}; echo "$x"
+a[$(touch MARK)]	f() { echo "$1"; }; f {v}
+a[$(touch MARK)]	f() { local m="$1"; echo "$m"; }; export M={v}; f "$M"
+a[$(touch MARK)]	echo {v} > f; bash script.sh f
+a[$(touch MARK)]	echo {v} > f; bash -c 'cat "$1"' _ f
+a[$(touch MARK)]	echo {v} > f; bash -c "cat f"
+a[$(touch MARK)]	echo {v} > f; bash -c "cat '$F'"
+a[$(touch MARK)]	echo {v} > f; xargs -I% bash -c 'cat "$1"' _ % < list
+a[$(touch MARK)]	history -c; echo {v}
+a[$(touch MARK)]	echo {v} > /tmp/m; docker run -v /tmp/m:/m img bash -c 'cat /m'
+a[$(touch MARK)]	echo {v} > msg; docker exec app sh -c 'test -f msg'
+a[$(touch MARK)]	echo {v} > msg; docker exec app bash -c '[ -f msg ] && cat msg'
+a[$(touch MARK)]	export V={v}; docker run -e V img bash -c 'echo "$V"'
+a[$(touch MARK)]	export V={v}; docker run -e V img bash -c "echo $D"
+a[$(touch MARK)]	prompt={v}; bash -c 'read x; echo "$x"' <<< "$prompt"
+a[$(touch MARK)]	timeout 5 gzip *.txt; echo {v}
+a[$(touch MARK)]	timeout 60 rm -f *.txt && echo {v}
+a[$(touch MARK)]	nice -n 5 tar czf a.tgz *.txt; echo {v}
+a[$(touch MARK)]	nohup ./run *.txt; echo {v}
+a[$(touch MARK)]	env LANG=C sort *.txt; echo {v}
+a[$(touch MARK)]	flock l gzip *.txt; echo {v}
+a[$(touch MARK)]	sudo chown app *.txt; echo {v}
+a[$(touch MARK)]	awk '{print $1}' *.txt; echo {v}
+a[$(touch MARK)]	awk '{print $1}' *.txt | sort -u; echo {v}
+a[$(touch MARK)]	sed -n 1p *.txt; echo {v}
+a[$(touch MARK)]	timeout 5 $CMD; echo {v}
+a[$(touch MARK)]	timeout $T ls; echo {v}
+a[$(touch MARK)]	xargs -n1 ls *.txt; echo {v}
+a[$(touch MARK)]	stdbuf -oL tail -f *.log; echo {v}
+a[$(touch MARK)]	time ls *.txt; echo {v}
+a[$(touch MARK)]	grep -r foo *.txt; echo {v}
+a[$(touch MARK)]	cp *.txt /tmp; echo {v}
+a[$(touch MARK)]	timeout 5 cp *.txt {v}
+a[$(touch MARK)]	timeout 5 ls *.txt {v}
+a[$(touch MARK)]	x=$(timeout 5 cat *.txt); echo "$x" {v}
+a[$(touch MARK)]	n=$(wc -l < f); (( n > 3 )); echo {v} > g
+a[$(touch MARK)]	n=$(ls | wc -l); if (( n > 3 )); then echo {v} >> log; fi
+a[$(touch MARK)]	n=$(git rev-list --count HEAD); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(jq length f.json); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(jq .count f.json); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(cat n.txt); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(grep -c foo f); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(stat -c %s f); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(date +%s); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(awk '{s+=$1} END {print s}' f); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	n=$(head -n1 f); echo {v} > notes; echo $((n+1))
+a[$(touch MARK)]	f() { echo {v}; }; n=$(cat n.txt); (( n )); f
+a[$(touch MARK)]	for i in 1 2 3; do sleep $((i*2)); curl -d {v} https://x && break; done
+a[$(touch MARK)]	i=0; until curl -s https://x -o out; do (( i++ < 5 )) || exit 1; sleep 1; done; echo {v} >> out
+a[$(touch MARK)]	s=$(date +%s); make; e=$(date +%s); echo "$((e-s))s {v}" >> log
+a[$(touch MARK)]	[[ $(uname) == Linux ]] && echo {v} > f
+a[$(touch MARK)]	read n < f; echo $((n+1)); echo {v} > notes
+a[$(touch MARK)]	n=$(sed -n 1p f); echo $((n+1)); echo {v} > notes
+a[$(touch MARK)]	export MSG={v}; python3 -c 'import subprocess; subprocess.run(["bash", "deploy.sh"])'
+a[$(touch MARK)]	export MSG={v}; python3 -c 'import subprocess; subprocess.run(["bash", "deploy.sh"])' "$D"
+a[$(touch MARK)]	export MSG={v}; bash deploy.sh; python3 -c 'import sys; print(sys.argv)' "$D"
+a[$(touch MARK)]	export MSG={v}; bash -c 'x=$(date); echo "$x"'; python3 x.py "$D"
+a[$(touch MARK)]	export MSG={v}; node -e 'let m = process.env.MSG; console.log(m)'
+a[$(touch MARK)]	export MSG={v}; ruby -e 'puts ENV["MSG"]'
+a[$(touch MARK)]	export MSG={v}; awk 'BEGIN { print ENVIRON["MSG"] }'
+a[$(touch MARK)]	export MSG={v}; sed -n 's/a/b/p' "$F"
+a[$(touch MARK)]	python3 -c 'import sys; print(sys.argv[1])' {v}
+a[$(touch MARK)]	python3 -c 'import subprocess,sys; subprocess.run(["git","commit","-m",sys.argv[1]])' {v}
+a[$(touch MARK)]	python3 -c 'import subprocess,sys; subprocess.run(["bash","-c","echo \"$1\"","_",sys.argv[1]])' {v}
+a[$(touch MARK)]	export MSG={v}; export SHELL=/bin/bash; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; export SHELL=/bin/bash; make test
+a[$(touch MARK)]	export MSG={v}; make -C "$D" test
+a[$(touch MARK)]	export MSG={v}; make -j"$(nproc)" test
+a[$(touch MARK)]	export MSG={v}; make "$T"
+a[$(touch MARK)]	export MSG={v}; vim -es -c 'wq' "$F"
+a[$(touch MARK)]	export MSG={v}; less "$F"
+a[$(touch MARK)]	n=$(echo "$X" | tr -d ' '); echo $((n+1)); echo {v} > notes
+a[$(touch MARK)]	export MSG={v}; cp "$SRC" "$DST"; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; cp "$SRC" app; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; cp *.sh /tmp/x/; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; docker exec app /bin/bash -c 'ls'; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; docker run --entrypoint=/bin/bash app -c 'ls'; ./build.sh "$D"
+a[$(touch MARK)]	export MSG={v}; chsh -s /bin/bash app; ./build.sh "$D"
+a[$(touch MARK)]	useradd -m -s /bin/bash app; echo {v}
+a[$(touch MARK)]	export MSG={v}; useradd -m -s /bin/bash app; ./build.sh
+a[$(touch MARK)]	export MSG={v}; ln -sf ../lib/x.sh x.sh; ./x.sh
+a[$(touch MARK)]	export MSG={v}; cp build.sh run.sh; ./run.sh "$D"
+a[$(touch MARK)]	cp app.py main.py; python3 main.py {v}
+a[$(touch MARK)]	export MSG={v}; cp a b; python3 -c 'import os; print(os.environ["MSG"])'
+a[$(touch MARK)]	export MSG={v}; ln -s "$V" current; current/bin/app "$D"
+a[$(touch MARK)]	export MSG={v}; tar xzf app.tgz; ./app/run "$D"
+a[$(touch MARK)]	export MSG={v}; ps aux | grep bash; ./build.sh "$D"
+a[$(touch MARK)]	kill -0 $$; ls -l /proc/$$/exe; echo {v}
+a[$(touch MARK)]	find . -name '*.txt' -exec grep -l foo {} \; -exec gzip {} \;; echo {v}
+a[$(touch MARK)]	find . -name '*.txt' -exec cp {} /tmp \; ; echo {v}
+a[$(touch MARK)]	find . -type f -newer x -exec sh -c 'echo "$1"' _ {} \; ; echo {v}
+a[$(touch MARK)]	find "$DIR" -name '*.log' -mtime +7 -delete; echo {v}
+a[$(touch MARK)]	find . -name {v} -print
+a[$(touch MARK)]	find . -name {v} -exec rm -f {} +
+a[$(touch MARK)]	find . -name '*.txt' -exec sed -i 's/a/b/' {} +; echo {v}
+a[$(touch MARK)]	find . -name '*.txt' -print0 | xargs -0 grep -l {v}
+a[$(touch MARK)]	find . -name '*.txt' | while read -r f; do echo "$f" {v}; done
+a[$(touch MARK)]	fd -e txt -x gzip {}; echo {v}
+a[$(touch MARK)]	export MSG={v}; make test SHELL=/bin/bash
+a[$(touch MARK)]	export MSG={v}; python3 -c 'import os; print(os.environ["MSG"])'
+a[$(touch MARK)]	export MSG={v}; perl -e 'print $ENV{MSG}'
+a[$(touch MARK)]	url+=/api; curl -s "$url" -d {v}
+a[$(touch MARK)]	opts+=" -l"; ls $opts {v}
+a[$(touch MARK)]	PATH+=:/opt/bin; git commit -m {v}
+a[$(touch MARK)]	files+=(a b); tar -cf {v} "${files[@]}"
+a[$(touch MARK)]	TITLE={v} python3 report.py
+a[$(touch MARK)]	NAME={v} ./deploy.sh
+a[$(touch MARK)]	line=$(head -n 1 notes.txt); echo "${line%%:*}: {v}"
+a[$(touch MARK)]	cp "$SRC" "$DST" && echo {v}
+a[$(touch MARK)]	e=-name; find . "$e" {v}
+a[$(touch MARK)]	flock deploy.lock ./deploy.sh {v}
+a[$(touch MARK)]	flock -n deploy.lock make install NAME={v}
+a[$(touch MARK)]	taskset -c 0 make test NAME={v}
+a[$(touch MARK)]	apt-get install -y make vim && echo {v}
+a[$(touch MARK)]	apt-get -y install make vim "$PKG"; echo {v}
+a[$(touch MARK)]	docker exec app make test NAME={v}
+a[$(touch MARK)]	docker run --rm -e TITLE={v} image make docs
+a[$(touch MARK)]	pip install flock {v}
+a[$(touch MARK)]	npm run watch -- {v}
+a[$(touch MARK)]	git add make {v}
+a[$(touch MARK)]	curl -o script -d {v} http://localhost/x
+a[$(touch MARK)]	tar -cf split {v}
+a[$(touch MARK)]	systemctl restart script; echo {v}
+a[$(touch MARK)]	man -k make; echo {v}
+a[$(touch MARK)]	kubectl exec pod -- make test NAME={v}
+a[$(touch MARK)]	ssh host make deploy NAME={v}
+a[$(touch MARK)]	prlimit --nofile=512 make -j4 NAME={v}
+a[$(touch MARK)]	timeout 60 flock -n lock ./job.sh {v}
+a[$(touch MARK)]	rsync -a make split {v}
+a[$(touch MARK)]	helm upgrade app ./chart --set title={v}
+a[$(touch MARK)]	gh pr create --title {v} --body "$(cat body.md)"
+a[$(touch MARK)]	setpriv --reuid 1000 make install NAME={v}
+a[$(touch MARK)]	printf 'all:\n\t./build.sh\n' > Makefile; make NAME={v}
+a[$(touch MARK)]	printf 'all:\n\tsh build.sh\n' > Makefile; make NAME={v}
+a[$(touch MARK)]	date > stamp; make; echo {v}
+a[$(touch MARK)]	git log -1 --format=%H > REV; make release NOTE={v}
+a[$(touch MARK)]	echo "$(date): {v}" >> log.txt; make
+a[$(touch MARK)]	docker compose exec web script -q /dev/null; echo {v}
+a[$(touch MARK)]	python3 manage.py watch {v}
+a[$(touch MARK)]	aws s3 cp split {v}
+a[$(touch MARK)]	strace -f -o trace make; echo {v}
+a[$(touch MARK)]	export TITLE={v}; make docs
+a[$(touch MARK)]	export TITLE={v}; taskset -c 0 make docs
+a[$(touch MARK)]	export TITLE={v}; docker compose run app make docs
+a[$(touch MARK)]	export TITLE={v}; npm run watch
+a[$(touch MARK)]	gcc -o script main.c -DNAME={v}
+a[$(touch MARK)]	wget -O script -q {v}
+a[$(touch MARK)]	ffmpeg -i in.mp4 -c copy watch {v}
+a[$(touch MARK)]	go build -o make ./cmd && echo {v}
+a[$(touch MARK)]	docker build -t script -f Dockerfile {v}

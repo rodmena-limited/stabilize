@@ -13,11 +13,11 @@ An AI on-call commander works a production incident end to end:
     -> post-mortem                                   (LLM writes the report)
 
 Every step is durable and event-sourced; progress streams live like an incident
-channel. Model: ollama.com cloud glm-5.2 via OLLAMA_API_KEY (offline stubs if
-unset).
+channel. Model: any server that OPENAI_BASE_URL names, with OPENAI_API_KEY (offline
+stubs if unset).
 
 Usage:
-    export OLLAMA_API_KEY=...
+    export OPENAI_API_KEY=...
     python examples/incident_commander/main.py
 """
 
@@ -151,19 +151,17 @@ def _stream(execution_id: str, stop: threading.Event) -> None:
 
 def _auto_approver(store, queue, execution_id: str, stop: threading.Event) -> None:
     """Stand in for the on-call human: approve each remediation as it comes up."""
-    last_approved: set[str] = set()
+    approved: set[tuple[str, int | None]] = set()
     while not stop.wait(0.3):
         try:
             wf = store.retrieve(execution_id)
         except Exception:
             continue
         gate = next((s for s in wf.stages if s.ref_id == "approve"), None)
-        if gate and gate.status == WorkflowStatus.SUSPENDED and gate.id not in last_approved:
+        if gate and gate.status == WorkflowStatus.SUSPENDED and (gate.id, gate.start_time) not in approved:
             print(f"    {'on-call':>16} │ ✋ approving proposed remediation")
             approve(queue, execution_id, gate.id, {"user": "on-call-engineer"})
-            last_approved.add(gate.id)
-        elif gate and gate.status != WorkflowStatus.SUSPENDED:
-            last_approved.discard(gate.id)   # re-arm for the next loop's suspension
+            approved.add((gate.id, gate.start_time))
         if wf.status.is_complete:
             return
 
@@ -204,10 +202,10 @@ def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     reset_environment()
 
-    have_key = "yes" if os.getenv("OLLAMA_API_KEY") else "no (offline stubs)"
+    have_key = "yes" if os.getenv("OPENAI_API_KEY") else "no (offline stubs)"
     print("=== Autonomous Incident Commander ===")
     print(f"  alert : {ALERT}")
-    print(f"  model : {os.getenv('INCIDENT_MODEL', 'glm-5.2')}  |  OLLAMA_API_KEY: {have_key}\n")
+    print(f"  model : {os.getenv('INCIDENT_MODEL', 'gpt-4o-mini')}  |  OPENAI_API_KEY: {have_key}\n")
 
     reset_event_bus()
     url = f"sqlite:///{OUT_DIR}/incident.db"

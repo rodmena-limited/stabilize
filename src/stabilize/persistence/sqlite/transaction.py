@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
-from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -19,6 +17,7 @@ from stabilize.persistence.sqlite.helpers import (
     update_stage,
     upsert_task,
 )
+from stabilize.persistence.sqlite.transaction_admission import SqliteAdmissionTransactionMixin, message_payload
 from stabilize.persistence.sqlite.transaction_ops import SqliteTransactionOps
 from stabilize.persistence.sqlite.transaction_slots import SqliteSlotTransactionMixin
 from stabilize.persistence.store import StoreTransaction
@@ -42,7 +41,9 @@ logger = logging.getLogger(__name__)
 _QUEUE_TABLE_SET = ",\n                queue_table = COALESCE(:queue_table, queue_table)"
 
 
-class AtomicTransaction(SqliteTransactionOps, SqliteSlotTransactionMixin, StoreTransaction):
+class AtomicTransaction(
+    SqliteTransactionOps, SqliteAdmissionTransactionMixin, SqliteSlotTransactionMixin, StoreTransaction
+):
     """Atomic transaction spanning store and queue operations.
 
     This class ensures that stage updates and message pushes happen
@@ -95,7 +96,9 @@ class AtomicTransaction(SqliteTransactionOps, SqliteSlotTransactionMixin, StoreT
         if self._acked is not None:
             record_acked(self._acked[0])
             if not self._acked[1]:
-                logger.warning("ack(%s): the lease was taken by another worker; not deleted", self._acked[0])
+                logger.warning(
+                    "ack(%s): a jump or restart removed the message, or another delivery took it", self._acked[0]
+                )
         commit_captured(self._written_tasks)
         self._written_tasks = []
         if self._due_in is not None:
@@ -258,18 +261,7 @@ class AtomicTransaction(SqliteTransactionOps, SqliteSlotTransactionMixin, StoreT
         # Get message type name using the helper function
         message_type = get_message_type_name(message)
 
-        # Serialize message (same logic as SqliteQueue._serialize_message)
-        data = {}
-        for key, value in message.__dict__.items():
-            if key.startswith("_"):
-                continue
-            if isinstance(value, datetime):
-                data[key] = value.isoformat()
-            elif isinstance(value, Enum):
-                data[key] = value.name
-            else:
-                data[key] = value
-        payload = json.dumps(data)
+        payload = message_payload(message)
 
         self._pushed = True
         due_in = max(0.0, float(delay or 0))

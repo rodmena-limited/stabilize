@@ -28,21 +28,6 @@ def substitute_placeholders(
     return re.sub(r"\{(\w+)\}", replacer, text)
 
 
-def mask_secrets(
-    text: str,
-    context: dict[str, Any],
-    secrets: list[str],
-) -> str:
-    """Mask secret values in text for logging."""
-    masked = text
-    for key in secrets:
-        if key in context:
-            value = str(context[key])
-            if value:
-                masked = masked.replace(value, "***")
-    return masked
-
-
 def get_charset(content_type: str) -> str:
     """Extract charset from Content-Type header."""
     match = re.search(r"charset=([^\s;]+)", content_type, re.IGNORECASE)

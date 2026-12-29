@@ -2,19 +2,41 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
+from stabilize.persistence.connect_errors import explained
+
 if TYPE_CHECKING:
-    import threading
     from collections.abc import Callable, Iterator
     from contextlib import AbstractContextManager
 
 SLICE_SECONDS = 5.0
 STOPPING_WAIT_SECONDS = 1.0
+SAVES_AFTER_STOP_SECONDS = 5.0
 DEFAULT_POOL_TIMEOUT_SECONDS = 30.0
+
+
+class StopEvent(threading.Event):
+    """A processor's stop event, with the moment until which its handlers may repeat a refused save once it is set."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.deadline: float | None = None
+
+    def stop_within(self, seconds: float | None) -> None:
+        """Set the event. A refused save is repeated for *seconds* more, and for five seconds at most."""
+        left = SAVES_AFTER_STOP_SECONDS if seconds is None else min(seconds, SAVES_AFTER_STOP_SECONDS)
+        self.deadline = time.monotonic() + left
+        self.set()
+
+    def clear(self) -> None:
+        self.deadline = None
+        super().clear()
+
 
 _stop: ContextVar[threading.Event | None] = ContextVar("stabilize_processor_stop", default=None)
 
@@ -37,31 +59,31 @@ def bound_to(event: threading.Event, target: Callable[..., Any]) -> Callable[...
 
 
 def acquire(pool: Any) -> AbstractContextManager[Any]:
-    """A pooled connection. On a processor's own threads the wait is cut short once that processor is stopping."""
-    stop = _stop.get()
-    if stop is None:
-        connection: AbstractContextManager[Any] = pool.connection()
-        return connection
-    return _watched(pool, stop)
+    """A pooled connection. On a processor's own threads the wait is cut short once that processor is stopping.
+
+    A wait that times out names the reason of the last failed attempt to connect.
+    """
+    return _watched(pool, _stop.get())
 
 
 @contextmanager
-def _watched(pool: Any, stop: threading.Event) -> Iterator[Any]:
+def _watched(pool: Any, stop: threading.Event | None) -> Iterator[Any]:
     from psycopg_pool import PoolTimeout
 
     total = float(getattr(pool, "timeout", DEFAULT_POOL_TIMEOUT_SECONDS) or DEFAULT_POOL_TIMEOUT_SECONDS)
     deadline = time.monotonic() + total
     while True:
-        stopping = stop.is_set()
+        stopping = stop is not None and stop.is_set()
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise PoolTimeout(f"couldn't get a connection after {total:.2f} sec")
-        borrowed = pool.connection(timeout=min(STOPPING_WAIT_SECONDS if stopping else SLICE_SECONDS, remaining))
+            raise PoolTimeout(explained(pool, f"couldn't get a connection after {total:.2f} sec"))
+        slice_seconds = STOPPING_WAIT_SECONDS if stopping else SLICE_SECONDS
+        borrowed = pool.connection(timeout=remaining if stop is None else min(slice_seconds, remaining))
         try:
             conn = borrowed.__enter__()
-        except PoolTimeout:
+        except PoolTimeout as timed_out:
             if stopping:
-                raise
+                raise PoolTimeout(explained(pool, str(timed_out))) from timed_out
             continue
         break
     try:

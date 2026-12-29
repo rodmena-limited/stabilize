@@ -306,7 +306,8 @@ class _Highway(BaseHTTPRequestHandler):
 
 
 @pytest.fixture()
-def highway() -> Iterator[str]:
+def highway(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    monkeypatch.setenv("STABILIZE_TASK_PRIVATE_HOSTS", "127.0.0.1")
     _Highway.polls.clear()
     _Highway.states = {
         "run-finished": {"state": "completed", "result": {"answer": 42}},

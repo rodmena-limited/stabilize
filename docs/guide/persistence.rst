@@ -234,8 +234,98 @@ workflow each ran to the end on a pool of one connection, driven from one thread
 0.40.0 the test suite fails a test in which a thread borrows from a pool it already
 holds, and that covers the threaded processor too.
 
-0.40.0 also sends fewer round trips to PostgreSQL, which :doc:`query_budget` describes,
-and ``STABILIZE_PG_PIPELINE=0`` switches that off.
+0.40.0 also sends fewer round trips to PostgreSQL. From 0.42.0 the engine measures how far away
+the server is and leaves out the part that costs more than it saves on the same machine. The
+``STABILIZE_PG_PIPELINE`` variable overrides that choice, and :doc:`query_budget` describes both.
+
+Behind PgBouncer
+~~~~~~~~~~~~~~~~
+
+In session mode PgBouncer needs no settings for the engine. In transaction mode it needs:
+
+.. code-block:: ini
+
+    pool_mode = transaction
+    ignore_startup_parameters = options
+    max_prepared_statements = 200
+    server_reset_query_always = 1
+
+The engine sends its session timeouts, and the ``search_path`` of ``schema=``, as the startup parameter
+``options``. A PgBouncer that does not have ``options`` in ``ignore_startup_parameters`` refuses the
+connection. From 0.42.0 the error that ends the wait for a connection says so.
+
+A PgBouncer that ignores ``options`` drops the timeouts, and the first borrow logs a warning for each
+one that is not in force. Versions before 1.26 also drop the ``search_path``. Set both for the role that
+the engine connects as:
+
+.. code-block:: sql
+
+    ALTER ROLE app_b_engine SET search_path = app_b;
+    ALTER ROLE app_b_engine SET lock_timeout = '30s';
+
+From 0.42.0 the store and the queue check at their first use that the table names lead to the schema you
+gave. If they do not, that use raises ``EngineSchemaError`` before anything is written, and the error
+names the schema found and the one expected. Up to 0.41.0 the engine wrote to the tables of the same
+names in ``public`` when that schema had them. The check also covers a ``connect_kwargs["options"]`` of
+your own that has no ``search_path``.
+
+The wake channel (``idle_poll_ms``) does not work through a pooler in transaction mode, see
+:doc:`processor`.
+
+Is the database healthy
+~~~~~~~~~~~~~~~~~~~~~~~
+
+``store.is_healthy(timeout=5.0)`` returns False unless the store can do its work. On PostgreSQL it
+checks that
+
+* a connection is free and the server answers, both within ``timeout`` seconds;
+* the server is not a standby and accepts writes;
+* the server has room. The check writes a temporary file of about 300 kB in the default tablespace of
+  the database, and a server without room refuses it. It skips this when the role's ``temp_file_limit``
+  is 1 MB or less.
+
+On SQLite it reads the file, and checks that the file and its folder can be written and that the disk
+has 1 MB free. A file that another connection has locked for longer than ``timeout`` counts as unhealthy.
+
+Up to 0.41.0 the check was ``SELECT 1``. It returned True on a read-only standby and on a full disk, and
+it did not return at all when the server had stopped answering on an open connection.
+
+When the network goes silent
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+From 0.42.0 the engine's connections carry these libpq settings:
+
+========================  ==========  ==================================================================
+Setting                   Value       What it bounds
+========================  ==========  ==================================================================
+``connect_timeout``       10 s        one attempt to connect
+``tcp_user_timeout``      60 s        how long sent data may stay unacknowledged
+``keepalives_idle``       30 s        silence before the first keepalive probe
+``keepalives_interval``   10 s        time between probes
+``keepalives_count``      3           probes without an answer before the connection ends
+========================  ==========  ==================================================================
+
+A statement whose server or network path has gone fails after about a minute, and the message is
+delivered again. Without these settings Linux waits about fifteen minutes when data is on its way, and
+without a limit when the client only waits for an answer. A value in ``connect_kwargs``, in the
+connection string or in ``PGCONNECT_TIMEOUT`` is kept.
+
+They do not help when the server's machine still answers at the TCP level and PostgreSQL does not. Set
+``PoolOptions(statement_timeout=...)`` for that, or restart the process when ``is_healthy`` stays False.
+
+When PostgreSQL comes back
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+While PostgreSQL refuses connections, the pool tries again in series of 10 s. The attempts of a series
+follow each other after 1, 2 and 4 s, and the next series begins when one ends. The pool finds a server
+that is back within about 5 s, however long it was away. ``PoolOptions(reconnect_timeout=...)`` sets the
+length of a series in seconds. A longer series makes fewer attempts and has longer pauses.
+
+A pool that has its ``min_size`` connections, or whose ``min_size`` is 0, begins another series only while a caller
+waits for a connection. The next caller starts one at once.
+
+Up to 0.41.0 a series lasted 300 s and its pauses doubled up to 128 s, so a worker could stay without a
+connection for that long after the server had come back.
 
 Several tenants on one database
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -480,8 +570,36 @@ monitor takes ``--tenant NAME`` or ``--all-tenants``. In tenancy mode one of the
 required. With ``--all-tenants`` the monitor lists the workflows of every tenant and does not
 open or change them. Start it with ``--tenant NAME`` for that.
 
+In code, ``MonitorDataFetcher(store, queue)`` and ``run_monitor`` show the tenant of the store. Up to
+0.41.0 they showed all tenants when none was given. For all of them pass ``every_tenant=True`` with a store
+and a queue built with ``tenant="all-tenants"``. That name is reserved for this view, so do not give it to a
+tenant of yours. A store that is bound to a tenant refuses ``every_tenant=True`` with ``TenantContextError``,
+and ``queue.counts(every_tenant=True)`` on a queue that is bound to a tenant counts this tenant's messages
+and logs a warning.
+
+What tenants share
+~~~~~~~~~~~~~~~~~~
+
+Tenants in one schema share the database server, and one can slow another down:
+
+* **Durable subscriptions wait for open transactions.** They read events in commit order (see
+  :doc:`event_sourcing`), and an event is held back while an older writing transaction is open anywhere on the
+  database server. One tenant's long transaction therefore delays the subscriptions of all tenants. No event
+  is lost, and the ones held back arrive at the first poll after that transaction has ended. Workflows,
+  ``WorkflowStream`` and the other reads of the event store do not wait. To limit the delay, set
+  ``idle_in_transaction_session_timeout`` for the roles that write to the database.
+* **A shared pool is shared.** Parts of several tenants in one process that use one pool compete for its
+  connections, and a busy tenant can keep another one waiting. Run one process for each tenant, or give each
+  tenant a pool of its own, when each needs a guaranteed share.
+* **Migrations and tenancy changes** lock the tables for all tenants.
+
 The fence
 ~~~~~~~~~
+
+The fence covers writes. The engine adds the tenant to each statement it runs, and a store, queue or event
+store returns the rows of its own tenant only. A role that may read the engine's tables can still select
+another tenant's rows with SQL of its own. If your code reads these tables with the runtime role, add the
+row-level security shown below.
 
 In tenancy mode the engine sets the PostgreSQL setting ``stabilize.tenant`` on every
 transaction it runs, with ``set_config(..., true)``, and ``mg-tenancy enable`` installs
@@ -496,14 +614,25 @@ connection in autocommit mode, because the setting is transaction-local.
 
 Your own writes to engine tables, for example a data fix, run as the table owner with
 ``SET LOCAL stabilize.tenant = '*'`` or as the tenant with ``SET LOCAL stabilize.tenant
-= 'acme'``. A policy of your own can reference the same setting:
+= 'acme'``.
+
+Row-level security on the same setting keeps SQL of your own to one tenant when it reads. Run this as the
+owner for each engine table, after ``mg-tenancy enable``:
 
 .. code-block:: sql
 
+    ALTER TABLE stage_executions ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY engine_rows ON stage_executions USING (true) WITH CHECK (true);
     CREATE POLICY tenant_rows ON stage_executions AS RESTRICTIVE
         USING (stabilize_tenant = current_setting('stabilize.tenant', true)
                OR (current_setting('stabilize.tenant', true) = '*'
                    AND stabilize_is_table_owner('stage_executions'::regclass)));
+
+PostgreSQL shows no row to a role that has a restrictive policy only, which is why there are two. The owner
+is not subject to them. A statement of the runtime role that has not set ``stabilize.tenant`` finds no row.
+This protects against a forgotten filter. It does not stop someone who can run any SQL as the runtime role,
+because that role may set ``stabilize.tenant`` to another tenant. Give code you do not trust a role of its
+own without rights on these tables.
 
 ``PoolOptions(tenant_setting="app.current_tenant")`` makes the engine set your own
 setting to the tenant on each transaction as well, for policies written against it.

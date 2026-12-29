@@ -1,7 +1,8 @@
 Resilience
 ==========
 
-Stabilize is designed to survive failures through optimistic locking, atomic deduplication, crash recovery, circuit breakers, bulkheads, and configuration versioning.
+This page describes what Stabilize does when something fails, and which settings change it. It covers
+optimistic locking, deduplication, crash recovery, circuit breakers, bulkheads and configuration versioning.
 
 Optimistic Locking
 ------------------
@@ -101,7 +102,7 @@ stage whose row had been changed by anything else then never started.
 Atomic Deduplication
 --------------------
 
-Message processing is idempotent. The engine atomically checks if a message was processed *within the same transaction* as the state update. This guarantees "exactly-once" semantics for state transitions.
+The engine records a message as processed in the transaction that writes its state changes. A message that is delivered again finds this record and changes nothing, so its state transitions are applied once. This covers the state in the database. The side effects of a task are outside the transaction and can repeat, as :doc:`stability` describes.
 
 Each message has a unique ``message_id``, and processed messages are tracked in the ``processed_messages`` table:
 
@@ -144,11 +145,12 @@ For high-throughput scenarios, Stabilize uses a probabilistic bloom filter as a 
     # Mark as seen for future fast-path checks
     dedup.mark_seen(message_id)
 
-The bloom filter guarantees:
+What the filter tells you:
 
-*   **No false negatives**: If it says "not seen", it's definitely new
-*   **Low false positives**: ~0.1% chance of unnecessary DB lookups
-*   **Thread-safe**: Safe for concurrent access
+*   "Not seen" means that this process has not marked the message since the filter was last reset. Another
+    process may have handled it, which the database knows.
+*   "Maybe seen" is wrong for about 0.1% of new messages with these settings, and costs one database lookup.
+*   It may be used from several threads.
 
 Monitor filter health:
 
@@ -213,8 +215,8 @@ its environment and does not look at the DSN its store was given. The state live
 ``rc_circuit_breakers``, which ``resilient-circuit-cli pg-setup`` creates. When the table is missing
 the engine logs an error for each processor it builds and keeps the state per process.
 
-A breaker is stored from its first failure on, under the workflow id and the task type. When the
-workflow completes, the engine deletes its rows. A row can remain when a worker reports a failure
+A breaker is stored from its first failure on, under the workflow id, the task type and, from 0.42.0 in
+tenancy mode, the tenant. When the workflow completes, the engine deletes its rows. A row can remain when a worker reports a failure
 after another worker has completed the workflow. Rows of completed workflows are no longer read, and
 you can delete them by ``updated_at`` at any time.
 
@@ -470,7 +472,9 @@ Load config from environment:
 Crash Recovery
 --------------
 
-On startup, ``WorkflowRecovery`` scans for "stuck" workflows (e.g., process crash during execution) and re-queues them safely:
+A workflow moves on because a message in the queue names its next step. When that message is gone,
+for example after a queue table was restored or cleaned, the workflow waits without end.
+``WorkflowRecovery`` reads what the store records, works out which message is missing and pushes it:
 
 .. code-block:: python
 
@@ -483,12 +487,62 @@ On startup, ``WorkflowRecovery`` scans for "stuck" workflows (e.g., process cras
     # Or use the convenience function
     recover_on_startup(store, queue)
 
-Recovery automatically:
+A killed worker needs no recovery on its own. Its message stays in the queue, and another worker takes
+it when the lock has expired.
 
-*   Finds workflows in ``RUNNING`` or ``NOT_STARTED`` state
-*   Re-queues their current stages for continuation
-*   Uses idempotency to prevent duplicate work
-*   Executes pending finalizers for crashed stages
+A sweep looks at every workflow that has not ended and at every workflow that ended inside the recovery
+window with a stage still open. It pushes a message only when the queue holds none that does the same
+work, and a message that a worker is handling counts as queued. These are the cases:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - What the store shows
+     - What recovery pushes
+   * - A workflow that has not started
+     - ``StartWorkflow``
+   * - A stage that can start, or whose start was cut off
+     - ``StartStage``
+   * - A task whose turn has come
+     - ``StartTask``
+   * - A task that is ``RUNNING``
+     - ``RunTask``, or ``CompleteTask`` when its result is already stored
+   * - A task that asked for a jump
+     - ``JumpToStage`` with the stored target, context and outputs (stored from 0.42.0)
+   * - A stage whose tasks and child stages have ended
+     - ``CompleteStage``
+   * - A stage that is ``PAUSED`` in a running workflow
+     - ``ResumeStage``
+   * - A ``SUSPENDED`` stage with a stored signal, or with a wake that is due
+     - ``SignalStage``
+   * - A stage whose parent has ended, that a region cancel names, or that lost a deferred choice
+     - ``CancelStage`` or ``SkipStage``
+   * - A canceled workflow that has not ended, also while it is ``PAUSED``
+     - ``CancelWorkflow`` with the stored user and reason
+   * - A workflow whose stages have ended, or in which a stage failed while others are still open
+     - ``CompleteWorkflow``
+   * - A workflow that has ended with a stage still open
+     - ``CancelStage`` for that stage
+   * - Workflows that wait for a free slot
+     - ``StartWaitingWorkflows``
+
+A workflow that is ``PAUSED`` and not canceled gets no message, because it waits for ``unpause``.
+
+A sweep examines each workflow under a lock, so two sweeps that run at once push a message once. The
+handler of a rebuilt message checks the stage or the task again. If the stage has changed since the
+sweep read it, the handler drops a rebuilt cancel, skip, resume or jump.
+
+Some requests exist only in the queue until a worker handles them. These are ``Orchestrator.cancel``,
+``Orchestrator.restart``, a transient signal, a region cancel and an added instance. If someone deletes
+such a message before a worker has handled it, the store has no trace of it, and you have to send the
+request again.
+
+A stage that asked for a jump under a release before 0.42.0 does not record the target. If its message
+is gone, recovery logs the stage at ``ERROR`` and pushes nothing. Push ``JumpToStage`` with the target,
+or cancel the workflow.
+
+Recovery does not run the finalizers of a process that crashed. They live in the memory of that process.
 
 .. note::
 
@@ -501,9 +555,9 @@ Recovery automatically:
    written before 0.34.0 carry no stamp. A workflow that was already old at the upgrade
    therefore stays unrecovered until something writes to it.
 
-   A ``SUSPENDED`` stage that holds an unconsumed signal row and has no queued message
-   gets a ``SignalStage`` naming that row. A signal buffered before a crash is therefore
-   delivered after it. The handler drops the message if the row was consumed meanwhile.
+   The ``SignalStage`` of a stored signal names the signal's row. The handler drops the
+   message if the row was consumed meanwhile. From 0.42.0 recovery also pushes it while
+   only a timeout wake is queued for the stage.
 
 Metrics
 ~~~~~~~
@@ -555,21 +609,20 @@ thread. Up to 0.37.0 ``start()`` ran the sweep first and polled only when it had
 ``processor.run_recovery()`` before ``start()`` if you need the sweep to finish first.
 
 A sweep reads the live workflows a page of 500 at a time, with a fixed number of statements for each
-page. They read the workflows with their stages and tasks, read their unconsumed signals, and ask the
-queue which executions, stages and tasks have a queued message. A workflow that the page
+page. They read the workflows with their stages and tasks, their unconsumed signals and the region
+cancels that name them, and they ask the queue which executions, stages and tasks have a queued message. A workflow that the page
 shows to be idle beyond the window, or to need no message, is reported from the page. A workflow that
 needs a message is then loaded on its own and examined under the recovery lock, as before.
 
-``recover_on_start`` covers the single-process restart case. The periodic sweeper
-is intended for long-running / distributed deployments where a *peer* worker may
-have died — surviving workers re-queue the orphaned work. You can also trigger a
-sweep manually at any time:
+``recover_on_start`` is enough for a script or a single process that is restarted. Processes that run
+for weeks need ``recovery_interval_seconds`` too, because nothing else notices a message that was lost
+while they run. You can also trigger a sweep yourself at any time:
 
 .. code-block:: python
 
     results = processor.run_recovery()
 
-Recovery failures never disrupt message processing; they are caught and logged.
+A sweep that fails is logged, and the processor goes on handling messages.
 
 Timeout Semantics by Isolation Mode
 -----------------------------------
@@ -620,6 +673,10 @@ mode, which can terminate the worker process:
 
     export STABILIZE_ISOLATION_MODE=process
 
+The task runs on a copy of its stage. The copy has the context, which includes the outputs of earlier stages,
+and no workflow behind it: ``stage.execution`` raises an error there, and ``stage.ancestors()`` is empty. A counter or a
+cache that the task keeps in memory is not seen by the engine or by the next run.
+
 The task, the stage's context and the result have to be picklable. An exception that cannot be sent
 back is raised in the engine as a ``TransientError`` when it was transient and as a ``RuntimeError``
 otherwise, with its type and text. A worker process that dies ends the task at once with its exit
@@ -640,8 +697,11 @@ task at a time. It is **disabled by default**:
     export STABILIZE_TASK_LEASE_TTL_SECONDS=300   # how long a lease outlives a worker that stopped
 
 When enabled, ``RunTaskHandler`` acquires a lease before executing a task and
-releases it afterward; a worker that cannot acquire the lease skips the duplicate
-and logs it at INFO.
+releases it afterward. A worker that cannot acquire the lease returns the message to
+the queue without spending one of its attempts, and logs it at INFO. The message comes
+back after 0.25 s, then after twice as long each time up to the handler's retry delay,
+and no later than the lease ends. Up to 0.41.0 the message was removed. When the holder
+had been killed, the workflow then stayed ``RUNNING`` until a recovery sweep.
 
 The worker that holds a lease extends it every third of the TTL while the task
 runs, from 0.38.0. A lease lasts as long as its task while those extensions reach
@@ -651,8 +711,8 @@ logs an ERROR that names the task and counts ``stabilize.task_lease.lost``, and 
 task keeps running. Set the TTL to several times the longest pause you expect
 between a worker and its database.
 The TTL is how long a lease stays valid after a worker stops without releasing
-it. During that time a re-queued ``RunTask`` for the task is skipped. The task
-runs again within the TTL plus one recovery interval after the worker stopped.
+it. The task runs again as soon as a worker finds that the lease has ended. No recovery
+sweep is needed.
 The default TTL is 300 seconds. It was 3600 up to 0.37.0, where a lease was not
 extended and a task that ran longer than the TTL lost its lease while running.
 From 0.38.0 the database's clock times a lease, and the TTL is counted from the
@@ -667,7 +727,7 @@ table is created on demand.
 
    The lease *narrows* the cross-process duplicate-execution window; it is not an
    exactly-once guarantee. A worker can crash after performing a side effect but
-   before releasing the lease (the lease then expires and recovery re-queues), so
+   before releasing the lease (another worker then runs the task again), so
    tasks with external side effects should still be **idempotent**.
 
 DAG Readiness Evaluation

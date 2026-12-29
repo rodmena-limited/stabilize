@@ -5,6 +5,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
+from stabilize.persistence.store.waiting import Waiting
+
 if TYPE_CHECKING:
     from stabilize.models.stage import StageExecution
     from stabilize.models.workflow import Workflow
@@ -170,6 +172,10 @@ class StoreTransaction(ABC):
         """Store a signal row on the transaction's connection; 0 when the store has no signal table."""
         return 0
 
+    def pending_signal_count(self, execution_id: str, stage_ref_id: str) -> int | None:
+        """The unconsumed signals of a stage, as this transaction sees them; None when it cannot count them."""
+        return None
+
     def discard_signals(self, execution_id: str, stage_ref_id: str) -> int:
         """Delete the pending signals of a stage on the transaction's connection."""
         return 0
@@ -183,12 +189,43 @@ class StoreTransaction(ABC):
         raise NotImplementedError(f"{type(self).__name__} does not support admission control")
 
     def count_running(self, pipeline_config_id: str) -> int:
-        """RUNNING workflows of the config, as this transaction sees them."""
+        """Workflows of the config that hold a slot: RUNNING, or PAUSED after they had started."""
         raise NotImplementedError(f"{type(self).__name__} does not support admission control")
 
     def buffered_ids(self, pipeline_config_id: str, queue_table: str | None = None) -> list[str]:
         """BUFFERED workflow ids of the config, oldest (lowest id) first."""
         raise NotImplementedError(f"{type(self).__name__} does not support admission control")
+
+    def oldest_waiting(self, pipeline_config_id: str) -> str | None:
+        """The lowest id among the BUFFERED workflows of the config on any queue table, or None."""
+        return next(iter(self.buffered_ids(pipeline_config_id)), None)
+
+    def waiting_line(
+        self,
+        pipeline_config_id: str,
+        queue_table: str,
+        *,
+        now: int,
+        running: int | None = None,
+        most: int | None = None,
+    ) -> list[Waiting]:
+        """BUFFERED workflows of the config on *queue_table*, lowest id first, at most *most* of them.
+
+        With *running*, the number of taken slots, only those that leave the line, canceled or past their
+        start time expiry, and those whose limit is above that number. A store that cannot tell without
+        loading the workflows returns the whole line, with a limit of None.
+        """
+        return [
+            Waiting(one, None, self.workflow_status(one)[1], False)
+            for one in self.buffered_ids(pipeline_config_id, queue_table=queue_table)
+        ]
+
+    def wake_other_tables(self, pipeline_config_id: str, queue_table: str, *, now: int, running: int) -> int:
+        """Queue one StartWaitingWorkflows on each other queue table where ``waiting_line`` is not empty.
+
+        A table that already holds one that no worker has claimed gets no second one. Returns the number queued.
+        """
+        return 0
 
     def workflow_status(self, workflow_id: str) -> tuple[str | None, bool]:
         """The workflow's status name and is_canceled flag as this transaction sees them."""

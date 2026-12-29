@@ -107,6 +107,16 @@ class PostgresSignalTransactionMixin:
             return 0
         return int(row["id"] if isinstance(row, dict) else row[0])
 
+    def pending_signal_count(self, execution_id: str, stage_ref_id: str) -> int:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "SELECT COUNT(*) AS n FROM workflow_signals WHERE execution_id = %(e)s AND stage_ref_id = %(s)s "
+                "AND consumed = FALSE AND stabilize_tenant = %(tenant)s",
+                {"e": execution_id, "s": stage_ref_id, "tenant": self._tenant},
+            )
+            row = cur.fetchone()
+        return int(row["n"] if isinstance(row, dict) else row[0])
+
     def discard_signals(self, execution_id: str, stage_ref_id: str) -> int:
         with self._conn.cursor() as cur:
             cur.execute(

@@ -1,21 +1,23 @@
 # Stabilize
 
 Stabilize is a durable workflow engine for Python. You describe work as a
-directed graph of stages, and the engine runs it — in parallel where the graph
-allows, resuming exactly where it left off after a crash, and recording every
-state transition for audit and replay. It runs embedded in your process on
-SQLite, or against PostgreSQL for multi-node deployments; there is no separate
-server or scheduler to operate.
+directed graph of stages, and the engine runs it, in parallel where the graph
+allows. It stores each step in a database, and after a crash the workflow goes on
+from the last step that was stored. With event sourcing on, it also records the
+state transitions for audit and replay. It runs embedded in your process on
+SQLite, or against PostgreSQL for deployments with several workers. There is no
+separate server or scheduler to operate.
 
-The engine was built for reliable orchestration in general, and it turns out to
-be a particularly good foundation for **agentic systems**: LLM agents are
-long-running, make expensive external calls, loop, wait on humans, and must not
-lose progress when something fails. Stabilize persists every step, recovers lost
-work from committed state, and records each handled message so a redelivery is
-not handled twice; the cases in which a task's side effect can still repeat are
-listed in docs/guide/stability.rst. This document is organised around building
-agentic workflows, from a single model call to a multi-agent system, but the
-same primitives apply to any pipeline.
+It suits **agentic systems** well, because LLM agents run for a long time, make
+expensive external calls, loop and wait on humans. Stabilize rebuilds lost work
+from the stored state, and it records each message it has handled, so that a
+message delivered again is not handled again. A task can still run more than once,
+for example when a worker dies after the task's side effect and before its result
+is stored. [Stability and delivery guarantees](https://stabilize.readthedocs.io/en/latest/guide/stability.html)
+lists these cases. Give a task with side effects an idempotency key.
+
+This document is organised around building agentic workflows, from a single model
+call to a multi-agent system, but the same primitives apply to any pipeline.
 
 ## Build with your coding agent
 
@@ -38,45 +40,39 @@ Then ask your agent, for example:
 The reference documents the whole API — DAG construction, the built-in tasks, the
 control-flow patterns, and the agentic toolkit (tool-calling LLM agents,
 human-in-the-loop approvals, live streaming, and fan-in reducers) — with runnable
-templates. It is validated end to end: given only `stabilize prompt` and a
-multi-agent task, a model generated a complete, correct workflow on the first
-attempt and ran it — parallel tool-using agents, a quorum join, a durable
-approval gate, and streaming, all from the reference alone.
+templates.
 
 The rest of this README walks through the same concepts by hand, so you
 understand what your agent is building.
 
 ## Why Stabilize
 
-**Durability is built in, not bolted on.** Every step commits the new workflow
-state and the message that continues the workflow in a single database
-transaction. A process that is killed mid-run leaves no half-written state and
-no lost work: on restart, recovery re-queues precisely the work that was in
-flight. For an agent that has already spent real time and money on model calls,
-this is the difference between resuming and starting over.
+**Steps are durable.** Each step commits the new workflow state and the message
+that continues the workflow in one database transaction. When a process is
+killed, its open transaction is rolled back and its message is delivered again
+after the message's lock has run out. A stage that had finished does not run
+again, and an agent keeps the model calls it has already paid for.
 
-Recovery is something you turn on, not something that happens by itself. The
-state is durable either way, but the sweep that re-queues in-flight work runs
-only when you ask for it — `recover_on_startup(store, queue)` at boot, or
-`recover_on_start=True` / `recovery_interval_seconds=...` on the processor. It
-also considers only workflows started within `recovery_max_age_hours` (24 by
-default), which is worth raising if your workflows outlive that.
+A message can still be lost, for example when somebody deletes it from the queue.
+Recovery then rebuilds it from the stored state. You turn recovery on: call
+`recover_on_startup(store, queue)` at boot, or set `recover_on_start=True` or
+`recovery_interval_seconds=...` on the processor. It leaves a workflow alone that
+has had no activity for `recovery_max_age_hours` (24 by default). Raise this if
+your workflows wait longer.
 
-**Control flow is expressive.** Beyond fan-out and fan-in, Stabilize implements
-a large subset of the van der Aalst workflow patterns: proceed when *k of n*
-branches finish, proceed on the *first* branch to finish, mutual exclusion,
-milestones, deferred choice, and dynamic routing that lets a task jump back to
-an earlier stage to form a bounded loop. Agent behaviours that are awkward to
-express as a static graph — retry-until-good, race several strategies, gather a
-quorum of results — map directly onto these primitives.
+**Control flow goes beyond fan-out and fan-in.** Stabilize implements 28 of the
+43 control-flow patterns of van der Aalst et al. A stage can proceed when *k of n*
+branches finish or when the *first* one does. There is mutual exclusion, there are
+milestones and deferred choices, and a task can jump back to an earlier stage to
+form a bounded loop. The [flow control guide](https://stabilize.readthedocs.io/en/latest/guide/flow_control.html)
+names the patterns it has and those it does not have.
 
-**Agents are first-class.** A small, dependency-light toolkit ships with the
-engine: a provider-agnostic chat client, a tool-calling ReAct agent that runs as
-a single durable task, human-in-the-loop approvals that survive restarts, live
-progress streaming, and declarative reducers for combining parallel results.
+**A toolkit for agents is included.** It has a chat client for any
+server that speaks the OpenAI chat format, a tool-calling agent that runs as one task and stores its steps,
+approvals that survive restarts, progress streaming, and reducers that combine
+the results of parallel branches.
 
-**It stays out of your way.** Stabilize is a library. Import it, point it at a
-SQLite file, and run. There is nothing to deploy.
+**It is a library.** Import it, point it at a SQLite file, and run.
 
 ## Installation
 
@@ -87,6 +83,11 @@ pip install stabilize[all]       # all optional features
 ```
 
 Requires Python 3.11 or newer.
+
+A workflow definition is code. Whoever may write one can run commands with the
+rights of the worker. From 0.42.0 the built-in tasks ask their worker before they
+use its files, its environment, a private host or a privileged container
+([worker permissions](https://stabilize.readthedocs.io/en/latest/guide/worker_permissions.html)).
 
 ## Core concepts
 
@@ -109,11 +110,10 @@ workflow uses; the processor registers the built-in handlers for you.
 
 ## Building agentic workflows
 
-The examples below use the built-in LLM toolkit with a cloud model served over
-an Ollama-compatible endpoint. The client is provider-agnostic — set
-`api="openai"` with a `base_url` for any OpenAI-compatible gateway. API keys are
-read from the environment (`OLLAMA_API_KEY` or `OPENAI_API_KEY`); never hard-code
-them.
+The examples below use the built-in LLM toolkit. Its client works with any server
+that offers `/chat/completions` in the OpenAI format, whichever company or machine
+runs the model. The address comes from `base_url` or `OPENAI_BASE_URL`, and the key
+from `OPENAI_API_KEY`. Do not write a key into the code.
 
 ### Simple: a single model call
 
@@ -127,7 +127,7 @@ from stabilize import (
 )
 from stabilize.llm import LLMClient, LLMTask
 
-client = LLMClient(model="glm-5.2", base_url="https://ollama.com", api="ollama")
+client = LLMClient(model="your-model", base_url="https://llm.example.com/v1")
 
 store = SqliteWorkflowStore("sqlite:///agent.db", create_tables=True)
 queue = SqliteQueue("sqlite:///agent.db")
@@ -178,7 +178,8 @@ delivers it again; `processor.start()` does this for you.
 Real agents use tools and often need a human to sign off before an action takes
 effect. `AgentLoopTask` runs a full ReAct loop — the model calls tools, reads the
 results, and calls more tools until it produces an answer — inside a single
-durable task. `ApprovalTask` suspends the workflow until an approval arrives; the
+task. A processor stores the conversation after each step, and another worker
+goes on from there when the first one is lost. `ApprovalTask` suspends the workflow until an approval arrives; the
 suspension is persisted, so the workflow can wait for minutes or days, and
 survives a restart.
 
@@ -200,7 +201,7 @@ def account_balance(user_id: str) -> str:
     return lookup_balance(user_id)
 
 
-client = LLMClient(model="glm-5.2", base_url="https://ollama.com", api="ollama")
+client = LLMClient(model="your-model", base_url="https://llm.example.com/v1")
 tools = ToolRegistry().add(account_balance)
 
 store = SqliteWorkflowStore("sqlite:///agent.db", create_tables=True)
@@ -339,10 +340,12 @@ build and test a small library.
 ## Durability, and why it matters for agents
 
 Each handler commits three things in one transaction: the updated stage or task
-state, the message that advances the workflow, and a deduplication record. There
-is no window in which state is saved but the next step is lost, or a step runs
-twice. When a worker dies, `WorkflowRecovery` inspects durable state on startup
-and re-queues exactly the work that was interrupted.
+state, the message that advances the workflow, and a deduplication record. If the
+process dies before the commit, none of them is stored and the message is
+delivered again. If it dies after the commit, the next message is already in the
+queue. A task's own side effects are outside this transaction, so a task that was
+interrupted runs again. `WorkflowRecovery` compares the stored state with the
+queue and pushes the messages that are missing.
 
 ```python
 from stabilize.queue.processor.config import QueueProcessorConfig
@@ -352,18 +355,19 @@ processor = QueueProcessor(queue, config=config, store=store, task_registry=regi
 processor.start()   # interrupted workflows resume automatically
 ```
 
-For an agent, "resume rather than restart" is not a nicety. A research run that
-made forty tool calls and three model calls before the machine rebooted picks up
-where it stopped, not from the beginning. Combined with the event log, you can
-also replay a completed run to reconstruct its state at any point — useful for
-debugging non-deterministic agent behaviour after the fact.
+An agent loop is stored step by step from 0.42.0. When the machine reboots after
+forty tool calls, the next worker goes on with the model call or the tool call
+that was interrupted, and makes only this one again. The
+[guide](https://stabilize.readthedocs.io/en/latest/guide/agentic.html) names the
+cases in which the steps are not stored. With the event log you can also rebuild
+the state of a run at an earlier point in time.
 
 ## Agentic building blocks
 
 All of the following are additive and opt-in.
 
-**LLM toolkit** (`stabilize.llm`). `LLMClient` speaks the OpenAI and Ollama chat
-APIs. `LLMTask` is a one-shot call; `AgentLoopTask` is a bounded ReAct
+**LLM toolkit** (`stabilize.llm`). `LLMClient` speaks the OpenAI chat
+format. `LLMTask` is a one-shot call; `AgentLoopTask` is a bounded ReAct
 tool-calling loop. `@tool` and `ToolRegistry` turn functions into model tools and
 dispatch the model's calls back to them. The toolkit is standard-library only and
 is never imported by the core engine.
@@ -372,13 +376,14 @@ is never imported by the core engine.
 `send_signal`, and `get_signal` wrap the engine's durable suspend-and-signal
 machinery. A gate can wait indefinitely and survives restarts.
 
-**Streaming** (`stabilize.streaming`). `WorkflowStream` consumes a workflow's
-events live or replays them from the durable log; `emit_progress` lets a task
-push progress or token updates to any listener.
+**Streaming** (`stabilize.streaming`). `WorkflowStream` reads a workflow's events
+live or from the event store, and `emit_progress` lets a task report progress or
+tokens. With an event store, a stream also receives what workers in other
+processes reported. Without one it receives the events of its own process.
 
 **Fan-in reducers** (`stabilize.reducers`). Set `output_reducers` on a join stage
-to combine parallel branches — `collect`, `sum`, `merge`, or a function you
-register — instead of the default last-writer-wins.
+to combine what parallel branches wrote under one key with `collect`, `sum`,
+`merge` or a function you register. Without a reducer the last value wins.
 
 ## Built-in tasks
 
@@ -461,8 +466,9 @@ Concurrent runs against one database wait for each other, up to `--lock-timeout`
 
 From 0.40.0 the engine makes fewer round trips to PostgreSQL. A transaction's `BEGIN` travels
 with its first statement, and a stage or a workflow is loaded in one round trip. One more stage
-in a chain costs about 50 round trips, and 0.39.0 took about 105. `STABILIZE_PG_PIPELINE=0`
-sends each statement in a round trip of its own again
+in a chain costs about 50 round trips, and 0.39.0 took about 105. From 0.42.0 `BEGIN` travels
+alone again where the server answers within 0.3 ms, because it is faster there.
+`STABILIZE_PG_PIPELINE=0` sends each statement in a round trip of its own
 ([query budget](https://stabilize.readthedocs.io/en/latest/guide/query_budget.html)).
 
 A project whose own migretti history is in the same schema as stabilize's tables keeps
@@ -512,7 +518,8 @@ BEGIN
 END $$;
 ```
 
-**Event sourcing** is one call, after which every transition is recorded:
+**Event sourcing** is one call, after which the engine records the state
+transitions of workflows, stages and tasks as events:
 
 ```python
 from stabilize.events import configure_event_sourcing, SqliteEventStore

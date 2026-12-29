@@ -11,6 +11,7 @@ the ref_ids of all stages this stage depends on.
 
 from __future__ import annotations
 
+import warnings
 import weakref
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -46,6 +47,13 @@ _IN_PROGRESS = frozenset(
         WorkflowStatus.BUFFERED,
     }
 )
+
+
+def _seen_by_parent(child: StageExecution) -> WorkflowStatus:
+    """The status of a child; a multi-merge child that can still run again counts as running."""
+    from stabilize.dag.multi_merge import is_open
+
+    return WorkflowStatus.RUNNING if is_open(child) else child.status
 
 
 def _after_stage_outcome(statuses: list[WorkflowStatus]) -> WorkflowStatus | None:
@@ -103,13 +111,12 @@ class StageExecution(StageNavigationMixin):
     version: int = 0
     stabilize_updated_at: int | None = None
 
-    # Finalizer support: cleanup on failure and registered finalizer names
     cleanup_on_failure: bool = False
     finalizer_names: list[str] = field(default_factory=list)
 
     # ========== Advanced Control-Flow Pattern Fields ==========
 
-    # Join semantics (WCP-7,8,9,28-33,37,38)
+    # Join semantics (WCP-7,8,9,30,33,37,38)
     join_type: JoinType = JoinType.AND
     join_threshold: int = 0  # For N_OF_M join: how many upstreams needed
 
@@ -164,6 +171,26 @@ class StageExecution(StageNavigationMixin):
             self.context["_concurrency_limit"] = self.concurrency_limit
         else:
             self.concurrency_limit = self.context.get("_concurrency_limit", 0)
+        if self.cleanup_on_failure or self.finalizer_names:
+            warnings.warn(
+                f"stage {self.ref_id!r}: cleanup_on_failure and finalizer_names have no effect. "
+                "Register cleanup with stabilize.finalizers.get_finalizer_registry()",
+                DeprecationWarning,
+                stacklevel=3,
+            )
+
+    def context_to_store(self) -> dict[str, Any]:
+        """The context with the settings that a store keeps in it instead of in a column."""
+        held = dict(self.context)
+        if self.output_reducers:
+            held["_output_reducers"] = dict(self.output_reducers)
+        else:
+            held.pop("_output_reducers", None)
+        if self.concurrency_key:
+            held["_concurrency_key"] = self.concurrency_key
+        if self.concurrency_limit:
+            held["_concurrency_limit"] = self.concurrency_limit
+        return held
 
     # ========== Phase-Version State Tracking ==========
 
@@ -284,9 +311,9 @@ class StageExecution(StageNavigationMixin):
         doesn't report SUCCEEDED while after-stages are still running.
         """
         # Collect statuses from all components
-        before_stage_statuses = [s.status for s in self.before_stages()]
+        before_stage_statuses = [_seen_by_parent(s) for s in self.before_stages()]
         task_statuses = [t.status for t in self.tasks]
-        after_stage_statuses = [s.status for s in self.after_stages()]
+        after_stage_statuses = [_seen_by_parent(s) for s in self.after_stages()]
 
         # Core statuses (before-stages + tasks) determine the main outcome
         core_statuses = before_stage_statuses + task_statuses

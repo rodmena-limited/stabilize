@@ -15,6 +15,8 @@ import logging
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
+from stabilize.persistence.health import sqlite_is_healthy
+from stabilize.persistence.pool_options import DEFAULT_HEALTH_TIMEOUT_SECONDS
 from stabilize.persistence.schema_check import check_sqlite_tables
 from stabilize.persistence.sqlite.operations import (
     cleanup_old_processed_messages as _cleanup_old_processed_messages,
@@ -120,15 +122,14 @@ class SqliteWorkflowStore(
         """Create database tables if they don't exist."""
         create_tables(self._get_connection())
 
-    def is_healthy(self) -> bool:
-        """Check if the database connection is healthy."""
+    def is_healthy(self, timeout: float | None = None) -> bool:
+        """Whether the file can be read within *timeout* seconds (2 by default) and written, and its disk has room."""
+        seconds = DEFAULT_HEALTH_TIMEOUT_SECONDS if timeout is None else timeout
         try:
             conn = self._get_connection()
-            conn.execute("SELECT 1")
         except Exception:
             return False
-        else:
-            return True
+        return sqlite_is_healthy(conn, self._manager._parse_sqlite_path(self.connection_string), seconds)
 
     @contextmanager
     def transaction(self, queue: Queue | None = None) -> Iterator[StoreTransaction]:

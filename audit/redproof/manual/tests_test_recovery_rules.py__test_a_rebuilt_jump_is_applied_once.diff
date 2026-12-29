@@ -1,0 +1,13 @@
+test-id: tests/test_recovery_rules.py::test_a_rebuilt_jump_is_applied_once[sqlite]
+test-id: tests/test_recovery_rules.py::test_a_rebuilt_jump_is_applied_once[postgres]
+--- a/src/stabilize/handlers/jump_to_stage/handler.py
++++ b/src/stabilize/handlers/jump_to_stage/handler.py
+@@ -182,8 +182,6 @@
+         """Handle jump with concurrency retry support."""
+ 
+         def on_stage(jumping: StageExecution) -> None:
+-            if self.is_superseded(message, jumping, "JumpToStage"):
+-                return
+             # Retrieve full execution to access all stages
+             # (retrieve_stage only returns partial execution with one stage)
+             execution = self.repository.retrieve(message.execution_id)

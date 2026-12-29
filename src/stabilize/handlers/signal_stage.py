@@ -148,85 +148,7 @@ class SignalStageHandler(StabilizeHandler[SignalStage]):
 
             # Stage is not SUSPENDED
             if message.persistent:
-                if stage.status.is_complete:
-                    self._refuse_undeliverable(message, stage)
-                    return
-
-                store_backed = self.repository.supports_signal_storage()
-                context_buffered = stage.context.get("_buffered_signals", [])
-                if store_backed:
-                    depth = self.repository.pending_signal_count(stage.execution.id, stage.ref_id) + len(
-                        context_buffered
-                    )
-                else:
-                    depth = len(context_buffered)
-
-                if depth >= self.handler_config.signal_buffer_max:
-                    self._refuse_overflow(message, stage, depth)
-                    return
-
-                logger.info(
-                    "Buffering persistent signal '%s' for stage %s (current status: %s)",
-                    message.signal_name,
-                    stage.name,
-                    stage.status,
-                )
-
-                with self.repository.transaction(self.queue) as txn:
-                    if txn.lock_stage(stage.id) == WorkflowStatus.SUSPENDED.name:
-                        logger.info(
-                            "Stage %s suspended while signal '%s' was being buffered; delivering it",
-                            stage.name,
-                            message.signal_name,
-                        )
-                        row_id = message.signal_row_id
-                        if row_id is None and store_backed:
-                            row_id = (
-                                txn.buffer_signal(
-                                    stage.execution.id,
-                                    stage.ref_id,
-                                    message.signal_name,
-                                    message.signal_data,
-                                    user=message.user,
-                                    persistent=True,
-                                )
-                                or None
-                            )
-                        txn.push_message(
-                            SignalStage(
-                                execution_type=message.execution_type,
-                                execution_id=message.execution_id,
-                                stage_id=message.stage_id,
-                                signal_name=message.signal_name,
-                                signal_data=message.signal_data,
-                                persistent=True,
-                                user=message.user,
-                                signal_row_id=row_id,
-                            )
-                        )
-                        self.mark_in(txn, message, "SignalStage")
-                        return
-                    if message.signal_row_id is None:
-                        stored = 0
-                        if store_backed:
-                            stored = txn.buffer_signal(
-                                stage.execution.id,
-                                stage.ref_id,
-                                message.signal_name,
-                                message.signal_data,
-                                user=message.user,
-                                persistent=True,
-                            )
-                        if not stored:
-                            context_buffered.append(
-                                {
-                                    "signal_name": message.signal_name,
-                                    "signal_data": message.signal_data,
-                                }
-                            )
-                            stage.context["_buffered_signals"] = context_buffered
-                            txn.store_stage(stage)
-                    self.mark_in(txn, message, "SignalStage")
+                self._keep(message, stage)
             else:
                 # WCP-23: Transient signal - discard
                 logger.debug(
@@ -245,6 +167,80 @@ class SignalStageHandler(StabilizeHandler[SignalStage]):
 
         self.with_stage(message, on_stage)
 
+    def _keep(self, message: SignalStage, stage: StageExecution) -> None:
+        """Store a persistent signal for a stage that is not SUSPENDED, or refuse it.
+
+        The status and the number of stored signals are read under the stage's lock, in the transaction that
+        stores the signal. A stage that suspended meanwhile gets the signal delivered.
+        """
+        store_backed = self.repository.supports_signal_storage()
+        in_context = list(stage.context.get("_buffered_signals", []))
+        with self.repository.transaction(self.queue) as txn:
+            locked = txn.lock_stage(stage.id)
+            status = stage.status if locked is None else WorkflowStatus[locked]
+            if status == WorkflowStatus.SUSPENDED:
+                self._deliver_after_all(txn, message, stage, store_backed=store_backed)
+                return
+            depth = len(in_context)
+            if store_backed:
+                waiting = txn.pending_signal_count(stage.execution.id, stage.ref_id)
+                if waiting is None:
+                    waiting = self.repository.pending_signal_count(stage.execution.id, stage.ref_id)
+                depth += waiting
+            full = message.signal_row_id is None and depth >= self.handler_config.signal_buffer_max
+            if not status.is_complete and not full:
+                logger.info(
+                    "Buffering persistent signal '%s' for stage %s (current status: %s)",
+                    message.signal_name,
+                    stage.name,
+                    status,
+                )
+                if message.signal_row_id is None and not (store_backed and self._store_row(txn, message, stage)):
+                    entry = {"signal_name": message.signal_name, "signal_data": message.signal_data}
+                    stage.context["_buffered_signals"] = [*in_context, entry]
+                    txn.store_stage(stage)
+                self.mark_in(txn, message, "SignalStage")
+                return
+        if status.is_complete:
+            self._refuse_undeliverable(message, stage, status)
+        else:
+            self._refuse_overflow(message, stage, depth)
+
+    def _store_row(self, txn: StoreTransaction, message: SignalStage, stage: StageExecution) -> int:
+        return txn.buffer_signal(
+            stage.execution.id,
+            stage.ref_id,
+            message.signal_name,
+            message.signal_data,
+            user=message.user,
+            persistent=True,
+        )
+
+    def _deliver_after_all(
+        self, txn: StoreTransaction, message: SignalStage, stage: StageExecution, *, store_backed: bool
+    ) -> None:
+        logger.info(
+            "Stage %s suspended while signal '%s' was being buffered; delivering it",
+            stage.name,
+            message.signal_name,
+        )
+        row_id = message.signal_row_id
+        if row_id is None and store_backed:
+            row_id = self._store_row(txn, message, stage) or None
+        txn.push_message(
+            SignalStage(
+                execution_type=message.execution_type,
+                execution_id=message.execution_id,
+                stage_id=message.stage_id,
+                signal_name=message.signal_name,
+                signal_data=message.signal_data,
+                persistent=True,
+                user=message.user,
+                signal_row_id=row_id,
+            )
+        )
+        self.mark_in(txn, message, "SignalStage")
+
     def _mark_processed(self, message: SignalStage) -> None:
         if not message.message_id:
             return
@@ -255,7 +251,7 @@ class SignalStageHandler(StabilizeHandler[SignalStage]):
                 execution_id=message.execution_id,
             )
 
-    def _refuse_undeliverable(self, message: SignalStage, stage: StageExecution) -> None:
+    def _refuse_undeliverable(self, message: SignalStage, stage: StageExecution, status: WorkflowStatus) -> None:
         count, emit = self._refusals.record(message.execution_id, stage.ref_id)
         log = logger.warning if emit else logger.debug
         log(
@@ -266,7 +262,7 @@ class SignalStageHandler(StabilizeHandler[SignalStage]):
             stage.name,
             stage.ref_id,
             message.execution_id,
-            stage.status,
+            status,
             message.signal_name,
         )
         self._mark_processed(message)

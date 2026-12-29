@@ -44,6 +44,7 @@ for entry in "${EXPECT[@]}"; do
         bad=$((bad + 1))
     elif ! grep -qF -- "$marker" <<<"$out"; then
         echo ">>> RED FOR ANOTHER REASON: output lacks the stated marker '$marker'"
+        printf '%s\n' "$out" | grep -E '^E  ' | head -8
         printf '%s\n' "$out" | tail -30
         bad=$((bad + 1))
     else

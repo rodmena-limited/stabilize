@@ -163,10 +163,18 @@ def test_the_monitor_refuses_a_tenant_in_single_tenant_mode(url: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("tenant", "watched", "allowed"), [("", "", True), ("", None, True), ("acme", "acme", True), ("acme", None, False)]
+    ("tenant", "watched", "every_tenant", "allowed"),
+    [
+        ("", "", False, True),
+        ("", None, False, True),
+        ("", None, True, True),
+        ("acme", "acme", False, True),
+        ("acme", None, False, True),
+        ("all-tenants", None, True, False),
+    ],
 )
 def test_actions_need_the_tenant_of_the_workflow(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, tenant: str, watched: str | None, allowed: bool
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, tenant: str, watched: str | None, every_tenant: bool, allowed: bool
 ) -> None:
     url = f"sqlite:///{tmp_path / 'actions.db'}"
     if tenant:
@@ -179,7 +187,7 @@ def test_actions_need_the_tenant_of_the_workflow(
     try:
         wf = Workflow.create(application="invoicing", name="w", stages=[stage("a", "mark")])
         store.store(wf)
-        fetcher = MonitorDataFetcher(store, queue, tenant=watched)
+        fetcher = MonitorDataFetcher(store, queue, tenant=watched, every_tenant=every_tenant)
         (view,) = fetcher.fetch().workflows
         assert isinstance(view, WorkflowView)
         item = {"type": "workflow", "data": view}

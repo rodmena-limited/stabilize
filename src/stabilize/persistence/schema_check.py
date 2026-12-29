@@ -52,8 +52,31 @@ def _problems_for_columns(table: str, present: dict[str, dict[str, Any]], backen
     return problems
 
 
+def _check_resolution(cur: Any, schema: str, tables: list[str], present: dict[str, Any]) -> None:
+    """Raise EngineSchemaError when an unqualified table name does not lead to *schema* on this connection."""
+    cur.execute(
+        "SELECT t.name, n.nspname, current_setting('search_path'), current_user FROM unnest(%s::text[]) AS t(name) "
+        "LEFT JOIN pg_class c ON c.oid = to_regclass(t.name) LEFT JOIN pg_namespace n ON n.oid = c.relnamespace",
+        (tables,),
+    )
+    rows = cur.fetchall()
+    astray = [(table, found) for table, found, _, _ in rows if found != schema and (found or table in present)]
+    if not astray:
+        return
+    leads = ", ".join(f"{table} leads to {f'{found}.{table}' if found else 'no table'}" for table, found in astray)
+    search_path, role = rows[0][2], rows[0][3]
+    raise EngineSchemaError(
+        f"the engine's tables are expected in schema {schema}, and on this connection {leads} "
+        f"(search_path {search_path}). Nothing was written. A pooler in transaction mode that lists options in "
+        "ignore_startup_parameters drops the search_path that schema= sends, and so does a caller's own options "
+        f"without one. Run ALTER ROLE {role} SET search_path = {schema}, or give the search_path in your options"
+    )
+
+
 def check_postgres_tables(conn: Any, schema: str | None, tables: list[str], mode: Callable[[], str]) -> None:
     """Raise EngineSchemaError unless every table has the listed columns, the tenant shape and the fence.
+
+    The names the engine's statements use must also lead to *schema*.
 
     *mode* is read after the catalog queries, because the first statement on an armed connection is what
     reads the mode record.
@@ -81,6 +104,7 @@ def check_postgres_tables(conn: Any, schema: str | None, tables: list[str], mode
                 "nullable": bool(nullable),
                 "default": default,
             }
+        _check_resolution(cur, schema, tables, present)
         cur.execute(
             "SELECT c.relname, t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
             "JOIN pg_namespace n ON n.oid = c.relnamespace "

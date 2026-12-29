@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from stabilize.audit import audit
 from stabilize.handlers.admission import NO_INITIAL_STAGES, limits_concurrency, start_running, try_lock_admission
 from stabilize.handlers.base import StabilizeHandler
+from stabilize.handlers.never_started import cancel_never_started
 from stabilize.models.status import WorkflowStatus
 from stabilize.queue.messages import (
     CancelWorkflow,
@@ -130,16 +131,17 @@ class StartWorkflowHandler(StabilizeHandler[StartWorkflow]):
             return None
         limit = execution.max_concurrent_executions
         running = txn.count_running(config_id)
-        waiting_older = [w for w in txn.buffered_ids(config_id) if w < execution.id]
+        oldest = txn.oldest_waiting(config_id)
+        waiting_older = oldest is not None and oldest < execution.id
         if waiting_older and running < limit:
             txn.push_message(StartWaitingWorkflows(pipeline_config_id=config_id, purge_queue=False))
         if running >= limit or waiting_older:
             logger.info(
-                "Execution %s buffered (running=%d limit=%d older waiting=%d)",
+                "Execution %s buffered (running=%d limit=%d older waiting=%s)",
                 execution.id,
                 running,
                 limit,
-                len(waiting_older),
+                waiting_older,
             )
             self.claim_workflow_status(txn, execution, WorkflowStatus.BUFFERED)
             self._mark(txn, message)
@@ -190,6 +192,7 @@ class StartWorkflowHandler(StabilizeHandler[StartWorkflow]):
     def _terminate(self, execution: Workflow, message: StartWorkflow) -> None:
         execution.end_time = self.current_time_millis()
         with self.repository.transaction(self.queue) as txn:
+            cancel_never_started(self, txn, execution, execution.end_time)
             self.claim_workflow_status(txn, execution, WorkflowStatus.CANCELED)
             self._mark(txn, message)
             self.record_workflow_end(execution, WorkflowStatus.CANCELED)

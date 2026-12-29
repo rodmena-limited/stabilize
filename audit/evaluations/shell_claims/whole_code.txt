@@ -1,0 +1,2 @@
+export x={v}; tput longname; printenv x | bash
+export x={v}; n=x; printenv $n | bash

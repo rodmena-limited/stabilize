@@ -201,7 +201,7 @@ def merge_ancestor_outputs(
     return merged
 
 
-def _read_by(lineage: AbstractSet[str], outputs: dict[str, Any], context: Mapping[str, Any]) -> dict[str, Any]:
+def read_by(lineage: AbstractSet[str], outputs: dict[str, Any], context: Mapping[str, Any]) -> dict[str, Any]:
     """What a stage reads of an ancestor whose latest run has not come to its own end.
 
     It is the last complete run, or else the outputs. *lineage* is the stage and its ancestors. The last run
@@ -218,7 +218,7 @@ def outputs_read(stage: StageExecution, reader: StageExecution) -> dict[str, Any
     """The outputs that *reader* gets of *stage*, which it requires."""
     if stage.status in RUN_COMPLETE_STATUSES:
         return stage.outputs
-    return _read_by({reader.ref_id, *reader.requisite_stage_ref_ids}, stage.outputs, stage.context)
+    return read_by({reader.ref_id, *reader.requisite_stage_ref_ids}, stage.outputs, stage.context)
 
 
 def merged_ancestors(
@@ -234,5 +234,5 @@ def merged_ancestors(
     lineage = {stage_ref_id, *requisites_of}
     ancestors = lineage - {stage_ref_id}
     ordered = topological_order(ancestors, requisites_of)
-    read = {ref: _read_by(lineage, outputs, unfinished.get(ref, {})) for ref, outputs in outputs_of.items()}
+    read = {ref: read_by(lineage, outputs, unfinished.get(ref, {})) for ref, outputs in outputs_of.items()}
     return merge_ancestor_outputs(ordered, read, requisites_of, stage_ref_id=stage_ref_id)

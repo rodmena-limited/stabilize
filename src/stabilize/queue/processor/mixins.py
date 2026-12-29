@@ -275,11 +275,25 @@ class QueueProcessorMixin:
         count = dedup.hydrate(ids)
         logger.debug("Hydrated dedup bloom filter with %d processed message IDs", count)
 
+    def _drop_finished_results(self) -> None:
+        if self._store is None:
+            return
+        from stabilize.handlers.run_task import held_results
+
+        try:
+            held_results.drop_finished(self._store)
+        except TenancyModeChanged as e:
+            self._latch(e)
+            raise
+        except Exception as e:
+            logger.warning("Held results could not be checked against the store: %s", e)
+
     def _check_dlq(self) -> None:
-        """Check for expired messages and move them to DLQ.
+        """Check for expired messages and move them to DLQ, and forget held results that no task waits for.
 
         Only works if the queue supports DLQ (has check_and_move_expired method).
         """
+        self._drop_finished_results()
         if hasattr(self.queue, "check_and_move_expired"):
             try:
                 moved = self.queue.check_and_move_expired()

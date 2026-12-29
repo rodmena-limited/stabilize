@@ -1,0 +1,606 @@
+tests/test_task_delivered_twice.py::test_a_poll_that_arrives_before_the_last_one_has_ended_is_not_lost[sqlite]|a subscriber held the worker after its commit and the workflow stayed RUNNING
+tests/test_task_delivered_twice.py::test_a_poll_that_arrives_before_the_last_one_has_ended_is_not_lost[postgres]|a subscriber held the worker after its commit and the workflow stayed RUNNING
+tests/test_task_delivered_twice.py::test_a_task_runs_once_the_lease_of_a_killed_worker_has_ended[sqlite]|the lease ended and the workflow stayed RUNNING with 0 message(s) queued
+tests/test_task_delivered_twice.py::test_a_task_runs_once_the_lease_of_a_killed_worker_has_ended[postgres]|the lease ended and the workflow stayed RUNNING with 0 message(s) queued
+tests/test_task_delivered_twice.py::test_a_drain_leaves_a_leased_task_in_the_queue[sqlite]|the drain removed the RunTask of a task that another worker held
+tests/test_task_delivered_twice.py::test_a_drain_leaves_a_leased_task_in_the_queue[postgres]|the drain removed the RunTask of a task that another worker held
+tests/test_task_delivered_twice.py::test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result[sqlite-a_short_run]|the task ran 1 times for two stages and the workflow stayed RUNNING with 0 message(s) queued
+tests/test_task_delivered_twice.py::test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result[postgres-a_short_run]|the task ran 1 times for two stages and the workflow stayed RUNNING with 0 message(s) queued
+tests/test_task_delivered_twice.py::test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result[sqlite-a_run_of_an_hour]|times for two stages
+tests/test_task_delivered_twice.py::test_a_task_whose_message_comes_back_while_it_runs_keeps_its_result[postgres-a_run_of_an_hour]|times for two stages
+tests/test_task_delivered_twice.py::test_a_heartbeat_takes_the_message_up_again_after_another_delivery_handed_it_back[sqlite]|was delivered again after it was handed back
+tests/test_task_delivered_twice.py::test_a_heartbeat_takes_the_message_up_again_after_another_delivery_handed_it_back[postgres]|was delivered again after it was handed back
+tests/test_task_delivered_twice.py::test_a_finished_task_stays_with_its_worker_while_the_store_is_away[sqlite-success]|another worker was given ['RunTask'] of a finished task
+tests/test_task_delivered_twice.py::test_a_finished_task_stays_with_its_worker_while_the_store_is_away[postgres-success]|another worker was given ['RunTask'] of a finished task
+tests/test_task_delivered_twice.py::test_a_finished_task_stays_with_its_worker_while_the_store_is_away[sqlite-failure]|another worker was given ['RunTask'] of a finished task
+tests/test_task_delivered_twice.py::test_a_finished_task_stays_with_its_worker_while_the_store_is_away[postgres-failure]|another worker was given ['RunTask'] of a finished task
+tests/test_task_delivered_twice.py::test_a_held_result_is_forgotten_once_no_task_waits_for_it[sqlite]|a result stayed in memory after its workflow was deleted
+tests/test_task_delivered_twice.py::test_a_held_result_is_forgotten_once_no_task_waits_for_it[postgres]|a result stayed in memory after its workflow was deleted
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_jump_back]|JumpToStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_jump_back]|JumpToStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_jump_forward]|JumpToStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_jump_forward]|JumpToStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_pause]|ResumeStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_pause]|ResumeStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_failure_during_a_pause]|waits SUSPENDED not CANCELED, workflow RUNNING not TERMINAL
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_failure_during_a_pause]|waits SUSPENDED not CANCELED, workflow RUNNING not TERMINAL
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_failure_beside_a_suspended_stage]|CompleteWorkflow lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_failure_beside_a_suspended_stage]|CompleteWorkflow lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_cancel]|CancelStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_cancel]|CancelStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_cancel_of_a_region]|CancelStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_cancel_of_a_region]|CancelStage lost
+tests/test_recovery_rules.py::test_a_stored_signal_is_delivered_while_a_wake_is_queued[sqlite]|recovery left a stored signal undelivered while a wake was queued
+tests/test_recovery_rules.py::test_a_stored_signal_is_delivered_while_a_wake_is_queued[postgres]|recovery left a stored signal undelivered while a wake was queued
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_choice_on_completion]|SkipStage lost
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_choice_on_completion]|SkipStage lost
+tests/test_recovery_rules.py::test_a_workflow_that_is_paused_again_stays_paused[sqlite]|the second pause was undone
+tests/test_recovery_rules.py::test_a_workflow_that_is_paused_again_stays_paused[postgres]|the second pause was undone
+tests/test_recovery_rules.py::test_recovery_leaves_a_paused_workflow_alone[sqlite]|recovery left a canceled workflow paused
+tests/test_recovery_rules.py::test_recovery_leaves_a_paused_workflow_alone[postgres]|recovery left a canceled workflow paused
+tests/test_recovery_rules.py::test_a_queued_continuation_of_a_parent_starts_its_task_once[sqlite]|recovery started the task of a parent whose continuation was queued
+tests/test_recovery_rules.py::test_a_queued_continuation_of_a_parent_starts_its_task_once[postgres]|recovery started the task of a parent whose continuation was queued
+tests/test_recovery_rules.py::test_a_lost_jump_without_a_record_is_logged_and_not_guessed[sqlite]|recovery went on behind the jump
+tests/test_recovery_rules.py::test_a_lost_jump_without_a_record_is_logged_and_not_guessed[postgres]|recovery went on behind the jump
+tests/test_recovery_rules.py::test_a_rebuilt_jump_is_applied_once[sqlite]|the jump was not rebuilt
+tests/test_recovery_rules.py::test_a_rebuilt_jump_is_applied_once[postgres]|the jump was not rebuilt
+tests/test_recovery_rules.py::test_a_rebuilt_cancel_does_not_end_a_restarted_stage[sqlite]|the cancel was not rebuilt
+tests/test_recovery_rules.py::test_a_rebuilt_cancel_does_not_end_a_restarted_stage[postgres]|the cancel was not rebuilt
+tests/test_recovery_rules.py::test_an_ended_workflow_is_swept_only_within_the_window[sqlite]|recovery left a stage open in a workflow that has ended
+tests/test_recovery_rules.py::test_an_ended_workflow_is_swept_only_within_the_window[postgres]|recovery left a stage open in a workflow that has ended
+tests/test_recovery_rules.py::test_two_sweeps_start_a_workflow_once[postgres]|messages were queued by two sweeps
+tests/test_recovery_of_lost_messages.py::test_a_sweep_before_each_message_pushes_nothing_while_none_is_lost[sqlite]|sweeps pushed messages that were still queued
+tests/test_recovery_of_lost_messages.py::test_a_sweep_before_each_message_pushes_nothing_while_none_is_lost[postgres]|sweeps pushed messages that were still queued
+tests/test_store_health.py::test_a_server_that_stops_answering_is_unhealthy_in_time[as_it_is]|is_healthy(timeout=0.5) had no answer after
+tests/test_store_health.py::test_a_server_that_stops_answering_is_unhealthy_in_time[with_a_check]|is_healthy(timeout=0.5) had no answer after
+tests/test_store_health.py::test_a_database_that_accepts_no_writes_is_unhealthy|a store that cannot write says it is healthy
+tests/test_store_health.py::test_a_sqlite_store_that_cannot_work_is_unhealthy[the file is gone]|the file is gone, and the store says it is healthy
+tests/test_store_health.py::test_a_sqlite_store_that_cannot_work_is_unhealthy[the file is damaged]|the file is damaged, and the store says it is healthy
+tests/test_store_health.py::test_a_sqlite_store_that_cannot_work_is_unhealthy[the disk is full]|the disk is full, and the store says it is healthy
+tests/test_store_health.py::test_a_locked_sqlite_file_does_not_hold_the_answer_up|unexpected keyword argument 'timeout'
+tests/test_pooler_and_network.py::test_tables_of_another_schema_are_refused_before_a_write[store]|the store for schema app_b used the tables of schema public
+tests/test_pooler_and_network.py::test_tables_of_another_schema_are_refused_before_a_write[queue]|the queue for schema app_b used the tables of schema public
+tests/test_pooler_and_network.py::test_a_wait_for_a_connection_says_why_there_is_none[a_pooler]|the error does not say why the pool has no connection
+tests/test_pooler_and_network.py::test_a_wait_for_a_connection_says_why_there_is_none[a_password]|the error does not say why the pool has no connection
+tests/test_pooler_and_network.py::test_a_statement_on_a_dead_network_ends_within_ninety_seconds|unanswered data is given up after 0 ms
+tests/test_pooler_and_network.py::test_the_admission_lock_keeps_a_shorter_lock_timeout|with lock_timeout=0.4 the wait went on for
+tests/test_pooler_and_network.py::test_the_admission_lock_waits_thirty_seconds_at_most[2.5-2500ms]|assert '30s' == '2500ms'
+tests/test_poll_failures.py::test_failing_polls_come_less_often_and_log_one_traceback|polls in two seconds against a server that is away
+tests/test_poll_failures.py::test_each_new_reason_is_logged_with_its_traceback|tracebacks for ['away', 'still away'
+tests/http_task/test_http_idle_connections.py::test_idle_connections_have_a_limit_over_all_hosts|connections stay open after calls to 74 hosts
+tests/http_task/test_http_idle_connections.py::test_an_old_connection_is_closed_when_another_host_is_called|connections stay open, 3 of them idle
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[sqlite-is-stopped-False]|after=NOT_STARTED b=STOPPED m=NOT_STARTED
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[postgres-is-stopped-False]|after=NOT_STARTED b=STOPPED m=NOT_STARTED
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[sqlite-is-stopped-True]|StartStage messages for the merge after the restart
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[postgres-is-stopped-True]|StartStage messages for the merge after the restart
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[sqlite-chooses-another-False]|StartStage messages for the merge after the restart
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[postgres-chooses-another-False]|StartStage messages for the merge after the restart
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[sqlite-chooses-another-True]|StartStage messages for the merge after the restart
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[postgres-chooses-another-True]|StartStage messages for the merge after the restart
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[sqlite-fails-True]|StartStage messages for the merge after the restart
+tests/test_restart_before_the_next_firing.py::test_the_merge_keeps_its_last_run_when_the_restarted_upstream_does_not_reach_it[postgres-fails-True]|StartStage messages for the merge after the restart
+tests/test_branch_values.py::test_a_reducer_gets_one_value_for_each_branch[sqlite-each branch gives its nearest value]|TERMINAL a1=SUCCEEDED a2=SUCCEEDED a3=SUCCEEDED b=SUCCEEDED join=TERMINAL ran=[] errors=[]
+tests/test_branch_values.py::test_a_reducer_gets_one_value_for_each_branch[sqlite-a value reached through two branches counts once]|assert 5 == [5]
+tests/test_branch_values.py::test_a_key_without_a_reducer_still_fails_a_strict_merge[sqlite]|assert "'other'" in '{\'details\': {\'error\': "Ambiguous output merge for stage \'join\': ancestors \'a\' and \'b\' are
+tests/test_branch_values.py::test_the_declared_value_of_a_reduced_key_applies_when_no_branch_gives_one[sqlite]|KeyError: 'score'
+tests/test_branch_values.py::test_a_setting_made_after_the_stage_was_built_is_stored[sqlite]|assert {'start_time_
+tests/test_branch_values.py::test_two_fields_that_do_nothing_say_so|DID NOT WARN. No warnings of type (<class 'DeprecationWarning'>,) were emitted.
+tests/test_gates_that_wait.py::test_a_stage_that_waits_for_a_join_that_will_fail_is_not_skipped[sqlite-the gated stage-join-RUNNING]|SUCCEEDED after=SUCCEEDED arrives=SUCCEEDED before=SUCCEEDED behind=NOT_STARTED cut_off=NOT_STARTED gated=SKIPPED halts=
+tests/test_gates_that_wait.py::test_a_stage_that_waits_for_a_join_that_will_fail_is_not_skipped[sqlite-the gated stage-join-SUCCEEDED]|SUCCEEDED after=SUCCEEDED arrives=SUCCEEDED before=SUCCEEDED behind=NOT_STARTED cut_off=NOT_STARTED gated=SKIPPED halts=
+tests/test_gates_that_wait.py::test_two_stages_that_wait_for_a_stage_behind_the_other_do_not_wait_for_good[sqlite-DISCRIMINATOR-0]|RUNNING g1=NOT_STARTED g2=NOT_STARTED join=NOT_STARTED x1=NOT_STARTED x2=NOT_STARTED ran=[] errors=[]
+tests/test_gates_that_wait.py::test_two_stages_that_wait_for_a_stage_behind_the_other_do_not_wait_for_good[sqlite-DISCRIMINATOR-2]|TERMINAL g1=NOT_STARTED g2=NOT_STARTED join=NOT_STARTED stopped0=STOPPED stopped1=STOPPED x1=NOT_STARTED x2=NOT_STARTED
+tests/test_joins_in_a_loop.py::test_a_join_goes_on_with_its_earlier_branch_when_the_one_in_the_loop_stops[sqlite-JoinType.DISCRIMINATOR-branch-alone]|RUNNING again=SUCCEEDED before=SUCCEEDED branch=STOPPED join=NOT_STARTED last=NOT_STARTED next=NOT_STARTED ran=[] errors
+tests/test_joins_in_a_loop.py::test_a_join_goes_on_with_its_earlier_branch_when_the_one_in_the_loop_stops[sqlite-JoinType.DISCRIMINATOR-branch-swept]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_sweep_leaves_a_join_waiting_for_its_branch_in_the_loop[sqlite-JoinType.DISCRIMINATOR-branch]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_sweep_leaves_a_join_waiting_for_its_branch_in_the_loop[sqlite-JoinType.DISCRIMINATOR-next]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_join_fails_when_a_parent_that_could_add_branches_never_starts[sqlite]|SUCCEEDED arrives=SUCCEEDED halts=STOPPED join=NOT_STARTED parent=NOT_STARTED parent_mi_join=NOT_STARTED ran=['arrives']
+tests/test_joins_in_a_loop.py::test_a_merge_behind_a_merge_that_still_has_to_close_runs_for_it[sqlite]|+  where 0 = len([])
+tests/test_late_jumps_and_cancels.py::test_a_jump_that_arrives_after_the_cancel_starts_nothing[sqlite]|assert {'a': Workflo
+tests/test_late_jumps_and_cancels.py::test_a_stage_of_a_canceled_region_does_not_run_again_through_its_jump[sqlite]|assert WorkflowStatus.NOT_STARTED == WorkflowStatus.CANCELED
+tests/test_late_jumps_and_cancels.py::test_a_stage_canceled_while_its_jump_is_handled_stays_canceled[sqlite]|TERMINAL a=SUCCEEDED b=TERMINAL ran=[] errors=[]
+tests/test_late_jumps_and_cancels.py::test_a_workflow_canceled_before_its_start_leaves_no_stage_open[sqlite]|CANCELED a=NOT_STARTED b=NOT_STARTED ran=[] errors=[]
+tests/test_late_jumps_and_cancels.py::test_a_workflow_canceled_while_it_waits_for_a_slot_leaves_no_stage_open[sqlite]|CANCELED a=NOT_STARTED b=NOT_STARTED ran=[] errors=[]
+tests/test_monitor_command.py::test_actions_need_the_tenant_of_the_workflow[--False-True]|TypeError: MonitorDataFetcher.__init__() got an unexpected keyword argument 'every_tenant'
+tests/test_monitor_command.py::test_actions_need_the_tenant_of_the_workflow[-None-False-True]|TypeError: MonitorDataFetcher.__init__() got an unexpected keyword argument 'every_tenant'
+tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[sqlite-False-True]|Right contains one more item: 'b'
+tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[sqlite-True-False]|SUCCEEDED a=SUCCEEDED after=SUCCEEDED b=SUCCEEDED m=SKIPPED ran=['after'] errors=[]
+tests/test_multi_merge_firings.py::test_a_merge_restarted_after_a_failure_does_not_wait_for_a_merge_that_cannot_run_again[sqlite]|assert ['a', 'm1', 'a', 'm1'] == ['a', 'a', 'm1']
+tests/test_multi_merge_firings.py::test_a_milestone_behind_a_merge_that_waits_for_the_gated_stage_is_refused|DID NOT RAISE ValueError
+tests/test_multi_merge_firings.py::test_a_milestone_that_names_no_stage_is_refused[SUCCEEDED]|DID NOT RAISE ValueError
+tests/test_multi_merge_firings.py::test_a_milestone_that_names_no_stage_is_refused[NOT_STARTED]|DID NOT RAISE ValueError
+tests/test_runs_that_do_not_finish.py::test_a_later_run_that_does_not_finish_leaves_the_outputs_of_the_finished_one[sqlite-firing-SKIPPED]|SUCCEEDED end=SUCCEEDED late=SUCCEEDED mid=SUCCEEDED quick=SUCCEEDED ticket=SUCCEEDED x=SKIPPED ran=['quick'] errors=[]
+tests/test_stream_follow.py::test_each_stored_event_arrives_once_and_in_order[False-False]|assert [] == [2, 3, 4, 5, 6, 7,
+tests/test_stream_follow.py::test_each_stored_event_arrives_once_and_in_order[True-False]|assert [1] == [1, 2, 3, 4, 5, 6,
+tests/test_stream_follow.py::test_an_event_that_commits_late_still_arrives|assert [2] == [2, 1]
+tests/test_stream_follow.py::test_progress_is_stored_unless_it_is_asked_not_to_be[True]|Right contains one more item: 50
+tests/test_waiting_line.py::test_a_promotion_loads_only_the_workflow_it_starts[sqlite]|Left contains 11 more items, first extra item: '
+tests/test_waiting_line.py::test_a_promotion_fills_more_free_slots_than_one_batch_holds[sqlite]|one promotion ended 6 workflows with a batch of 2
+tests/test_waiting_line.py::test_a_free_slot_wakes_the_line_of_another_queue_table[sqlite]|each promotion adds a message to a queue table that nobody reads
+tests/test_worker_identity.py::test_a_live_twin_that_holds_nothing_does_not_block_the_release|a twin that holds no lease blocked the release
+tests/test_workflow_control_flow_patterns.py::TestExpressionEvaluator::test_a_text_that_cannot_be_evaluated_raises_expression_error[nots]|MemoryError: Parser stack overflowed - Python source too complex to parse
+tests/test_workflow_control_flow_patterns.py::TestExpressionEvaluator::test_a_text_that_cannot_be_evaluated_raises_expression_error[attributes]|RecursionError: maximum recursion depth exceeded
+tests/test_counted_instances.py::test_the_instances_of_a_collection_found_at_run_time_run_before_what_follows[sqlite-earlier stage]|assert [] == ['mi_mi_join']
+tests/test_counted_instances.py::test_the_instances_of_a_collection_found_at_run_time_run_before_what_follows[sqlite-the stage itself]|assert [] == ['mi_mi_join']
+tests/test_counted_instances.py::test_a_count_found_at_run_time_makes_that_many_instances[sqlite-3-0-SUCCEEDED]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'after' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_counted_instances.py::test_a_count_found_at_run_time_makes_that_many_instances[sqlite-0-0-SUCCEEDED]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'after' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_says_why[sqlite-given0]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_says_why[sqlite-given1]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_an_instance_type_without_a_builder_fails_the_stage[sqlite]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_a_restarted_stage_keeps_its_instances_and_a_loop_makes_new_ones[sqlite]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'judge' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_joins_choices_milestones.py::test_a_gated_stage_follows_a_milestone_that_joins_a_halted_branch[sqlite-N_OF_M-False]|SUCCEEDED behind=NOT_STARTED gated=SKIPPED halts=STOPPED other=SUCCEEDED ticket=NOT_STARTED ran=['other'] errors=[]
+tests/test_monitor_tenant.py::test_the_monitor_shows_only_the_named_tenant_or_every_tenant_on_request|assert [WorkflowView
+tests/test_resilience_integration.py::TestWorkflowCircuitFactory::test_factory_clear_workflow_circuits|assert ('workflow_2', 'http', '') in OrderedDict({('workflow_2', 'http'): <resilient_circuit.circuit_breaker.CircuitProt
+tests/test_shell_evaluation.py::test_a_command_that_evaluates_a_variable_refuses_a_hidden_command[an option in quotes]|'a[$(touch MARK)]' ran in 'x={v}; printf \'-v\' "$x" 1'
+tests/test_shell_evaluation.py::test_a_command_that_evaluates_a_variable_refuses_a_hidden_command[an option in dollar quotes]|'a[$(touch MARK)]' ran in 'x={v}; printf $\'\\x2dv\' "$x" 1'
+tests/test_shell_evaluation.py::test_two_values_cannot_form_a_hidden_command[the subscript]|'a[' and '$(touch MARK)]' ran in 'b={b}; a={a}; x="$a$b"; (( x ))'
+tests/test_shell_evaluation.py::test_two_values_cannot_form_a_hidden_command[the substitution]|'a[$' and '(touch MARK)]' ran in 'b={b}; a={a}; x="$a$b"; (( x ))'
+tests/test_shell_evaluation.py::test_a_word_in_the_environment_of_the_stage_counts|+  where True = exists()
+tests/test_shell_evaluation.py::test_text_with_brackets_and_code_reaches_an_ordinary_script|+  where True = exists()
+tests/test_shell_evaluation.py::test_a_program_that_reads_quotes_in_its_own_way_takes_plain_values_only|{'returncode': 0, 'truncated': False, 'stdout': 'say \'\\\'"\'"\'; touch MARK; \'"\'"\'\'', 'stderr': ''}
+tests/test_shell_evaluation.py::test_a_secret_number_is_a_number|The command was not run: the value of {pin} is not a number, and it stands in shell arithmetic
+tests/test_shell_evaluation.py::test_a_word_in_the_environment_of_the_worker_counts|+  where True = exists()
+tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[sqlite-unpaused]|assert (WorkflowStat
+tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[sqlite-canceled]|assert (WorkflowStat
+tests/test_slots_and_signal_limits.py::test_canceling_a_waiting_workflow_leaves_the_others_in_the_line[sqlite]|assert [WorkflowStat
+tests/test_slots_and_signal_limits.py::test_signals_that_arrive_at_once_stay_within_the_limit[sqlite]|= pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_a_signal_for_a_stage_that_ends_meanwhile_leaves_no_row[sqlite]|+  where 1 = pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_a_launcher_definition_passes_its_context_on[sqlite]|assert {} == {'_max_jumps'
+tests/test_slots_and_signal_limits.py::test_the_lower_recursion_limit_applies[sqlite-1-99-TERMINAL]|SUCCEEDED s=SUCCEEDED ran=['c'] errors=[]
+tests/test_stopped_branches.py::test_a_join_that_waits_behind_a_halted_branch_does_not_keep_the_workflow_open[sqlite-stopped-N_OF_M-1]|SUCCEEDED a=STOPPED b0=NOT_STARTED c=SUCCEEDED join=NOT_STARTED last=NOT_STARTED ran=[] errors=[]
+tests/test_stopped_branches.py::test_a_join_that_waits_behind_a_halted_branch_does_not_keep_the_workflow_open[sqlite-stopped-N_OF_M-3]|SUCCEEDED a=STOPPED b0=NOT_STARTED b1=NOT_STARTED b2=NOT_STARTED c=SUCCEEDED join=NOT_STARTED last=NOT_STARTED ran=[] er
+tests/test_tenant_scope_in_process.py::test_a_subscription_hears_the_tenant_it_names_and_all_of_them_on_request|TypeError: EventBus.subscribe() got an unexpected keyword argument 'tenant'
+tests/test_tenant_scope_in_process.py::test_a_subscription_without_a_tenant_follows_the_recorder_of_the_process|assert ['globex', 'acme', ''] == ['acme']
+tests/test_tenant_scope_in_process.py::test_an_event_store_that_knows_no_tenants_records_for_all_of_them|assert None is <stabilize.events.recorder.composed.EventRecorder object
+tests/test_tenant_scope_in_process.py::test_a_refused_write_does_not_say_whose_row_it_is[None]|+  where False = <built-in method startswith of str object
+tests/test_tenant_scope_in_process.py::test_a_refused_write_does_not_say_whose_row_it_is[globex]|assert 'globex' not in "stage_execu
+tests/test_tenant_scope_in_process.py::test_the_text_of_the_database_fence_is_not_passed_on|assert 'globex' not in 'row tenant
+tests/test_tenant_scope_in_process.py::test_a_breaker_belongs_to_a_tenant_and_goes_with_its_workflow|TypeError: WorkflowCircuitFactory.get_circuit() takes 3 positional arguments but 4 were given
+tests/test_tenant_scope_in_process.py::test_a_breaker_that_0_41_0_stored_goes_with_its_workflow|TypeError: WorkflowCircuitFactory.clear_workflow_circuits() takes from 2 to 3 positional arguments but 4 were given
+tests/test_tenant_scope_in_process.py::test_a_kept_connection_is_reused_by_its_tenant_only|assert (False, (None, None, None, None)) != (False, (None, None, None, None))
+tests/test_worker_files_and_keys.py::test_a_certificate_lies_in_the_directories_of_the_worker[ca_cert]|ssl.SSLError: [X509: NO_CERTIFICATE_OR_CRL_FOUND] no certificate or crl found
+tests/test_worker_files_and_keys.py::test_a_certificate_lies_in_the_directories_of_the_worker[client_cert]|ssl.SSLError: [SSL] PEM lib
+tests/test_worker_files_and_keys.py::test_docker_fetches_a_build_context_only_where_the_worker_allows_it[http://127.0.0.1:1/x.tar]|['build -t t http://127.0.0.1:1/x.tar']
+tests/test_worker_files_and_keys.py::test_docker_fetches_a_build_context_only_where_the_worker_allows_it[git@10.0.0.1:x.git]|['build -t t git@10.0.0.1:x.git']
+tests/test_worker_files_and_keys.py::test_docker_receives_the_path_that_was_checked|At index 0 diff: 'build -t t -f
+tests/test_worker_files_and_keys.py::test_docker_gives_a_container_the_gpus_only_where_the_worker_allows_it[sqlite]|TaskResult(status=WorkflowStatus.SUCCEEDED, context={}, outputs={'stdout': '', 'stderr': '', 'exit_code': 0, 'truncated'
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_does_not_choose_the_certificate[sqlite]|assert {'follows': W
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[sqlite-shell]|assert (WorkflowStat
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[sqlite-python]|assert (WorkflowStat
+tests/test_worker_files_and_keys.py::test_the_key_of_the_worker_goes_to_its_own_endpoint_only|TaskResult(status=WorkflowStatus.SUCCEEDED, context={}, outputs={'completion': 'hello', 'llm_raw': {'choices': [{'messag
+tests/test_worker_files_and_keys.py::test_the_client_speaks_one_format_and_names_what_to_set|DID NOT RAISE ValueError
+tests/test_worker_files_and_keys.py::test_a_model_endpoint_that_redirects_is_not_followed|[('/v1/chat/completions', {'Accept-Encoding': 'identity', 'Content-Length': '62', 'Host': '
+tests/test_worker_files_and_keys.py::test_a_name_that_turns_to_a_private_address_ends_the_model_call|TimeoutError: timed out
+tests/test_worker_files_and_keys.py::test_an_agent_without_a_prompt_ends_terminal|ValueError: LLMTask needs 'prompt' or 'messages' in context
+tests/test_branch_values.py::test_a_reducer_gets_one_value_for_each_branch[postgres-each branch gives its nearest value]|TERMINAL a1=SUCCEEDED a2=SUCCEEDED a3=SUCCEEDED b=SUCCEEDED join=TERMINAL ran=[] errors=[]
+tests/test_branch_values.py::test_a_reducer_gets_one_value_for_each_branch[postgres-a value reached through two branches counts once]|assert 5 == [5]
+tests/test_branch_values.py::test_the_declared_value_of_a_reduced_key_applies_when_no_branch_gives_one[postgres]|KeyError: 'score'
+tests/test_branch_values.py::test_a_setting_made_after_the_stage_was_built_is_stored[postgres]|assert {'start_time_
+tests/test_counted_instances.py::test_the_instances_of_a_collection_found_at_run_time_run_before_what_follows[postgres-earlier stage]|assert [] == ['mi_mi_join']
+tests/test_counted_instances.py::test_the_instances_of_a_collection_found_at_run_time_run_before_what_follows[postgres-the stage itself]|assert [] == ['mi_mi_join']
+tests/test_counted_instances.py::test_a_count_found_at_run_time_makes_that_many_instances[postgres-3-0-SUCCEEDED]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'after' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_counted_instances.py::test_a_count_found_at_run_time_makes_that_many_instances[postgres-0-0-SUCCEEDED]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'after' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_says_why[postgres-given0]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_a_stage_without_a_usable_count_fails_and_says_why[postgres-given1]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_an_instance_type_without_a_builder_fails_the_stage[postgres]|SUCCEEDED mi=SUCCEEDED ran=[] errors=[]
+tests/test_counted_instances.py::test_a_restarted_stage_keeps_its_instances_and_a_loop_makes_new_ones[postgres]|stabilize.dag.topological.InvalidStageGraphError: unknown_ref: stage 'judge' requires nonexistent stage(s) ['mi_mi_join'
+tests/test_gates_that_wait.py::test_a_stage_that_waits_for_a_join_that_will_fail_is_not_skipped[postgres-the gated stage-join-RUNNING]|SUCCEEDED after=SUCCEEDED arrives=SUCCEEDED before=SUCCEEDED behind=NOT_STARTED cut_off=NOT_STARTED gated=SKIPPED halts=
+tests/test_gates_that_wait.py::test_a_stage_that_waits_for_a_join_that_will_fail_is_not_skipped[postgres-the gated stage-join-SUCCEEDED]|SUCCEEDED after=SUCCEEDED arrives=SUCCEEDED before=SUCCEEDED behind=NOT_STARTED cut_off=NOT_STARTED gated=SKIPPED halts=
+tests/test_gates_that_wait.py::test_two_stages_that_wait_for_a_stage_behind_the_other_do_not_wait_for_good[postgres-DISCRIMINATOR-0]|RUNNING g1=NOT_STARTED g2=NOT_STARTED join=NOT_STARTED x1=NOT_STARTED x2=NOT_STARTED ran=[] errors=[]
+tests/test_gates_that_wait.py::test_two_stages_that_wait_for_a_stage_behind_the_other_do_not_wait_for_good[postgres-DISCRIMINATOR-2]|TERMINAL g1=NOT_STARTED g2=NOT_STARTED join=NOT_STARTED stopped0=STOPPED stopped1=STOPPED x1=NOT_STARTED x2=NOT_STARTED
+tests/test_joins_choices_milestones.py::test_a_gated_stage_follows_a_milestone_that_joins_a_halted_branch[postgres-N_OF_M-False]|SUCCEEDED behind=NOT_STARTED gated=SKIPPED halts=STOPPED other=SUCCEEDED ticket=NOT_STARTED ran=['other'] errors=[]
+tests/test_joins_in_a_loop.py::test_a_join_goes_on_with_its_earlier_branch_when_the_one_in_the_loop_stops[postgres-JoinType.DISCRIMINATOR-branch-alone]|RUNNING again=SUCCEEDED before=SUCCEEDED branch=STOPPED join=NOT_STARTED last=NOT_STARTED next=NOT_STARTED ran=[] errors
+tests/test_joins_in_a_loop.py::test_a_join_goes_on_with_its_earlier_branch_when_the_one_in_the_loop_stops[postgres-JoinType.DISCRIMINATOR-branch-swept]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_sweep_leaves_a_join_waiting_for_its_branch_in_the_loop[postgres-JoinType.DISCRIMINATOR-branch]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_sweep_leaves_a_join_waiting_for_its_branch_in_the_loop[postgres-JoinType.DISCRIMINATOR-next]|['before', 'again', 'join', 'branch', 'again', 'join',
+tests/test_joins_in_a_loop.py::test_a_join_fails_when_a_parent_that_could_add_branches_never_starts[postgres]|SUCCEEDED arrives=SUCCEEDED halts=STOPPED join=NOT_STARTED parent=NOT_STARTED parent_mi_join=NOT_STARTED ran=['arrives']
+tests/test_joins_in_a_loop.py::test_a_merge_behind_a_merge_that_still_has_to_close_runs_for_it[postgres]|+  where 0 = len([])
+tests/test_late_jumps_and_cancels.py::test_a_jump_that_arrives_after_the_cancel_starts_nothing[postgres]|assert {'a': Workflo
+tests/test_late_jumps_and_cancels.py::test_a_stage_of_a_canceled_region_does_not_run_again_through_its_jump[postgres]|assert WorkflowStatus.NOT_STARTED == WorkflowStatus.CANCELED
+tests/test_late_jumps_and_cancels.py::test_a_stage_canceled_while_its_jump_is_handled_stays_canceled[postgres]|TERMINAL a=SUCCEEDED b=TERMINAL ran=[] errors=[]
+tests/test_late_jumps_and_cancels.py::test_a_workflow_canceled_before_its_start_leaves_no_stage_open[postgres]|CANCELED a=NOT_STARTED b=NOT_STARTED ran=[] errors=[]
+tests/test_late_jumps_and_cancels.py::test_a_workflow_canceled_while_it_waits_for_a_slot_leaves_no_stage_open[postgres]|CANCELED a=NOT_STARTED b=NOT_STARTED ran=[] errors=[]
+tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[postgres-False-True]|Right contains one more item: 'b'
+tests/test_multi_merge_firings.py::test_a_skipped_firing_neither_ends_the_stage_nor_undoes_one_that_ran[postgres-True-False]|SUCCEEDED a=SUCCEEDED after=SUCCEEDED b=SUCCEEDED m=SKIPPED ran=['after'] errors=[]
+tests/test_multi_merge_firings.py::test_a_merge_restarted_after_a_failure_does_not_wait_for_a_merge_that_cannot_run_again[postgres]|assert ['a', 'm1', 'a', 'm1'] == ['a', 'a', 'm1']
+tests/test_postgres_framed_start.py::test_the_distance_to_the_server_decides_unless_the_switch_is_set[near]|AttributeError: <module 'stabilize.persistence.framing' from '
+tests/test_postgres_framed_start.py::test_the_distance_to_the_server_decides_unless_the_switch_is_set[auto-near]|AttributeError: <module 'stabilize.persistence.framing' from '
+tests/test_postgres_framed_start.py::test_a_start_that_carries_the_tenant_is_framed_on_a_near_server|AttributeError: <module 'stabilize.persistence.framing' from '
+tests/test_runs_that_do_not_finish.py::test_a_later_run_that_does_not_finish_leaves_the_outputs_of_the_finished_one[postgres-firing-SKIPPED]|SUCCEEDED end=SUCCEEDED late=SUCCEEDED mid=SUCCEEDED quick=SUCCEEDED ticket=SUCCEEDED x=SKIPPED ran=['quick'] errors=[]
+tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[postgres-unpaused]|assert (WorkflowStat
+tests/test_slots_and_signal_limits.py::test_a_paused_workflow_keeps_its_slot_until_it_ends[postgres-canceled]|assert (WorkflowStat
+tests/test_slots_and_signal_limits.py::test_canceling_a_waiting_workflow_leaves_the_others_in_the_line[postgres]|assert [WorkflowStat
+tests/test_slots_and_signal_limits.py::test_signals_that_arrive_at_once_stay_within_the_limit[postgres]|= pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_a_signal_for_a_stage_that_ends_meanwhile_leaves_no_row[postgres]|+  where 1 = pending_signal_count('
+tests/test_slots_and_signal_limits.py::test_a_launcher_definition_passes_its_context_on[postgres]|assert {} == {'_max_jumps'
+tests/test_slots_and_signal_limits.py::test_the_lower_recursion_limit_applies[postgres-1-99-TERMINAL]|SUCCEEDED s=SUCCEEDED ran=['c'] errors=[]
+tests/test_stopped_branches.py::test_a_join_that_waits_behind_a_halted_branch_does_not_keep_the_workflow_open[postgres-stopped-N_OF_M-1]|SUCCEEDED a=STOPPED b0=NOT_STARTED c=SUCCEEDED join=NOT_STARTED last=NOT_STARTED ran=[] errors=[]
+tests/test_stopped_branches.py::test_a_join_that_waits_behind_a_halted_branch_does_not_keep_the_workflow_open[postgres-stopped-N_OF_M-3]|SUCCEEDED a=STOPPED b0=NOT_STARTED b1=NOT_STARTED b2=NOT_STARTED c=SUCCEEDED join=NOT_STARTED last=NOT_STARTED ran=[] er
+tests/test_waiting_line.py::test_a_promotion_loads_only_the_workflow_it_starts[postgres]|Left contains 11 more items, first extra item: '
+tests/test_waiting_line.py::test_a_promotion_fills_more_free_slots_than_one_batch_holds[postgres]|one promotion ended 6 workflows with a batch of 2
+tests/test_waiting_line.py::test_a_free_slot_wakes_the_line_of_another_queue_table[postgres]|each promotion adds a message to a queue table that nobody reads
+tests/test_worker_files_and_keys.py::test_docker_gives_a_container_the_gpus_only_where_the_worker_allows_it[postgres]|TaskResult(status=WorkflowStatus.SUCCEEDED, context={}, outputs={'stdout': '', 'stderr': '', 'exit_code': 0, 'truncated'
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_does_not_choose_the_certificate[postgres]|assert {'follows': W
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[postgres-shell]|assert (WorkflowStat
+tests/test_worker_files_and_keys.py::test_an_earlier_stage_chooses_a_directory_only_where_the_worker_allows_it[postgres-python]|assert (WorkflowStat
+tests/test_worker_files_and_keys.py::test_docker_fetches_no_address_that_an_earlier_stage_names[sqlite-context]|docker was asked for the address of an earlier stage
+tests/test_worker_files_and_keys.py::test_docker_fetches_no_address_that_an_earlier_stage_names[sqlite-dockerfile]|docker was asked for the address of an earlier stage
+tests/test_shell_placeholders.py::test_a_value_arrives_as_text_or_the_command_is_not_run[hash_behind_a_substitution-sh]|'two words' arrived as '[a#two][words]'
+tests/test_shell_placeholders.py::test_a_value_arrives_as_text_or_the_command_is_not_run[hash_behind_a_substitution-bash]|'two words' arrived as '[a#two][words]'
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from the last word, by its name]|'$(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from an argument of set]|'$(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from a match]|'$(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from an escape that echo reads]|'$(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[bracket from a word that read has filled]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[a word that a control character ends]|'a[$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[a value with escapes]|'a[\\x24(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[a prompt with escapes]|'\\044(touch MARK)' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[dollar from an escape]|'(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a file]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a file by a pattern]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a file on another descriptor]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a link]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through a pipe]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[value through an option]|'$(touch MARK)]' ran in
+tests/test_shell_reach.py::test_a_value_does_not_reach_evaluated_text[a script from a pipe]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[PS4 from read]|'$(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[PS4 from mapfile]|'$(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[PS4 by a reference]|'$(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[BASH_ENV by a name in two parts]|'$(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[PS4 behind a dollar]|'(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[BASH_ENV behind a dollar]|'(touch MARK)' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[a reference]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[a here-document]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[the argument by its number]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[a character from awk]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[a character from python]|'$(touch MARK)]' ran in
+tests/test_shell_prompts.py::test_a_value_does_not_reach_a_text_that_bash_expands[split at the middle of a long escape]|'4(touch MARK)]' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of read]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of read, without quotes]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of read, by a name in a variable]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[a[$(touch MARK)]-subscript of unset, with a calculation]|'a[$(touch MARK)]' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of unset, with a comparison in double quotes]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of unset, by the subscript in a variable]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of declare]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[a[$(touch MARK)]-subscript of declare, with an assignment inside]|'a[$(touch MARK)]' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of code, by a name in a variable]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-subscript of code of a trap]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[$(touch MARK)-element set by printf]|'$(touch MARK)' ran in
+tests/test_shell_elements.py::test_a_value_does_not_reach_the_subscript_of_an_element[a[$(touch MARK)]-element set by a reference]|'a[$(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[read]|'a[$\\(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[read in a function]|'a[$\\(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[a replacement]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[two parts]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[tr]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[sed]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[xargs]|'a[$\\(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[a dollar in the place of a letter]|'a[Q(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[the codes of a web address]|'a%5B%24%28touch MARK%29%5D' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[the codes of a web page]|'a[&#36;(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[single characters]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[a file in two steps]|'a[$-(touch MARK)]' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[into a prompt]|'$-(touch MARK)' ran in
+tests/test_shell_changes.py::test_a_value_does_not_become_a_command_on_its_way[into another shell]|'a[$-(touch MARK)]' ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 15]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 27]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 58]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 81]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 128]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 131]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 184]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 191]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 239]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 241]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 272]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 319]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 333]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 334]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 354]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 379]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 380]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 398]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 408]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 431]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 445]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 462]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 473]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 483]|the value ran in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 7]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 16]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 25]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 35]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 37]|the value was taken in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is behind and]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is behind continue]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is in front of a command]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is in a group whose input cannot be opened]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is exported to a file that cannot be opened]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is behind a slice that fails]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is behind a pattern without a file]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name stays when its other text is of a function that is not called]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name is not set after its use]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name from a trap]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a name from two texts]|the value ran in
+tests/test_shell_order.py::test_a_value_does_not_run_in_whatever_order_the_texts_are_set[a list has an element of a reference]|the value ran in
+tests/test_shell_order.py::test_a_value_in_a_file_does_not_run_when_the_command_runs_again[that is written at the end]|WorkflowStatus.SUCCEEDED
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[arithmetic behind a brace]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[arithmetic for a descriptor]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[arithmetic in a list of a loop]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a bracket from a file name]|'$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a file with a number for a name]|'a[$\\(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a file whose name is put together]|'a[$-(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[an argument of a function that calls itself]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a variable of a subshell]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[code that is put together]|'a[$(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[a zero byte between two parts]|'a[$-(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[code that is not run]|'a[Q(touch MARK)]' ran in
+tests/test_shell_texts.py::test_a_value_does_not_become_a_command_in_evaluated_text[base64 in a script of the command]|'YVskKHRvdWNoIE1BUkspXQ==' ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 512]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 525]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 528]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 540]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 555]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 570]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 587]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 590]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 592]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 594]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 598]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 601]|the value ran in
+tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a builtin behind many texts]|the value ran
+tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a call behind many calls]|the value ran
+tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a builtin in a list that is set again]|the value ran
+tests/test_shell_long_commands.py::test_a_value_does_not_run_in_a_long_command[a text in front of a text]|the value ran
+tests/test_pool_recovery.py::test_pool_is_back_soon_after_an_outage|the pool had no connection for
+tests/test_pool_recovery.py::test_waiting_borrow_is_served_after_the_attempts_were_given_up|a waiting borrow was not served
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 602]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 605]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 613]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 617]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 622]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 631]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 640]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 652]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 663]|the value ran in
+tests/test_shell_commands.py::test_a_line_that_goes_on_at_any_place_hides_nothing[x={v}; (( x ))]|the value ran in
+tests/test_shell_commands.py::test_a_line_that_goes_on_at_any_place_hides_nothing[export x={v}; bash <<< 'let x']|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 664]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 668]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 690]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 719]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 739]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 744]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 749]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 750]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 755]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 757]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 764]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 766]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 768]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 797]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 829]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 843]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 885]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 907]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 922]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 934]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 942]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 950]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 951]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 979]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1002]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1009]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1018]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1140]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1143]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1150]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1162]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1182]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1187]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1199]|the value ran in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 74]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 82]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 114]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 164]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 262]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 263]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 275]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 346]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 349]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 372]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 373]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 400]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 420]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 450]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 470]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 499]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 500]|the value was taken in
+tests/test_shell_commands.py::test_a_value_cannot_name_a_command_in_the_environment[k={v}; (( k ))-x-env2]|the value ran in
+tests/test_shell_commands.py::test_a_value_cannot_name_a_command_in_the_environment[coproc :; k={v}; (( k ))-x-env0]|the value ran in
+tests/test_shell_commands.py::test_a_value_cannot_name_a_command_in_the_environment[k=$(rev <<< {v}); (( k ))-ba-env8]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1200]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1208]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1216]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1224]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1232]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1240]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1248]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1256]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1264]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1272]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1280]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1288]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1296]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1304]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1312]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1320]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1328]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1336]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1344]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1352]|the value ran in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 501]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 510]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 519]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 528]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 537]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 546]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 555]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 564]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 573]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 582]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 591]|the value was taken in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1390]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1404]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1418]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1432]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1446]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1460]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1474]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1488]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1502]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1516]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1530]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1544]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1558]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1572]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1586]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1600]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1614]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1628]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1642]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1656]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1670]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1684]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1698]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1712]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1726]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1740]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1754]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1768]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1782]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1796]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1810]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1824]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1838]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1852]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1866]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1880]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1894]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1908]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1922]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1936]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1950]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1964]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1978]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 1992]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2006]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2020]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2034]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2048]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2062]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2076]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2090]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2104]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2118]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2132]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2146]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2160]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2174]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2188]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2202]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2216]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2230]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2244]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2258]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2272]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2286]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2300]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2314]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2328]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2342]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2356]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2370]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2384]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2398]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2412]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2426]|the value ran in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 625]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 639]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 653]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 667]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 681]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 695]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 709]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 723]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 737]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 751]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 765]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 779]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 793]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 807]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 821]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 835]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 849]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 863]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 877]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 891]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 905]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 919]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 933]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 947]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 961]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 975]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 989]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1003]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1017]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1031]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1045]|the value was taken in
+tests/test_shell_search_path.py::test_a_program_of_the_command_is_not_the_known_one[a redirection]|the value ran in
+tests/test_shell_search_path.py::test_a_program_of_the_command_is_not_the_known_one[the shell goes there]|the value ran in
+tests/test_shell_search_path.py::test_a_program_of_the_command_is_not_the_known_one[a link]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2434]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2448]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2462]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2476]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2490]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2504]|the value ran in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1059]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1073]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1087]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1101]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1115]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1129]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1143]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1157]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1171]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1185]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1199]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1213]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1227]|the value was taken in
+tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 1]|the value was taken in
+tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 15]|the value was taken in
+tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 29]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a variable]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a function]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a file]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a pipe]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[bash -c]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[eval]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[env]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[xargs]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[find]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[flock]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a prompt]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[code of another program]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a hidden part of a trap]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a file and hidden code]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a number from a file]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[the last word]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a part beside another text]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a shell in awk]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a copy of a shell]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a form that is not read]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[a directory in PATH that the command can write]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[a program of the command]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[an option that is not known]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[a program that uses SHELL]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[code that is made of parts]|the value was taken in

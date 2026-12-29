@@ -42,6 +42,8 @@ def run_monitor(
     refresh_interval: int = 2,
     status_filter: str = "all",
     tenant: str | None = None,
+    *,
+    every_tenant: bool = False,
 ) -> None:
     """Launch the real-time monitoring dashboard.
 
@@ -51,9 +53,10 @@ def run_monitor(
         app_filter: Filter workflows by application name
         refresh_interval: Refresh interval in seconds (default: 2)
         status_filter: Filter by status ('all', 'running', 'failed', 'recent')
-        tenant: Show one tenant's rows; None shows every tenant
+        tenant: Show this tenant's rows; None shows the rows of the store's tenant
+        every_tenant: Show the rows of all tenants
     """
-    data_fetcher = MonitorDataFetcher(store, queue, tenant=tenant)
+    data_fetcher = MonitorDataFetcher(store, queue, tenant=tenant, every_tenant=every_tenant)
 
     curses.wrapper(
         run_display,

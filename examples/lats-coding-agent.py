@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-LATS-based Coding Agent Example using Stabilize and Local Ollama.
+LATS-based Coding Agent Example using Stabilize and a language model.
 
 This script implements a simplified Language Agent Tree Search (LATS) loop:
 1. Generate: Create candidate solution (bulkhead.py)
@@ -12,6 +12,8 @@ This script implements a simplified Language Agent Tree Search (LATS) loop:
 Target: Implement a bulkhead pattern in Python.
 Location: /tmp/stabilize-LATS-project/
 
+The model comes from OPENAI_API_KEY and OPENAI_BASE_URL, and LATS_MODEL names it.
+
 Run with:
     python examples/lats-coding-agent.py
 """
@@ -20,12 +22,10 @@ import logging
 import os
 import shutil
 import subprocess
-from typing import Any
 
 logging.basicConfig(level=logging.ERROR)
 
 from stabilize import (
-    HTTPTask,
     Orchestrator,
     QueueProcessor,
     SqliteQueue,
@@ -38,30 +38,17 @@ from stabilize import (
     Workflow,
 )
 from stabilize.events import SqliteEventStore, configure_event_sourcing
+from stabilize.llm import ChatMessage, LLMClient, LLMRequestError
+
+MODEL = os.getenv("LATS_MODEL", "gpt-4o-mini")
 
 # =============================================================================
 # Custom Tasks
 # =============================================================================
 
 
-class OllamaTask(Task):
-    """Call Ollama API and optionally write to file."""
-
-    DEFAULT_HOST = "http://localhost:11434"
-    DEFAULT_MODEL = "qwen3-coder-next:cloud"
-
-    def __init__(self) -> None:
-        self._http_task = HTTPTask()
-
-    def _make_http_request(self, stage: StageExecution, context: dict[str, Any]) -> TaskResult:
-        temp_stage = StageExecution(
-            ref_id=stage.ref_id,
-            type="http",
-            name=f"{stage.name} (HTTP)",
-            context=context,
-            tasks=[],
-        )
-        return self._http_task.execute(temp_stage)
+class GenerateTask(Task):
+    """Ask the model for code and optionally write it to a file."""
 
     def _write_file(self, content: str, path: str) -> str:
         """Write content to file, cleaning markdown if present."""
@@ -83,62 +70,29 @@ class OllamaTask(Task):
         return full_path
 
     def execute(self, stage: StageExecution) -> TaskResult:
-        prompt = stage.context.get("prompt")
-        system = stage.context.get("system")
-        model = stage.context.get("model", self.DEFAULT_MODEL)
         output_path = stage.context.get("output_path")  # Optional file output
-
-        # Check health
-        health = self._make_http_request(
-            stage,
-            {
-                "url": f"{self.DEFAULT_HOST}/api/tags",
-                "method": "GET",
-                "timeout": 2,
-                "continue_on_failure": True,
-            },
-        )
-        if health.status.is_halt:
-            # Fallback for mocked environment or if Ollama is missing
-            print("  [OllamaTask] Warning: Ollama not reachable. Using mock response.")
+        if not os.getenv("OPENAI_API_KEY"):
+            print("  [GenerateTask] OPENAI_API_KEY is not set. Using mock response.")
             mock_response = "Mock code for bulkhead pattern.\nclass Bulkhead: pass"
             outputs = {"response": mock_response, "model": "mock"}
             if output_path:
                 outputs["path"] = self._write_file(mock_response, output_path)
             return TaskResult.success(outputs=outputs)
 
-        payload = {
-            "model": model,
-            "prompt": prompt,
-            "stream": False,
-            "options": {"temperature": 0.2},
-        }
-        if system:
-            payload["system"] = system
+        messages = [ChatMessage("user", stage.context["prompt"])]
+        if stage.context.get("system"):
+            messages.insert(0, ChatMessage("system", stage.context["system"]))
+        try:
+            response = LLMClient(MODEL).chat(messages, temperature=0.2).content
+        except LLMRequestError as error:
+            return TaskResult.terminal(error=str(error))
 
-        result = self._make_http_request(
-            stage,
-            {
-                "url": f"{self.DEFAULT_HOST}/api/generate",
-                "method": "POST",
-                "json": payload,
-                "timeout": 120,
-                "parse_json": True,
-            },
-        )
-
-        if result.status.is_halt or result.status.is_failure:
-            return TaskResult.terminal(error="Ollama API failed")
-
-        body = result.outputs.get("body_json", {})
-        response = body.get("response", "")
-
-        outputs = {"response": response, "model": model}
+        outputs = {"response": response, "model": MODEL}
 
         # Write to file if path specified
         if output_path:
             outputs["path"] = self._write_file(response, output_path)
-            print(f"  [OllamaTask] Wrote {len(response)} chars to {outputs['path']}")
+            print(f"  [GenerateTask] Wrote {len(response)} chars to {outputs['path']}")
 
         return TaskResult.success(outputs=outputs)
 
@@ -325,7 +279,7 @@ def main():
     queue._create_table()
 
     registry = TaskRegistry()
-    registry.register("ollama", OllamaTask)
+    registry.register("generate", GenerateTask)
     registry.register("pytest", PytestTask)
     registry.register("decision", DecisionTask)
 
@@ -348,11 +302,10 @@ def main():
                     "system": "You are a python expert. Output ONLY valid Python code, no explanations. Implement a 'Bulkhead' class context manager. It should use threading.Semaphore with non-blocking acquire. Raise 'BulkheadError' (define it) if the semaphore cannot be acquired immediately.",
                     "prompt": "Implement a thread-safe Bulkhead pattern in Python. The class must: 1) Accept max_concurrent in __init__, 2) Use threading.Semaphore, 3) Implement __enter__ with non-blocking acquire that raises BulkheadError if full, 4) Implement __exit__ to release. Define BulkheadError as a custom exception.",
                     "prompt_history": "Implement Bulkhead pattern with threading.Semaphore.",
-                    "model": "qwen3-coder-next:cloud",
                     "output_path": "bulkhead.py",
                 },
                 tasks=[
-                    TaskExecution.create("Generate & Save", "ollama", stage_start=True, stage_end=True),
+                    TaskExecution.create("Generate & Save", "generate", stage_start=True, stage_end=True),
                 ],
             ),
             # Stage 2: Run Tests
@@ -381,14 +334,14 @@ def main():
     # But tasks in same stage share context? No, they share STAGE context.
     # Stabilize doesn't auto-pipe task outputs to next task inputs within stage unless coded.
     # My WriteFileTask expects 'content' in context.
-    # OllamaTask puts 'response' in outputs.
+    # GenerateTask puts 'response' in outputs.
     # We need a way to move output to input.
     # In `stabilize`, stage context is immutable during execution? No.
     # But Task outputs don't auto-update stage context.
 
     # HACK: Custom Task that does both? Or use `JumpToStage` to pipe?
     # Or just subclass WriteFileTask to read from `execution.stages`?
-    # Or simpler: Update `OllamaTask` to write to file? No, separation of concerns.
+    # Or simpler: Update `GenerateTask` to write to file? No, separation of concerns.
 
     # Correct way in Stabilize: Tasks return outputs.
     # Subsequent tasks can access previous task outputs via `stage.tasks`.

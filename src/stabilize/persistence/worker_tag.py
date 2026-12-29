@@ -6,6 +6,7 @@ import re
 import uuid
 
 WORKER_ID_RE = re.compile(r"^[A-Za-z0-9.-]{1,24}\Z")
+HOLDER_SEPARATOR = "/"
 INCARNATION = uuid.uuid4().hex[:12]
 
 
@@ -21,6 +22,19 @@ def worker_application_name(worker_id: str) -> str:
     from stabilize import __version__
 
     return f"stabilize/{__version__} w={worker_id} i={INCARNATION}"[:63]
+
+
+def lease_holder(worker_id: str) -> str:
+    """What this process writes to ``locked_by``: the worker id and its incarnation.
+
+    0.41.0 wrote the worker id alone.
+    """
+    return f"{worker_id}{HOLDER_SEPARATOR}{INCARNATION}"
+
+
+def holder_incarnation(holder: str) -> str | None:
+    """The incarnation that a ``locked_by`` value names, or None for one of 0.41.0 or older."""
+    return holder.partition(HOLDER_SEPARATOR)[2] or None
 
 
 def parse_worker_tag(application_name: str | None) -> tuple[str, str] | None:

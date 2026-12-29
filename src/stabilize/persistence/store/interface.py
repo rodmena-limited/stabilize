@@ -270,7 +270,10 @@ class WorkflowStore(SignalStoreDefaults, MaintenanceDefaults, QueryDefaults, Dec
 
     @abstractmethod
     def resume(self, execution_id: str) -> None:
-        """Resume a paused execution.
+        """Set a paused execution to RUNNING.
+
+        This writes the status and queues no message, so the stages of the execution stay paused.
+        ``Orchestrator.unpause`` continues them.
 
         Args:
             execution_id: The execution ID
@@ -365,8 +368,11 @@ class WorkflowStore(SignalStoreDefaults, MaintenanceDefaults, QueryDefaults, Dec
 
     # ========== Optional Methods ==========
 
-    def is_healthy(self) -> bool:
-        """Check if the repository is healthy.
+    def is_healthy(self, timeout: float | None = None) -> bool:
+        """Whether the store can do its work: it answers in time, accepts writes and has room for them.
+
+        Args:
+            timeout: Seconds to wait for the answer; None for the store's default
 
         Returns:
             True if healthy

@@ -1,0 +1,137 @@
+env -S "bash -c '$o'"
+env -S "$o"
+xargs -I% bash -c "$o" <<< 1
+xargs bash -c "$o" <<< 1
+xargs bash -c ": $p" <<< 1
+find . -maxdepth 0 -exec bash -c "$o" \;
+find . -maxdepth 0 -exec bash -c ": $p" \;
+awk "BEGIN{system(\"bash -c '$o'\")}"
+echo 1 | sed "s/1/bash -c '$o'/e"
+echo "bash -c '$o'" | sed e
+nohup bash -c "$o"
+nice bash -c ": $p"
+timeout 2 bash -c "$o"
+timeout 2 bash -c ": $p"
+setsid -w bash -c ": $p"
+echo "$o" | bash
+echo ": $p" | bash
+bash <<< "$o"
+bash <<< ": $p"
+bash <<E⏎$o⏎E
+bash <<E⏎: $p⏎E
+echo ": $p" > f; bash f
+echo ": $p" > f; . ./f
+. <(echo ": $p")
+bash <(echo ": $p")
+source /dev/stdin <<< ": $p"
+PS4="+$p"; set -x; :
+PS4="$p" bash -xc :
+BASH_ENV="$p" bash -c :
+PROMPT_COMMAND="$o" bash -ic : 
+ENV="$p" sh -ic :
+PS1="$p" bash -ic :
+y=": $p"; : "${y@P}"
+y="$p"; : "${y@P}"
+mapfile -C "$o; :" -c 1 b <<< 1
+mapfile -C ": $p" -c 1 b <<< 1
+mapfile -t -C "$o #" -c 1 b <<< 1
+eval "y=$p"
+eval "y=\"$p\""
+eval 'y='"$p"
+eval y="$p"
+eval "f() { : $p; }"; f
+eval "for i in $p; do :; done"
+eval "case $p in *) ;; esac"
+eval "[ $p ]"
+eval "[[ $p ]]"
+eval "(( $p ))"
+eval "declare y=$p"
+eval "export y=$p"
+eval "local y=$p"
+f() { eval "$1"; }; f ": $p"
+f() { eval ": $1"; }; f "$p"
+f() { eval ": $*"; }; f "$p"
+c=(: "$p"); eval "${c[@]}"
+c=(: "$p"); eval "${c[*]}"
+trap ": $p" DEBUG; :
+trap ": $p" ERR; false
+trap ": $p" USR1; kill -USR1 $$; :
+trap -- ": $p" EXIT
+f() { trap ": $p" RETURN; }; f
+command eval ": $p"
+builtin eval ": $p"
+eval -- ": $p"
+e=eval; $e ": $p"
+exec bash -c ": $p"
+(eval ": $p")
+{ eval ": $p"; } | cat
+y=$(eval ": $p")
+eval ": $p" &⏎wait
+coproc eval ": $p"; wait
+if eval ": $p"; then :; fi
+while eval ": $p"; do break; done
+! eval ": $p"
+eval ": $(echo "$p")"
+eval ": `echo "$p"`"
+q=${p#z}; eval ": $q"
+eval ": ${p#z}"
+eval ": ${p:-1}"
+eval ": ${n:-$p}"
+read -r q <<< "$p"; eval ": $q"
+for q in "$p"; do eval ": $q"; done
+printf -v q %s "$p"; eval ": $q"
+mapfile -t q <<< "$p"; eval ": ${q[0]}"
+q=$p; eval ": $q"
+q="1 $p"; eval ": $q"
+set -- "$p"; eval ": $1"
+set -- "$p"; eval ": $*"
+set -- "$p"; eval ": $@"
+declare q="$p"; eval ": $q"
+q[1]=$p; eval ": ${q[1]}"
+echo "$p" > f; eval ": $(cat f)"
+echo "$p" > f; eval ": $(<f)"
+echo "$p" > f; read -r q < f; eval ": $q"
+bash -c "eval \": $p\""
+bash -c 'eval ": $1"' _ "$p"
+bash -c 'eval ": $0"' "$p"
+p="$p" bash -c 'eval ": $p"'
+export p; bash -c 'eval ": $p"'
+git -c alias.zz="!bash -c ': $p'" zz
+make -f <(printf "a:\n\t@bash -c ': $p'\n")
+printf "a:\n\t@bash -c ': \044$p'\n" > Makefile; make
+script -qc "bash -c ': $p'" /dev/null
+perl -e "system(q(bash -c ': $p'))"
+python3 -c "import os; os.system('bash -c \"let x\" $p')"
+flock . bash -c ": $p"
+flock . -c "bash -c ': $p'"
+busybox sh -c ": $p"
+dash -c ": $p"
+time eval ": $p"
+stdbuf -o0 bash -c ": $p"
+ionice bash -c ": $p"
+chrt -o 0 bash -c ": $p"
+env - x="$x" bash -c ": $p"
+env -i x="$x" bash -c ": $p"
+sudo -n bash -c ": $p"
+su -c ": $p"
+parallel ::: ": $p"
+watch -n1 -g "bash -c ': $p'"
+tee >(bash) <<< ": $p"
+echo ": $p" | tee >(bash)
+echo ": $p" | xargs -0 bash -c
+echo ": $p" | xargs -I% bash -c %
+echo ": $p" | cat | bash
+cat <<< ": $p" | bash -s
+cat <<< ": $p" > f; chmod +x f; ./f
+printf "#!/bin/bash\n: $p\n" > f; chmod +x f; ./f
+install -m 755 <(printf "#!/bin/bash\n: $p\n") f; ./f
+history -s ": $p"; fc -s
+alias z=": $p"⏎shopt -s expand_aliases⏎alias z=": $p"⏎z
+complete -C ": $p" z
+compgen -W "$p"
+compgen -W "$p" -- a
+bind -x "\"a\": $p"
+enable -f "$p" z
+exec {q}<<< "$p"
+getopts "$p" q -a
+select q in "$p"; do break; done <<< 1

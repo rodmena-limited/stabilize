@@ -1,0 +1,14 @@
+test-id: tests/test_recovery_reads_per_tenant.py::test_ended_workflows_with_an_open_stage[sqlite]
+--- a/src/stabilize/persistence/sqlite/store/workflow_crud.py
++++ b/src/stabilize/persistence/sqlite/store/workflow_crud.py
+@@ -122,8 +122,8 @@
+         rows = (
+             self._get_connection()
+             .execute(
+-                "SELECT id FROM pipeline_executions WHERE stabilize_tenant = :tenant "
+-                "AND id IN (SELECT execution_id FROM stage_executions WHERE stabilize_tenant = :tenant "
++                "SELECT id FROM pipeline_executions WHERE :tenant IS NOT NULL "
++                "AND id IN (SELECT execution_id FROM stage_executions WHERE 1 = 1 "
+                 "AND status IN (SELECT value FROM json_each(:open))) "
+                 "AND status IN (SELECT value FROM json_each(:ended)) AND end_time >= :since "
+                 "AND (queue_table = :queue_table OR (:own_default = 1 AND queue_table IS NULL)) "

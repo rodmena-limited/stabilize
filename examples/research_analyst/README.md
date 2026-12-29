@@ -6,8 +6,8 @@ stabilize has that LangGraph does not. It answers a research question by
 decomposing it, researching in parallel with real tool-using agents,
 cross-verifying, refining, and publishing — all durable and event-sourced.
 
-Driven by a real LLM: **ollama.com cloud `glm-5.2`** via `OLLAMA_API_KEY`
-(genuine tool-calling). Without a key it falls back to deterministic offline
+Driven by a real LLM on any server with the OpenAI chat format, set with
+`OPENAI_API_KEY` and `OPENAI_BASE_URL`. Without a key it falls back to deterministic offline
 stubs so the engine still runs end to end.
 
 ## The DAG
@@ -55,18 +55,19 @@ stubs so the engine still runs end to end.
 | Partial-failure tolerance | a failed researcher doesn't sink the run | `continuePipelineOnFailure` + N-of-M |
 
 LangGraph's persistence is checkpoint-based (state snapshots); stabilize commits
-**state + the continuation message in one transaction per step**, so a killed
-process resumes exactly where it stopped — demonstrated by `--chaos`.
+**state + the continuation message in one transaction per step**. After a kill the
+run goes on from the last committed step, and the task that was running starts
+again. `--chaos` shows this.
 
 ## Run it
 
 ```bash
-export OLLAMA_API_KEY=...          # optional; offline stubs otherwise
+export OPENAI_API_KEY=...          # optional; offline stubs otherwise
 python examples/research_analyst/main.py            # normal run
 python examples/research_analyst/main.py --chaos    # kill worker mid-run, recover
 ```
 
-Tunable via env: `ANALYST_QUESTION`, `ANALYST_MODEL` (default `glm-5.2`),
+Tunable via env: `ANALYST_QUESTION`, `ANALYST_MODEL` (default `gpt-4o-mini`),
 `ANALYST_MIN_PASSES` (forced refine passes, default 1), `ANALYST_MAX_PASSES`,
 `ANALYST_CONF_THRESHOLD`, `ANALYST_DIR`.
 

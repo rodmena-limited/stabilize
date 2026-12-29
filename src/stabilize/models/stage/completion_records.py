@@ -8,6 +8,10 @@ CompleteTask instead of re-running the task.
 
 ``_gate_checked`` lists the tasks whose SkippableTask.is_enabled StartTask has
 evaluated, so RunTask evaluates it only for tasks started without that check.
+
+``_pending_jump`` holds the jump a task requested: its target, context and
+outputs, written in the transaction that pushes the JumpToStage and removed by
+the transaction that applies or refuses the jump.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ if TYPE_CHECKING:
 
 COMPLETION_KEY = "_task_completion"
 GATE_KEY = "_gate_checked"
+JUMP_KEY = "_pending_jump"
 
 
 def record_completion(
@@ -63,6 +68,35 @@ def recorded_completion(
         return status, WorkflowStatus[original] if original else None
     except (KeyError, TypeError):
         return None
+
+
+def record_jump(
+    stage: StageExecution,
+    task: TaskExecution,
+    target: str,
+    context: dict[str, Any],
+    outputs: dict[str, Any],
+) -> None:
+    stage.context[JUMP_KEY] = {
+        "task_id": task.id,
+        "generation": task.generation,
+        "target": target,
+        "context": dict(context),
+        "outputs": dict(outputs),
+    }
+
+
+def recorded_jump(stage: StageExecution, task: TaskExecution) -> tuple[str, dict[str, Any], dict[str, Any]] | None:
+    """The target, context and outputs of the jump that *task* requested in this run; None when none is stored."""
+    record: Any = stage.context.get(JUMP_KEY)
+    if not isinstance(record, dict):
+        return None
+    if record.get("task_id") != task.id or record.get("generation") != task.generation:
+        return None
+    target = record.get("target")
+    if not isinstance(target, str) or not target:
+        return None
+    return target, dict(record.get("context") or {}), dict(record.get("outputs") or {})
 
 
 def mark_gate_checked(stage: StageExecution, task_id: str) -> None:
