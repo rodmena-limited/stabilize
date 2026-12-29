@@ -26,7 +26,8 @@
   tenant. A second call used to replace the first one and the event bus, and the events of the first tenant were lost
   without a message. A tenant without a recorder now gets one warning.
 - `Orchestrator.unpause` raises `RuntimeError` when the orchestrator has no store and no stage of the given workflow is
-  `PAUSED`. It returned without a word, and the workflow stayed `PAUSED`. The examples now pass `store=` (#179).
+  `PAUSED`. It returned without a word, and the workflow stayed `PAUSED`. The examples now pass `store=`, and the resilience guide has a
+  section about pausing and resuming (#179).
 - `mg-up` prints the command that creates `rc_circuit_breakers` when the database does not have this table (#179).
 - `Workflow.create` logs a warning for an output reducer that its process does not know (#179).
 - The owner of a task lease starts with `PoolOptions.worker_id` when the queue has one (#179).

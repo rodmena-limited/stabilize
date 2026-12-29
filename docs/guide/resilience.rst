@@ -684,6 +684,24 @@ otherwise, with its type and text. A worker process that dies ends the task at o
 code. The timeout covers the task and the transfer of its result. A worker process that is still there
 5 seconds after SIGTERM is killed.
 
+Pausing a Workflow
+------------------
+
+The store pauses a workflow, and the orchestrator resumes it:
+
+.. code-block:: python
+
+    store.pause(workflow.id, paused_by="ops")
+
+    Orchestrator(queue, store=store).unpause(workflow)
+
+A task that is running when you pause finishes this run. After that the workers start no further task and do
+not poll a task again. They mark the waiting task and its stage as ``PAUSED``, and ``unpause`` continues there.
+
+``unpause`` reads the workflow from the store, so give the orchestrator one. Without a store it raises
+``RuntimeError`` when no stage of the workflow object that you pass is ``PAUSED``. ``store.resume`` changes
+only the status of the workflow, and its stages stay paused.
+
 Distributed Task Lease (opt-in)
 -------------------------------
 
