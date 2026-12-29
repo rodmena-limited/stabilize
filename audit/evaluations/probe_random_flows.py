@@ -11,7 +11,8 @@ them on the engine and compares.
   cancel   the workflow is canceled at a random moment and leaves no stage open
   stop     stages stop their own branch, a region is canceled at a random moment and signals come late: the
            other branches run as in order, and the workflow ends when nothing else can run. In every fourth
-           workflow the region is in a workflow with a backward jump
+           workflow the region is in a workflow with a backward jump. A region canceled after the end changes
+           nothing in how the workflow ended
   grow     stages add instances while they run: each instance runs once, and the join waits for all of them.
            In every third workflow stages stop or are canceled, as in stop
   restart  stages that have completed are restarted, on the way and after the end: as order otherwise
@@ -77,6 +78,7 @@ from _random_engine import (  # noqa: E402
     recorded,
     register,
     replayed,
+    status_at_the_end,
     traced,
     waited,
 )
@@ -164,7 +166,7 @@ def judge(
     if workflow.status.name == "CANCELED" and workflow.is_canceled:
         return judge_canceled(workflow)
     top = {s.ref_id: s for s in workflow.stages if s.parent_stage_id is None}
-    seen = dict.fromkeys(nodes, ABSENT) | {ref: s.status.name for ref, s in top.items()}
+    seen = dict.fromkeys(nodes, ABSENT) | {ref: status_at_the_end(workflow, s) for ref, s in top.items()}
     fates = expected(nodes, seen)
     ran = collections.Counter(ref for ref, _keys in RUNS[workflow.id])
     fates["s0"].low += extra

@@ -480,6 +480,9 @@ The workflow ends ``SUCCEEDED`` when the rest of it ran to its end: no stage out
 ``CANCELED`` whenever a stage of the region had been canceled. Read the status of the stages when you need to
 know whether a region was canceled.
 
+A ``CancelRegion`` that is handled after the workflow has ended leaves the status of the workflow as it is.
+Stages of the region that never started become ``CANCELED``.
+
 When a Branch Halts
 ~~~~~~~~~~~~~~~~~~~
 

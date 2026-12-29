@@ -55,6 +55,14 @@ class Died(BaseException):
     pass
 
 
+def status_at_the_end(workflow: Workflow, stage: StageExecution) -> str:
+    """The status of a stage when its workflow ended. A cancel that comes later moves a stage that never started."""
+    came_late = bool(workflow.end_time and stage.end_time and stage.end_time > workflow.end_time)
+    late = came_late and stage.status.name == "CANCELED" and stage.start_time is None
+    HAPPENED["cancels after the end"] += late
+    return "NOT_STARTED" if late else stage.status.name
+
+
 class Body(RetryableTask):
     def get_timeout(self) -> timedelta:
         return timedelta(hours=6)
