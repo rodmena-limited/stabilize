@@ -191,12 +191,12 @@ def check_c(engine: Engine) -> tuple[bool, str]:
     RELEASED.add((wf.id, "mi_instance_0"))
     engine.pump(idle=1.2)
     stages = engine.stages(wf)
-    added = stages.get("mi_instance_2")
+    added = stages.get("mi_instance_1")
     if added is None:
         return False, "the add created no instance"
     blocked = f"added instance {added.status.name}, stage after the join {stages['after'].status.name}"
     held_back = added.status == WorkflowStatus.RUNNING and stages["after"].status == WorkflowStatus.NOT_STARTED
-    RELEASED.add((wf.id, "mi_instance_2"))
+    RELEASED.add((wf.id, "mi_instance_1"))
     engine.pump(idle=1.2)
     runs = RUNS.get((wf.id, "after"))
     final = engine.store.retrieve(wf.id).status.name

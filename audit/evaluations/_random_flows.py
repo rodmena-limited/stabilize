@@ -174,7 +174,7 @@ def _add_instances(rng: random.Random, nodes: dict[str, Node]) -> None:
         initial, added, limit = rng.randint(0, 2), rng.randint(0, 3), rng.randint(0, 2)
         parent.grows = (initial, added, limit)
         first = [f"{parent.ref}_instance_{i}" for i in range(initial)]
-        later = [f"{parent.ref}_instance_{initial + i}" for i in range(1, added + 1)]
+        later = [f"{parent.ref}_instance_{i}" for i in range(initial or 1, (initial or 1) + added)]
         join = f"{parent.ref}_mi_join"
         for node in list(nodes.values()):
             if parent.ref in node.needs and not node.role and not node.group and rng.random() < 0.7:
@@ -417,7 +417,7 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
         for u in live:
             sees |= fates[u].sees | ({u} if fates[u].low else set())
     if blocked and _waits_for_good(node, len(live), blocked):
-        missed = node.join == "N_OF_M" and (blocked < len(live) or _fell_out_apart(fates, live))
+        missed = node.join in ("N_OF_M", "DISCRIMINATOR") and (blocked < len(live) or _fell_out_apart(fates, live))
         alone, stopped = _blockers(node, fates, live)
         return Fate({"TERMINAL" if missed else "NOT_STARTED"}, 0, 0, sees=sees, alone=alone, stopped=stopped)
     if node.join == "N_OF_M" and node.threshold > len(live):

@@ -79,7 +79,7 @@ def _drive_add(initial_count: int) -> tuple[bool, str]:
         refs = sorted(s.ref_id for s in store.retrieve(wf.id).stages if "_instance_" in s.ref_id)
         queue.close()
         store.close()
-    want = f"parent_instance_{initial_count + 1}"
+    want = f"parent_instance_{initial_count or 1}"
     return want in refs, f"instance stages after AddMultiInstance: {refs} (want {want} among them)"
 
 

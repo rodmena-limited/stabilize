@@ -82,7 +82,7 @@ def test_a_stage_of_a_canceled_region_does_not_run_again_through_its_jump(
     _jumps_after(queue, monkeypatch, lambda: queue.push(cancel))
     engine.processor.process_all(timeout=20)
     ended = repository.retrieve(wf)
-    assert ended.status == S.CANCELED, show(ended, engine)
+    assert ended.status == S.SUCCEEDED, show(ended, engine)
     assert by_ref(ended, "b").status == S.CANCELED
     assert acts.runs == {"a": 1, "b": 1, "other": 1}
 

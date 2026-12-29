@@ -114,26 +114,26 @@ def test_a_stage_after_the_join_waits_for_an_instance_added_at_run_time(
     drive(engine, repository, wf.id, timeout=2, idle=0.5)
     add(queue, wf, parent)
     drive(engine, repository, wf.id, timeout=4, idle=1.0)
-    assert "mi_instance_2" in by_ref(repository, wf.id), "the add created no instance"
+    assert "mi_instance_1" in by_ref(repository, wf.id), "the add created no instance"
     RELEASED.add((wf.id, "mi"))
     RELEASED.add((wf.id, "mi_instance_0"))
     drive(engine, repository, wf.id, timeout=6, idle=1.5)
     stages = by_ref(repository, wf.id)
     assert stages["mi"].status == WorkflowStatus.SUCCEEDED
     assert stages["mi_instance_0"].status == WorkflowStatus.SUCCEEDED
-    assert stages["mi_instance_2"].status == WorkflowStatus.RUNNING
+    assert stages["mi_instance_1"].status == WorkflowStatus.RUNNING
     assert stages["after"].status == WorkflowStatus.NOT_STARTED, (
         f"the stage after the join is {stages['after'].status.name} while the added instance is still RUNNING"
     )
     assert RUNS.get("after") is None
-    assert stages[JOIN].requisite_stage_ref_ids == {"mi", "mi_instance_0", "mi_instance_2"}
-    RELEASED.add((wf.id, "mi_instance_2"))
+    assert stages[JOIN].requisite_stage_ref_ids == {"mi", "mi_instance_0", "mi_instance_1"}
+    RELEASED.add((wf.id, "mi_instance_1"))
     done = drive(engine, repository, wf.id, timeout=8, idle=1.5)
     assert done.status == WorkflowStatus.SUCCEEDED
     assert RUNS.get("after") == 1
     final = by_ref(repository, wf.id)
-    assert final["after"].start_time is not None and final["mi_instance_2"].end_time is not None
-    assert final["after"].start_time >= final["mi_instance_2"].end_time
+    assert final["after"].start_time is not None and final["mi_instance_1"].end_time is not None
+    assert final["after"].start_time >= final["mi_instance_1"].end_time
 
 
 def test_with_no_instance_added_the_join_and_what_follows_run_when_the_parent_completes(

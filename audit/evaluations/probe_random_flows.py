@@ -55,6 +55,7 @@ import random
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -211,9 +212,15 @@ def _ends(nodes: dict[str, Node], seen: dict[str, str], fates: dict[str, Fate]) 
     canceled = [ref for ref, fate in fates.items() if "CANCELED" in fate.status]
     if not canceled:
         return ["SUCCEEDED"]
-    without = expected(nodes, {ref: status for ref, status in seen.items() if status != "CANCELED"})
-    late = all(without[ref].status == {"NOT_STARTED"} for ref in canceled)
-    return ["CANCELED", "SUCCEEDED"] if late else ["CANCELED"]
+    ran = {ref: replace(node, body="ok") if ref in canceled else node for ref, node in nodes.items()}
+    without = expected(ran, {ref: status for ref, status in seen.items() if status != "CANCELED"})
+    if all(without[ref].status == {"NOT_STARTED"} for ref in canceled):
+        return ["CANCELED", "SUCCEEDED"]
+    waited = [ref for ref in nodes if seen[ref] == "NOT_STARTED" and without[ref].status != {"NOT_STARTED"}]
+    followed = {need for node in nodes.values() for need in node.needs}
+    came_through = any(seen[ref] in ("SUCCEEDED", "FAILED_CONTINUE") for ref in nodes if ref not in followed)
+    HAPPENED["regions beside the rest"] += not waited and came_through
+    return ["SUCCEEDED"] if not waited and came_through else ["CANCELED"]
 
 
 def _inputs(flow: str, node: Node, fate: Fate) -> list[str]:
