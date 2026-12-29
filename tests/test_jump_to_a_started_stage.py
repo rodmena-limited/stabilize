@@ -238,6 +238,34 @@ def test_a_restart_counts_for_the_jumps_of_the_stages_behind_it(repository: Any,
     assert wf.status == S.SUCCEEDED, show(wf, engine)
 
 
+def test_a_restart_beside_a_running_stage_does_not_count_for_its_jump(file_repository: Any, file_queue: Any) -> None:
+    released = threading.Event()
+    registered = {"jumps": Until(file_repository, lambda _: released.is_set(), TO_TARGET)}
+    engine = Engine(file_repository, file_queue, registered)
+    first, *rest = _raced("DISCRIMINATOR")
+    first.requisite_stage_ref_ids = {"root"}
+    workflow_id = engine.start([stage("root", "mark"), first, *rest])
+
+    def until_root_and_after_have_run(times: int) -> Workflow:
+        for _ in range(2000):
+            wf = file_repository.retrieve(workflow_id)
+            if engine.mark.ran.count("root") == times and by_ref(wf, "after").status == S.SUCCEEDED:
+                if by_ref(wf, "root").status == S.SUCCEEDED:
+                    return wf
+            engine.processor.process_one()
+        raise AssertionError(show(file_repository.retrieve(workflow_id), engine))
+
+    wf = until_root_and_after_have_run(1)
+    ids = {"execution_type": wf.type.value, "execution_id": wf.id}
+    file_queue.push(RestartStage(**ids, stage_id=by_ref(wf, "root").id))
+    until_root_and_after_have_run(2)
+    released.set()
+    wf = engine.drive(workflow_id)
+    assert engine.mark.ran.count("target") == 1, show(wf, engine)
+    assert engine.mark.ran.count("after") == 1, show(wf, engine)
+    assert wf.status == S.SUCCEEDED, show(wf, engine)
+
+
 def test_a_jump_to_a_stage_on_another_path_runs_it_again(file_repository: Any, file_queue: Any) -> None:
     engine = _late(file_repository, file_queue, "after")
     wf = engine.run([stage("late", "jumps"), stage("target", "mark"), stage("after", "mark", {"target"})])

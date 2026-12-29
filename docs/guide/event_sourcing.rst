@@ -118,7 +118,8 @@ Event Type                 Description
 ``jump.executed`` carries ``from_stage_id``, ``to_stage_id`` and a ``jump_type``
 of ``self_loop``, ``backward``, ``forward`` or ``restart``. It is what makes a
 loop or a retry visible: without it a workflow that looped forty times replays
-as though it ran once.
+as though it ran once. A jump forward to a stage that has already started moves no
+control, and it is not recorded.
 
 **State events:**
 

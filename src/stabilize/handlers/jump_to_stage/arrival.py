@@ -51,9 +51,16 @@ def is_behind(execution: Workflow, source: StageExecution, target: StageExecutio
 
 
 def last_restart(execution: Workflow, source: StageExecution) -> int | None:
-    """When *source*, or a stage before it, was last restarted."""
-    stages = [*with_parents(execution, source), *_before(execution, source)]
-    return max((int(stage.context[RESTARTED_AT]) for stage in stages if RESTARTED_AT in stage.context), default=None)
+    """When *source*, or a stage before it, was last restarted. A later restart than the start of *source* is left out.
+
+    A jump after a restart passes the time on to the stages that it runs again.
+    """
+    found = [int(stage.context.get(RESTARTED_AT) or 0) for stage in with_parents(execution, source)]
+    for stage in _before(execution, source):
+        restarted_at = int(stage.context.get(RESTARTED_AT) or 0)
+        if source.start_time is None or restarted_at <= source.start_time:
+            found.append(restarted_at)
+    return max(found) or None
 
 
 def is_firing(stage: StageExecution) -> bool:
@@ -95,13 +102,20 @@ def old_followers(
 Mutation = Callable[[StageExecution], Any]
 
 
+def _run_again(stage: StageExecution, mutate: Mutation, restarted_at: int | None) -> Any:
+    result = mutate(stage)
+    if restarted_at is not None:
+        stage.context[RESTARTED_AT] = restarted_at
+    return result
+
+
 def reset_target(mutate: Mutation, restarted_at: int | None) -> Mutation:
     """*mutate* for the target of a jump, refused with TargetStarted when it has started since the jump was read."""
 
     def guarded(stage: StageExecution) -> Any:
         if is_firing(stage) or has_gone_on(stage, restarted_at):
             raise TargetStarted
-        return mutate(stage)
+        return _run_again(stage, mutate, restarted_at)
 
     return guarded
 
@@ -112,6 +126,6 @@ def reset_follower(mutate: Mutation, restarted_at: int | None) -> Mutation:
     def guarded(stage: StageExecution) -> Any:
         if not _waits_or_is_old(stage, restarted_at):
             raise TargetStarted
-        return mutate(stage)
+        return _run_again(stage, mutate, restarted_at)
 
     return guarded

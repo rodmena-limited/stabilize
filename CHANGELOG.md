@@ -3,9 +3,9 @@
 ## [0.43.0] - 2026-12-29
 
 This release fixes the faults that the users of 0.42.0 reported and those that a second audit found with a demo
-application (#178 to #184). The rules for three parts of flow control have changed: joins whose branches have all
-stopped, canceled regions, and jumps past a join. With the first two a workflow can end with another status than under
-0.42.0. **Read the upgrade notes first.**
+application (#178 to #185). The rules for four parts of flow control have changed: joins whose branches have all
+stopped, canceled regions, jumps past a join, and jumps to a stage that has already started. With the first two a
+workflow can end with another status than under 0.42.0. **Read the upgrade notes first.**
 
 No schema change is needed, and 0.42.0 and 0.43.0 processors can share a queue during the upgrade. A workflow that a
 0.42.0 processor brings to its end still ends by the old rules.
@@ -17,6 +17,8 @@ No schema change is needed, and 0.42.0 and 0.43.0 processors can share a queue d
 | A discriminator or an N-of-M join whose branches have all stopped ends `TERMINAL`, and so does the workflow | workflows with `failPipeline: False` on every branch before such a join. They ended `SUCCEEDED` without the stages behind the join |
 | A workflow with a canceled region ends `SUCCEEDED` when the rest of it ran to its end | code that reads the status `CANCELED` to learn that a region was canceled. Read the status of the stages |
 | A jump forward skips a join that only the target of the jump waits for | workflows in which such a join has a branch beside the jump, and did its work after the target |
+| A jump forward to a stage that has already started does not run it again | workflows in which a stage jumps to a later stage that another branch may have reached, and which need its second run. A jump back, a jump to another path and a jump after a restart still run the target again |
+| A before-stage, after-stage or on-failure stage that jumps out of its parent ends the parent or runs it again | workflows with such a jump. The parent stood still until a recovery sweep |
 | The first instance added after `n` initial ones is `…_instance_n`, one lower than before | code that builds the name. Use the `ref_id` that `add_multi_instance` returns |
 | A second call of `configure_event_sourcing` with an event store of the engine keeps the event bus and its subscriptions | code that calls it again to get an empty bus, for example between tests. Call `reset_event_bus()` first |
 | `Orchestrator.unpause` raises `RuntimeError` when it has no store and nothing to resume | `Orchestrator(queue, store=store)` where you resume workflows |
@@ -43,6 +45,15 @@ No schema change is needed, and 0.42.0 and 0.43.0 processors can share a queue d
 - **A jump forward passes over a join that only its target waits for (#183).** With a branch beside the jump, the join
   ran after the target. It now ends `SKIPPED`, and the branch still runs to its end. A multi-merge that has already fired
   finishes that run and does not fire again.
+- **A jump forward to a stage that has already started does not run it a second time (#185).** Another branch can reach
+  the target first, through a discriminator, an N-of-M join or its own jump. The late jump then ran the target and the
+  stages behind it again, and it interrupted a target that was still running. It now ends the jumping stage and leaves
+  the target as it is. After a restart, a jump still runs the finished stages again, as the guide says. A jump to a
+  multi-merge that is in the middle of a run waits for the end of that run.
+- **A before-stage, after-stage or on-failure stage can jump out of its parent (#185).** After a jump ahead the parent
+  stayed `RUNNING` until a recovery sweep. After a jump back to a stage before the parent, the child that had jumped did
+  not run in the next pass, and an on-failure stage that always jumped back had no limit. Such a jump now counts as one
+  of the parent. A jump back runs the parent and its children again, and any other jump ends the parent.
 - Canceling a `SubWorkflowTask`, or its timeout, no longer logs a handler defect and no longer fails the workflow with
   strict delivery checks. The same holds for a hook of your own (`on_cancel`, `on_timeout`, `on_cleanup`, a finalizer)
   that sends a message (#183).

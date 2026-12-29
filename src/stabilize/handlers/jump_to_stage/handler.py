@@ -7,7 +7,7 @@ control patterns like retry loops, conditional branching, and error recovery.
 The handler:
 1. Validates the target stage exists
 2. Checks jump count to prevent infinite loops (default max: 10)
-3. Resets the target stage to NOT_STARTED
+3. Resets the target stage to NOT_STARTED, unless a forward jump finds it started
 4. Merges jump context into target stage
 5. Records jump history for debugging
 6. Pushes StartStage for the target

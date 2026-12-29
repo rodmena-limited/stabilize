@@ -255,6 +255,8 @@ class TaskResult:
 
         The target stage will be reset to NOT_STARTED and re-executed
         with the provided context merged into its existing context.
+        A target behind the jumping stage that has already started keeps
+        its result and does not run again, unless a restart led to the jump.
 
         This enables dynamic routing patterns like retry loops, conditional
         branching, and error recovery flows.

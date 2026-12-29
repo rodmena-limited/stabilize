@@ -215,8 +215,9 @@ synchronization. Three upstreams means the merge stage runs three times:
 
 Each firing can tell which branch triggered it via
 ``stage.context["_mm_trigger"]``. An upstream that an OR-split did not choose starts no firing. A
-jump to a multi-merge stage runs it once, without a trigger. Up to 0.40.0 a jump back to it ran it once
-for each upstream.
+jump to a multi-merge stage runs it once, without a trigger. A jump forward to one that is in the middle
+of a firing waits for the end of that firing. Up to 0.42.0 it interrupted the firing. Up to 0.40.0 a jump
+back to a multi-merge stage ran it once for each upstream.
 
 An upstream may complete after the merge stage has. The merge stage then runs once more, and the
 workflow does not complete before it has. A firing that is skipped, for example by ``stageEnabled``, does
@@ -678,7 +679,8 @@ Arbitrary Cycles (WCP-10)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``TaskResult.jump_to()`` enables jumping to any stage (forward or backward).
-The target stage is reset to ``NOT_STARTED``. A stage may jump 10 times by default,
+The target stage is reset to ``NOT_STARTED``, except when the jump goes forward to a stage that
+has already started (see Dynamic Routing). A stage may jump 10 times by default,
 which prevents infinite loops (see Jump Count Limiting).
 
 Structured Loops (WCP-21)
@@ -1358,7 +1360,8 @@ Use ``TaskResult.jump_to()`` to redirect execution to another stage:
                     context={"retry_reason": "tests failed"}
                 )
 
-The target stage is reset to ``NOT_STARTED`` and re-executed with the merged context.
+The target stage is reset to ``NOT_STARTED`` and re-executed with the merged context. A jump forward to a
+stage that has already started is the exception, and `Jumping to a stage that has started`_ describes it.
 
 The target starts at once and does not wait for its upstreams.
 
@@ -1385,6 +1388,48 @@ branches beside the jump. Those branches run to their end, and the join does not
 it ran after the target. A multi-merge on the way that has already fired finishes that run and does not fire
 again.
 
+Jumping to a stage that has started
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Another branch can reach a stage before a jump forward to it arrives, for example through a discriminator or
+through a jump of its own. The jump then arrives late, like the last branch of a discriminator:
+
+- The target goes on, or keeps the result that it has, and the stages behind it do not run again. A target that
+  was ``SKIPPED`` stays so.
+- The jumping stage ends ``SUCCEEDED``, and the stages that waited only for it start or are ``SKIPPED`` as after
+  any jump forward.
+- The context and the outputs of the jump are not given to the target. The entry in the ``_jump_history`` of the
+  jumping stage names the keys of the context and has ``target_had_started``. No ``jump.executed`` event is
+  recorded.
+
+Up to 0.42.0 the target and the stages behind it ran a second time, and a target that was running was interrupted
+and started over.
+
+A target runs again in three cases:
+
+- The jump goes back, as in a loop.
+- The target is neither before nor behind the jumping stage in the graph.
+- The jumping stage, or a stage before it, was restarted, the jumping stage ran after that, and the target had
+  started before. A target that is still running from before the restart is started over. For a stage that a
+  worker with 0.42.0 or earlier restarted, the time of the restart is not known, and it has to be restarted once
+  more.
+
+Jumping out of a before-stage, an after-stage or an on-failure stage
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A synthetic stage can jump to another synthetic stage of its parent, and the parent does not notice. When it jumps
+to any other stage, the parent makes that jump:
+
+- A jump back to the parent, or to a stage before it, runs the parent again with its before-stages and
+  after-stages. An on-failure stage is removed and is planned again when the next run fails.
+- With a jump forward or to another path, the parent ends ``SUCCEEDED``. It ends ``FAILED_CONTINUE`` when one of its
+  tasks had failed and an on-failure stage jumps. Its tasks that have not started do not run, and its other
+  synthetic stages that have not ended are ``SKIPPED``.
+- The jump is counted on the parent.
+
+Up to 0.42.0 the parent stayed ``RUNNING`` after such a jump until a recovery sweep moved it on. A before-stage or
+after-stage that had jumped back to a stage before its parent did not run in the next pass.
+
 Jump Count Limiting
 ~~~~~~~~~~~~~~~~~~~
 
@@ -1398,6 +1443,8 @@ To prevent infinite loops, jump count is tracked and limited:
 - A jump issued by an instance that was added at run time, back to its parent or to a stage
   before it, is counted on the parent in ``_mi_instance_jumps``. Each pass adds new instances,
   and a count kept on the instance would start at zero every time.
+- A jump of a synthetic stage out of its parent is counted on the parent, together with the jumps of the
+  parent's own tasks. Up to 0.42.0 an on-failure stage that always jumped back had no limit.
 - ``_jump_history`` in the stage context holds the last 100 jumps, for debugging
 - Loops made by ``LoopBuilder`` are limited by ``max_iterations`` and not by ``_max_jumps``
 
