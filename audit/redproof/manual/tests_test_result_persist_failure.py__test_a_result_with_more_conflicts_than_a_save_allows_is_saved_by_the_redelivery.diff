@@ -1,0 +1,19 @@
+--- a/src/stabilize/handlers/run_task/saving.py
++++ b/src/stabilize/handlers/run_task/saving.py
+@@ -6,6 +6,7 @@
+ from dataclasses import replace
+ from typing import TYPE_CHECKING, Any
+ 
++from stabilize.errors import ConcurrencyError
+ from stabilize.handlers.conflict_retry import retry_conflicts
+ from stabilize.handlers.run_task import held_results
+ from stabilize.handlers.run_task.error import NOT_ABOUT_THE_DATA, complete_with_error, store_refused
+@@ -40,6 +41,8 @@
+         handler._process_result_safely(message.stage_id, task_model.id, result, message)
+     except NOT_ABOUT_THE_DATA:
+         raise
++    except ConcurrencyError:
++        raise
+     except Exception as e:
+         if not store_refused(e):
+             held_results.hold(task_model, result, handler.repository, message.stage_id)
