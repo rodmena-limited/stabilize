@@ -1,3 +1,4 @@
 probe_dynamic_instances_join.py|[FAIL] C the stage after the join waits for an added instance: the add created no instance|[PASS] F CONTROL
 probe_dynamic_multi_instance.py|[FAIL] a seeded parent accepts AddMultiInstance|[PASS] initial_count>0 allows dynamic
 probe_random_flows.py|[FAIL] stop|[PASS] CONTROL
+probe_region_cancel_order.py|[FAIL] order of the cancels|[PASS] CONTROL

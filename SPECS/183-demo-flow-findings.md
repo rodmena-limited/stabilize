@@ -31,6 +31,9 @@ Findings 1 and 7 to 13 are #180 and #179.
   - Why: 0.42.0 numbered one higher, so a workflow in flight during the upgrade can hold that name.
 - [REQ-15] The installation guide shall name the system package that gives `psycopg` its `libpq`.
   - Why: finding 14. `stabilize[postgres]` in `python:3.12-slim` fails at `import psycopg`.
+- [REQ-16] While a region has a canceled stage, the `CompleteWorkflowHandler` shall count each stage of that region that waits behind a halted stage as `CANCELED`.
+  - Why: `CancelRegion` sends one `CancelStage` for each stage, and another worker can handle `CompleteWorkflow` between two of them. On 0.42.0 the ending of 230 of 3,571 drawn workflows depended on the order.
+- [REQ-17] If a region is canceled after the workflow has ended, then the `CancelStageHandler` shall leave the status of the workflow unchanged.
 
 ## SYNTHESIS
 
@@ -41,12 +44,14 @@ Findings 1 and 7 to 13 are #180 and #179.
 3. Pushes of code that runs after the commit are counted as pushes of the handler (REQ-07, REQ-08).
 4. The status of the workflow does not separate a withdrawn part from a canceled workflow (REQ-09 to REQ-11).
 5. Two numbering rules meet in one name space (REQ-12 to REQ-14).
+6. One decision is split over several messages, and a reader can see it half done (REQ-16, REQ-17).
 
 ### Solution Domains
 
 - Workflow patterns WCP-9, WCP-30 (joins), WCP-25 (cancel region: the rest of the case goes on) and WCP-15.
 - Dead path elimination for 2: the join between source and target gets no token that anything waits for, so it is skipped with the path.
 - The existing `delivery_exempt()` block for 3.
+- For 6, the reader completes the decision: what is certain to follow counts as done.
 
 ### Alternatives
 
@@ -54,6 +59,7 @@ Findings 1 and 7 to 13 are #180 and #179.
 - Region: `SUCCEEDED` when nothing waited for the region [CHOSEN: WCP-25] vs `SUCCEEDED` always [REJECTED: stages that never ran would be hidden, REQ-10] vs a new status [REJECTED: every reader of the status would have to learn it].
 - Hooks: let `delivery_exempt()` cover committed transactions and wrap the hooks in it [CHOSEN: also covers hooks of applications] vs wrap `SubWorkflowTask` only [REJECTED: `record_committed` ignores the block, so it would change nothing].
 - Instance number: the count, or the next one when it is 0 or taken [CHOSEN: keeps the documented names] vs always the count, as the auditor proposed [REJECTED: renames `_instance_1`, and gives a taken name to workflows that 0.42.0 has started].
+- Half canceled region: count its waiting stages as canceled in the decision [CHOSEN: changes no stored row and needs no message] vs let `CompleteWorkflow` wait until each `CancelStage` is handled [REJECTED: a lost message would keep the workflow open] vs cancel all stages in the transaction of `CancelRegion` [REJECTED: running stages need their hooks, and a mixed fleet would see two rules].
 - `libpq`: name the system package in the guide [CHOSEN: the director's rule of 2026-12-28 is plain `psycopg` on the system's `libpq`] vs depend on `psycopg[binary]`, as the auditor proposed [REJECTED: that rule; the bundled copy is also not updated with the system].
 
 ## VERIFICATION
@@ -73,3 +79,5 @@ Findings 1 and 7 to 13 are #180 and #179.
 - [ ] REQ-13: not verified yet
 - [ ] REQ-14: not verified yet
 - [ ] REQ-15: not verified yet
+- [ ] REQ-16: not verified yet
+- [ ] REQ-17: not verified yet

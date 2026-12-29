@@ -74,23 +74,27 @@ def test_a_region_of_two_stages_in_a_row_leaves_the_workflow_succeeded(file_repo
     assert wf.status == S.SUCCEEDED, show(wf, engine)
 
 
-def test_a_workflow_that_ends_before_the_last_cancel_of_its_region_is_succeeded(
-    file_repository: Any, file_queue: Any, monkeypatch: Any
-) -> None:
+def _hold_back(store: Any, queue: Any, monkeypatch: Any, ref: str) -> list[CancelStage]:
+    """Take the cancel of *ref* out of the queue, as if another worker had it and was slow."""
     late: list[CancelStage] = []
-    poll = file_queue.poll_one
+    poll = queue.poll_one
 
     def poll_one() -> Any:
         message = poll()
-        if late or not isinstance(message, CancelStage):
-            return message
-        if file_repository.retrieve_stage(message.stage_id).ref_id != "behind":
+        if late or not isinstance(message, CancelStage) or store.retrieve_stage(message.stage_id).ref_id != ref:
             return message
         late.append(message)
-        file_queue.ack(message)
+        queue.ack(message)
         return poll()
 
-    monkeypatch.setattr(file_queue, "poll_one", poll_one)
+    monkeypatch.setattr(queue, "poll_one", poll_one)
+    return late
+
+
+def test_a_workflow_that_ends_before_the_last_cancel_of_its_region_is_succeeded(
+    file_repository: Any, file_queue: Any, monkeypatch: Any
+) -> None:
+    late = _hold_back(file_repository, file_queue, monkeypatch, "behind")
     wf, engine = _run(file_repository, file_queue, [hot(), hot("behind", {"hot"}), stage("safe", "after_hot")])
     assert len(late) == 1, show(wf, engine)
     assert by_ref(wf, "behind").status == S.NOT_STARTED, show(wf, engine)
@@ -98,6 +102,35 @@ def test_a_workflow_that_ends_before_the_last_cancel_of_its_region_is_succeeded(
     file_queue.push(CancelStage(execution_type="PIPELINE", execution_id=wf.id, stage_id=late[0].stage_id))
     engine.processor.process_all(timeout=10)
     assert file_repository.retrieve(wf.id).status == S.SUCCEEDED
+
+
+@pytest.mark.parametrize("slow", [False, True], ids=["both_canceled_in_time", "one_cancel_is_slow"])
+@pytest.mark.parametrize(
+    ("region", "ends"),
+    [({"behind"}, S.TERMINAL), ({"behind", "join"}, S.SUCCEEDED), ({"join"}, S.SUCCEEDED)],
+    ids=["a_branch", "a_branch_and_the_join", "the_join"],
+)
+def test_the_order_of_the_cancels_of_a_region_does_not_decide_how_a_workflow_ends(
+    file_repository: Any, file_queue: Any, monkeypatch: Any, region: set[str], ends: S, slow: bool
+) -> None:
+    held = sorted(region)[0]
+    late = _hold_back(file_repository, file_queue, monkeypatch, held) if slow else []
+    needs = {"other", "behind"} if region == {"behind"} else {"other", "behind", "hot"}
+    stages = [
+        hot(),
+        stage("stops", "fails", context=STOPS),
+        stage("other", "mark", {"stops"}),
+        stage("behind", "mark", {"stops"}),
+        stage("join", "mark", needs, join_type=JoinType.N_OF_M, join_threshold=2),
+        stage("safe", "after_hot"),
+    ]
+    for one in stages:
+        if one.ref_id in region:
+            one.cancel_region = "r"
+    wf, engine = _run(file_repository, file_queue, stages)
+    assert len(late) == slow, show(wf, engine)
+    assert by_ref(wf, held).status == (S.NOT_STARTED if slow else S.CANCELED), show(wf, engine)
+    assert wf.status == ends, show(wf, engine)
 
 
 def test_a_stopped_branch_beside_the_region_leaves_the_workflow_succeeded(

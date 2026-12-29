@@ -8,6 +8,7 @@ from stabilize.dag.dynamic_parent import can_add_upstreams, is_open_dynamic_pare
 from stabilize.dag.edges import JUMP_BYPASS, is_dead_edge
 from stabilize.dag.held import cut_off, cut_off_by, waiting_for
 from stabilize.dag.multi_merge import has_passed
+from stabilize.dag.withdrawn import with_whole_regions
 from stabilize.models.stage.enums import JoinType
 from stabilize.models.status import WorkflowStatus
 
@@ -28,16 +29,17 @@ def misses_quorum(stage: StageExecution, stages: Sequence[StageExecution]) -> bo
     """True for a join that too few branches can reach, once one has reached it or none can any more.
 
     A join is not missed when one stopped stage alone keeps every branch from it: the part of the workflow
-    behind that stage does not run.
+    behind that stage does not run. A join of a canceled region is not missed either.
     """
-    return _is_undecided(stage) and _is_missed(stage, stages, _by_ref_id(stages), cut_off(stages))
+    return _is_undecided(stage) and any(missed.ref_id == stage.ref_id for missed in missed_joins(stages))
 
 
 def missed_joins(stages: Sequence[StageExecution]) -> list[StageExecution]:
     """The joins among *stages* for which ``misses_quorum`` is true."""
-    undecided = [stage for stage in stages if _is_undecided(stage)]
-    if not undecided:
+    if not any(_is_undecided(stage) for stage in stages):
         return []
+    stages = with_whole_regions(stages)
+    undecided = [stage for stage in stages if _is_undecided(stage)]
     known, lost = _by_ref_id(stages), cut_off(stages)
     return [stage for stage in undecided if _is_missed(stage, stages, known, lost)]
 
@@ -57,9 +59,10 @@ def _is_missed(
 
 def joins_that_will_fail(gated: StageExecution, stages: Sequence[StageExecution]) -> set[str]:
     """The joins that too few branches can reach, and that one reaches without waiting for *gated*."""
-    undecided = [stage for stage in stages if _is_undecided(stage)]
-    if not undecided:
+    if not any(_is_undecided(stage) for stage in stages):
         return set()
+    stages = with_whole_regions(stages)
+    undecided = [stage for stage in stages if _is_undecided(stage)]
     known, lost = _by_ref_id(stages), cut_off(stages)
     behind = waiting_for(gated, stages)
     failing = set()

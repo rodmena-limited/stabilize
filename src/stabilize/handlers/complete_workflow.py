@@ -17,7 +17,7 @@ from stabilize.dag.milestone import is_failing
 from stabilize.dag.passes import REACHED_BEFORE, is_left_behind
 from stabilize.dag.quorum import missed_joins
 from stabilize.dag.startable import IN_PROGRESS, by_ref_id, can_go_on, closes, fires_again, start_would_act
-from stabilize.dag.withdrawn import ran_beside_its_region
+from stabilize.dag.withdrawn import ran_beside_its_region, with_whole_regions
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.deferred_choice import fail_member, lost_choices
 from stabilize.handlers.never_started import cancel_never_started
@@ -219,7 +219,7 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
 
         Returns None if execution is not ready to complete.
         """
-        stages = execution.top_level_stages()
+        stages = with_whole_regions(execution.top_level_stages())
         statuses = [s.status for s in stages]
 
         known = by_ref_id(stages)

@@ -56,11 +56,23 @@ class Died(BaseException):
 
 
 def status_at_the_end(workflow: Workflow, stage: StageExecution) -> str:
-    """The status of a stage when its workflow ended. A cancel that comes later moves a stage that never started."""
+    """The status of a stage when its workflow ended.
+
+    A cancel that comes later moves a stage that never started. The stage counts as canceled all the same when
+    another stage of its region had been canceled by then.
+    """
+    if not _canceled_late(workflow, stage):
+        return stage.status.name
+    HAPPENED["cancels after the end"] += 1
+    region = [one for one in workflow.stages if one.cancel_region and one.cancel_region == stage.cancel_region]
+    begun = any(one.status.name == "CANCELED" and not _canceled_late(workflow, one) for one in region)
+    HAPPENED["regions half canceled at the end"] += begun
+    return "CANCELED" if begun else "NOT_STARTED"
+
+
+def _canceled_late(workflow: Workflow, stage: StageExecution) -> bool:
     came_late = bool(workflow.end_time and stage.end_time and stage.end_time > workflow.end_time)
-    late = came_late and stage.status.name == "CANCELED" and stage.start_time is None
-    HAPPENED["cancels after the end"] += late
-    return "NOT_STARTED" if late else stage.status.name
+    return came_late and stage.status.name == "CANCELED" and stage.start_time is None
 
 
 class Body(RetryableTask):

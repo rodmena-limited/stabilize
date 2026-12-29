@@ -36,6 +36,10 @@ No schema change is needed, and 0.42.0 and 0.43.0 processors can share a queue d
   `CANCELED`. It still does when a stage outside the region did not start because of a canceled one, when no last stage
   of the workflow completed, and when a stage was canceled in another way. Code that reads `CANCELED` as "the region was
   canceled" has to look at the stages. A region that is canceled after the workflow has ended does not change its status.
+- **The order in which the stages of a region are canceled does not change how the workflow ends (#183).** With several
+  workers a workflow could come to its end between two of these cancels. A discriminator or an N-of-M join of the region,
+  or one behind it, was then judged as if the other stages of the region could still run. The same workflow ended
+  `TERMINAL` in one run and `CANCELED` in the next.
 - **A jump forward passes over a join that only its target waits for (#183).** With a branch beside the jump, the join
   ran after the target. It now ends `SKIPPED`, and the branch still runs to its end. A multi-merge that has already fired
   finishes that run and does not fire again.
