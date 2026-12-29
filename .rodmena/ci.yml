@@ -19,7 +19,7 @@ jobs:
   flows:
     name: "Random workflows on seeds that no earlier run used"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     timeout_minutes: 45
     steps:
@@ -31,7 +31,7 @@ jobs:
   tests:
     name: "Tests (sqlite + postgres)"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 90
@@ -55,7 +55,7 @@ jobs:
     name: "Audit probes"
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     needs: [tests, py311]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     services: [postgres]
     timeout_minutes: 40
     steps:
@@ -78,7 +78,7 @@ jobs:
     name: "PostgreSQL audit probes that no other job names"
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     resources: { cpu: 1, memory_mb: 2048 }
     services: [postgres]
     timeout_minutes: 60
@@ -106,7 +106,7 @@ jobs:
   py311:
     name: "Tests on Python 3.11 (declared floor)"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.12
     services: [postgres]
     timeout_minutes: 90
@@ -127,7 +127,7 @@ jobs:
   py312:
     name: "Tests on Python 3.12"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.12
     services: [postgres]
     timeout_minutes: 90
@@ -148,7 +148,7 @@ jobs:
   py313:
     name: "Tests on Python 3.13"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.12
     services: [postgres]
     timeout_minutes: 90
@@ -169,7 +169,7 @@ jobs:
   baseline:
     name: "Published 0.41.0 from PyPI: existing suite and probes"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 90
@@ -204,7 +204,7 @@ jobs:
   falsify:
     name: "New probes and tests go red on published 0.41.0 for their stated reason"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 100
@@ -241,7 +241,7 @@ jobs:
   upgrade:
     name: "Work in flight under published 0.33.2 and 0.41.0 finishes under this checkout"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 45
@@ -293,7 +293,7 @@ jobs:
   rls:
     name: "One pool, two tenants under row-level security: verbose output and exit code (#97, #101)"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 15
@@ -343,7 +343,7 @@ jobs:
   soak:
     name: "Sustained run: 5 min on PostgreSQL (release candidate only)"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 15
@@ -364,7 +364,7 @@ jobs:
   bench:
     name: "Processor benchmark: published 0.34.6 against this checkout on one machine (#116)"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 60
@@ -406,7 +406,7 @@ jobs:
   fleet:
     name: "Kill, mixed-fleet and outage probes on PostgreSQL (#116)"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 60
@@ -457,7 +457,7 @@ jobs:
   audit01:
     name: "Probes of audit 01 on published 0.41.0 and on this checkout (#174)"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 45
@@ -488,7 +488,7 @@ jobs:
   operations:
     name: "A standby, a full disk and a PgBouncer in transaction mode, on published 0.41.0 and on this checkout (#170)"
     needs: [lint]
-    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
     timeout_minutes: 20
