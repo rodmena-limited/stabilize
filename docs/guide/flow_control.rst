@@ -286,8 +286,14 @@ stages after the join and the remaining upstreams have all completed.
 
 When a branch has reached the join and too few others are left for the threshold, the join ends
 TERMINAL. A branch that waits behind a halted stage does not count as one that is left. Up to 0.41.0 it
-did, and the workflow could end ``SUCCEEDED`` although the threshold was missed. A join that all branches
-have left out is SKIPPED. Up to 0.40.0 it waited for
+did, and the workflow could end ``SUCCEEDED`` although the threshold was missed.
+
+When every branch has stopped, the join ends TERMINAL too, and so does the workflow. Up to 0.42.0 the join
+stayed ``NOT_STARTED`` and the workflow ended ``SUCCEEDED``. This also holds for branches that wait behind
+different stopped stages. When one stopped stage alone keeps all branches from the join, for example a stage
+before the split, the join does not run and the workflow ends ``SUCCEEDED``, as `When a Branch Halts`_ describes.
+
+A join that all branches have left out is SKIPPED. Up to 0.40.0 it waited for
 ``max_stage_wait_retries`` deliveries of its ``StartStage``, one hour with the default settings.
 
 Until 0.39.0 a join that had completed left its workflow RUNNING after the last upstream

@@ -291,7 +291,7 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
         return None
 
     def _end_missed_joins(self, execution: Workflow) -> list[StageExecution]:
-        """End each N-of-M join that a branch has reached and that too few others can still reach as TERMINAL."""
+        """End each N-of-M join that misses its threshold as TERMINAL."""
         stages = execution.top_level_stages()
         if execution.is_canceled or is_failing(stages):
             return []

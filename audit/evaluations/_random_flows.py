@@ -48,6 +48,8 @@ class Fate:
     high: int
     pruned: bool = False
     sees: frozenset[str] = frozenset()
+    alone: frozenset[str] = frozenset()
+    stopped: frozenset[str] = frozenset()
 
 
 def _ancestors(nodes: dict[str, Node], ref: str) -> set[str]:
@@ -406,7 +408,7 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
     live = [u for u in node.needs if carries(nodes, fates, u, node.ref)]
     blocked = sum(bool(fates[u].status & HALTS) for u in live)
     if node.region and seen.get(node.ref) == "CANCELED":
-        return Fate({"CANCELED"}, 0, max(1, len(live)))
+        return Fate({"CANCELED"}, 0, max(1, len(live)), alone=frozenset({node.ref}))
     if node.needs and not live:
         return Fate({"SKIPPED"}, 0, 0, pruned=True)
     full = node.join in ("AND", "OR")
@@ -415,8 +417,9 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
         for u in live:
             sees |= fates[u].sees | ({u} if fates[u].low else set())
     if blocked and _waits_for_good(node, len(live), blocked):
-        reached = node.join == "N_OF_M" and blocked < len(live)
-        return Fate({"TERMINAL" if reached else "NOT_STARTED"}, 0, 0, sees=sees)
+        missed = node.join == "N_OF_M" and (blocked < len(live) or _fell_out_apart(fates, live))
+        alone, stopped = _blockers(node, fates, live)
+        return Fate({"TERMINAL" if missed else "NOT_STARTED"}, 0, 0, sees=sees, alone=alone, stopped=stopped)
     if node.join == "N_OF_M" and node.threshold > len(live):
         return Fate({"TERMINAL"}, 0, 0, sees=sees)
     if node.disabled:
@@ -436,7 +439,23 @@ def _fate(nodes: dict[str, Node], node: Node, fates: dict[str, Fate], seen: dict
         return Fate({"SUCCEEDED"}, 0, 0, sees=sees)
     runs = len(live) - blocked if node.join == "MULTI_MERGE" and node.body != "stop" else 1
     status = {"continue": "FAILED_CONTINUE", "fail": "TERMINAL", "stop": "STOPPED"}.get(node.body, "SUCCEEDED")
-    return Fate({status}, runs, runs, sees=sees)
+    own = frozenset({node.ref} if status == "STOPPED" else ())
+    return Fate({status}, runs, runs, sees=sees, alone=own, stopped=own)
+
+
+def _blockers(node: Node, fates: dict[str, Fate], live: list[str]) -> tuple[frozenset[str], frozenset[str]]:
+    """The halted stages that each keep *node* from its start alone, and the stopped stages that take part."""
+    halts = frozenset().union(*(fates[u].alone for u in live))
+    alone = {one for one in halts if _waits_for_good(node, len(live), sum(one in fates[u].alone for u in live))}
+    return frozenset(alone), frozenset().union(*(fates[u].stopped for u in live))
+
+
+def _fell_out_apart(fates: dict[str, Fate], live: list[str]) -> bool:
+    """Whether a stopped stage took a branch away, and no single stage took all of them, unless it is a branch."""
+    if any("STOPPED" in fates[u].status for u in live):
+        return True
+    common = frozenset.intersection(*(fates[u].alone for u in live))
+    return not common and any(fates[u].stopped for u in live)
 
 
 def _another_can_win(nodes: dict[str, Node], node: Node) -> bool:

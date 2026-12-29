@@ -34,6 +34,11 @@ def cut_off(stages: Sequence[StageExecution]) -> set[str]:
     return _held(halted, stages, through_gates=False, merges_wait=False) if halted else set()
 
 
+def cut_off_by(stage: StageExecution, stages: Sequence[StageExecution]) -> set[str]:
+    """*stage*, which has halted, and the stages that it alone keeps from their start."""
+    return _held({stage.ref_id}, stages, through_gates=False, merges_wait=False)
+
+
 def waiting_for(stage: StageExecution, stages: Sequence[StageExecution]) -> set[str]:
     """*stage* and the stages that cannot start before it has completed, as long as it still can."""
     return _held({stage.ref_id}, stages, through_gates=True, merges_wait=True)

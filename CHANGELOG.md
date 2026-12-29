@@ -4,6 +4,10 @@
 
 - A circuit factory of a project whose methods have no parameter `tenant` works again. 0.42.0 passed the argument always,
   and each task ended with a `TypeError` (#178).
+- **An N-of-M join whose branches have all stopped ends `TERMINAL`, and so does its workflow (#180).** With a threshold
+  of 2 and three branches, two stopped branches gave `TERMINAL`, but three gave `SUCCEEDED` and skipped all stages behind
+  the join. The same holds when the branches wait behind different stopped stages. A single stopped stage before the
+  split still ends the workflow `SUCCEEDED`.
 
 ## [0.42.0] - 2026-12-29
 
