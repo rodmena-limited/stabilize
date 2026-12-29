@@ -5,6 +5,9 @@
 ``printf '%b'`` writes the hidden text, which is an option, the name of a command, or code. The script runs the commands
 that the check accepts, and a sample of all commands without the check, where many have to run the value. It starts only
 in a container or in a process namespace of its own.
+
+The commands in ``whole_code.txt`` give the whole value to a shell as its code. The check accepts them (#167 REQ-43),
+and each has to run the value here.
 """
 
 from __future__ import annotations
@@ -445,19 +448,22 @@ def main() -> int:
         return 2
     every = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     counts: Counter[str] = Counter()
+    whole = set(read_list("whole_code.txt"))
     for group in GROUPS:
         for text in group()[::every]:
             counts["asked"] += 1
             if is_accepted(text):
                 counts["accepted"] += 1
-                if runs_the_value(text):
+                if text not in whole and runs_the_value(text):
                     counts["ran the value"] += 1
                     print(f"  RAN {group.__name__}: {text!r}", flush=True)
+    idle = [text for text in whole if not (is_accepted(text) and runs_the_value(text))]
+    print(f"{len(whole) - len(idle)} commands ran a value that is their whole code; expected and not so: {idle}")
     everything = [text for group in GROUPS for text in group()]
     sample = random.Random(1).sample(everything, SAMPLE)
     dangerous = sum(map(runs_the_value, sample))
     print(f"{dict(counts)}; without the check {dangerous} of {SAMPLE} drawn commands ran the value")
-    return int(counts["ran the value"] > 0 or dangerous < SAMPLE // 10)
+    return int(counts["ran the value"] > 0 or bool(idle) or dangerous < SAMPLE // 10)
 
 
 if __name__ == "__main__":
