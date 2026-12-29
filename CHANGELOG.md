@@ -18,6 +18,7 @@ No schema change is needed, and 0.42.0 and 0.43.0 processors can share a queue d
 | A workflow with a canceled region ends `SUCCEEDED` when the rest of it ran to its end | code that reads the status `CANCELED` to learn that a region was canceled. Read the status of the stages |
 | A jump forward skips a join that only the target of the jump waits for | workflows in which such a join has a branch beside the jump, and did its work after the target |
 | The first instance added after `n` initial ones is `…_instance_n`, one lower than before | code that builds the name. Use the `ref_id` that `add_multi_instance` returns |
+| A second call of `configure_event_sourcing` with an event store of the engine keeps the event bus and its subscriptions | code that calls it again to get an empty bus, for example between tests. Call `reset_event_bus()` first |
 | `Orchestrator.unpause` raises `RuntimeError` when it has no store and nothing to resume | `Orchestrator(queue, store=store)` where you resume workflows |
 | `HTTPTask` uses the `private_hosts` of the policy that you give it | an `HTTPTask(policy=WorkerPolicy.from_env())` on a worker with `STABILIZE_TASK_PRIVATE_HOSTS`, because it now reaches these hosts |
 
@@ -46,6 +47,9 @@ No schema change is needed, and 0.42.0 and 0.43.0 processors can share a queue d
 - **One process can store the events of several tenants (#179).** `configure_event_sourcing` keeps a recorder for each
   tenant. A second call used to replace the first one and the event bus, and the events of the first tenant were lost
   without a message. A tenant without a recorder now gets one warning.
+- **The end of a stage costs less in a workflow with many stages (#184).** 0.42.0 looked for joins that too few branches
+  can reach once for each stage of the workflow, so the work grew with the square of the number of stages. It now looks
+  once, and only when the workflow has a discriminator or an N-of-M join that has not started.
 - `Orchestrator.unpause` raises `RuntimeError` when the orchestrator has no store and no stage of the given workflow is
   `PAUSED`. It returned without a word, and the workflow stayed `PAUSED`. The examples now pass `store=`, and the
   resilience guide has a section about pausing and resuming (#179).

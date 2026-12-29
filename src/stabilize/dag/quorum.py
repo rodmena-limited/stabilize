@@ -12,7 +12,7 @@ from stabilize.models.stage.enums import JoinType
 from stabilize.models.status import WorkflowStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
     from stabilize.models.stage import StageExecution
 
@@ -30,24 +30,44 @@ def misses_quorum(stage: StageExecution, stages: Sequence[StageExecution]) -> bo
     A join is not missed when one stopped stage alone keeps every branch from it: the part of the workflow
     behind that stage does not run.
     """
-    lost = cut_off(stages)
-    live = _branches(stage, stages, lost)
+    return _is_undecided(stage) and _is_missed(stage, stages, _by_ref_id(stages), cut_off(stages))
+
+
+def missed_joins(stages: Sequence[StageExecution]) -> list[StageExecution]:
+    """The joins among *stages* for which ``misses_quorum`` is true."""
+    undecided = [stage for stage in stages if _is_undecided(stage)]
+    if not undecided:
+        return []
+    known, lost = _by_ref_id(stages), cut_off(stages)
+    return [stage for stage in undecided if _is_missed(stage, stages, known, lost)]
+
+
+def _is_missed(
+    stage: StageExecution,
+    stages: Sequence[StageExecution],
+    known: Mapping[str, StageExecution],
+    lost: Collection[str],
+) -> bool:
+    live = _branches(stage, known, lost)
     arriving = _arriving(live, lost)
     if not arriving:
-        return _fell_out_apart(live, stages)
+        return _fell_out_apart(live, stages, known)
     return any(has_passed(branch) for branch in live) and len(arriving) < needed_branches(stage)
 
 
 def joins_that_will_fail(gated: StageExecution, stages: Sequence[StageExecution]) -> set[str]:
     """The joins that too few branches can reach, and that one reaches without waiting for *gated*."""
-    lost = cut_off(stages)
+    undecided = [stage for stage in stages if _is_undecided(stage)]
+    if not undecided:
+        return set()
+    known, lost = _by_ref_id(stages), cut_off(stages)
     behind = waiting_for(gated, stages)
     failing = set()
-    for stage in stages:
-        live = _branches(stage, stages, lost)
+    for stage in undecided:
+        live = _branches(stage, known, lost)
         arriving = _arriving(live, lost)
         if not arriving:
-            fails = _fell_out_apart(live, stages)
+            fails = _fell_out_apart(live, stages, known)
         else:
             fails = len(arriving) < needed_branches(stage) and any(one.ref_id not in behind for one in arriving)
         if fails:
@@ -55,29 +75,55 @@ def joins_that_will_fail(gated: StageExecution, stages: Sequence[StageExecution]
     return failing
 
 
-def _fell_out_apart(branches: list[StageExecution], stages: Sequence[StageExecution]) -> bool:
+def _fell_out_apart(
+    branches: list[StageExecution], stages: Sequence[StageExecution], known: Mapping[str, StageExecution]
+) -> bool:
     """True when no branch can arrive, one of the stages that stopped them ended STOPPED, and no single stage did it."""
     refs = {branch.ref_id for branch in branches}
     if not refs:
         return False
     if any(branch.status == WorkflowStatus.STOPPED for branch in branches):
         return True
-    kept = [(stage.status, refs & cut_off_by(stage, stages)) for stage in stages if stage.status.is_halt]
-    return any(status == WorkflowStatus.STOPPED and own for status, own in kept) and all(own != refs for _, own in kept)
+    before_the_first = _with_ancestors(branches[0], known)
+    if any(refs <= cut_off_by(stage, stages) for stage in before_the_first if stage.status.is_halt):
+        return False
+    return any(refs & cut_off_by(stage, stages) for stage in stages if stage.status == WorkflowStatus.STOPPED)
 
 
-def _branches(stage: StageExecution, stages: Sequence[StageExecution], lost: Collection[str]) -> list[StageExecution]:
-    """The live upstreams of a counting join that has not started; none while instances can be added to one."""
+def _with_ancestors(stage: StageExecution, known: Mapping[str, StageExecution]) -> list[StageExecution]:
+    found = {stage.ref_id: stage}
+    pending = [stage]
+    while pending:
+        for ref_id in pending.pop().requisite_stage_ref_ids:
+            if ref_id in known and ref_id not in found:
+                found[ref_id] = known[ref_id]
+                pending.append(known[ref_id])
+    return list(found.values())
+
+
+def _by_ref_id(stages: Sequence[StageExecution]) -> dict[str, StageExecution]:
+    return {stage.ref_id: stage for stage in stages}
+
+
+def _is_undecided(stage: StageExecution) -> bool:
+    """True for a discriminator or an N-of-M join that has not started and that its branches have to start."""
     if not needed_branches(stage) or stage.parent_stage_id is not None:
-        return []
-    if stage.status != WorkflowStatus.NOT_STARTED or stage.context.get(JUMP_BYPASS) or stage.context.get("_join_fired"):
-        return []
+        return False
+    return stage.status == WorkflowStatus.NOT_STARTED and not (
+        stage.context.get(JUMP_BYPASS) or stage.context.get("_join_fired")
+    )
+
+
+def _branches(
+    stage: StageExecution, known: Mapping[str, StageExecution], lost: Collection[str]
+) -> list[StageExecution]:
+    """The live upstreams of an undecided join; none while instances can be added to one."""
     live = [
-        upstream
-        for upstream in stages
-        if upstream.ref_id in stage.requisite_stage_ref_ids
-        and not is_dead_edge(stage, upstream)
-        and not is_open_dynamic_parent(stage, upstream)
+        known[ref_id]
+        for ref_id in sorted(stage.requisite_stage_ref_ids)
+        if ref_id in known
+        and not is_dead_edge(stage, known[ref_id])
+        and not is_open_dynamic_parent(stage, known[ref_id])
     ]
     return [] if any(can_add_upstreams(upstream) and upstream.ref_id not in lost for upstream in live) else live
 

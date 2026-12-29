@@ -448,7 +448,7 @@ jobs:
           if [ -x .venvc/bin/python ]; then STABILIZE_PROBE_DSN="$DATABASE_URL" .venvc/bin/python audit/evaluations/bench_pipeline_ab.py 5; else echo "no C implementation here"; fi
 
   cpu:
-    name: "CPU time of a workflow by function: published 0.41.0 and 0.42.0 against this checkout (#181)"
+    name: "CPU time of a stage by function: published 0.41.0 and 0.42.0 against this checkout (#181, #184)"
     needs: [lint]
     when: {refs: [refs/heads/next/*, refs/heads/release-*, refs/tags/rc-*]}
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
@@ -469,8 +469,13 @@ jobs:
           uv venv .old041 && uv pip install -p .old041/bin/python --no-cache --refresh 'stabilize[postgres,cli]==0.41.0'
           uv venv .old042 && uv pip install -p .old042/bin/python --no-cache --refresh 'stabilize[postgres,cli]==0.42.0'
           uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
-      - name: Calls and CPU time of a workflow by function
-        run: STABILIZE_PROBE_DSN="$DATABASE_URL" .venv/bin/python audit/evaluations/profile_drain_releases.py 150 0.41.0=.old041/bin/python 0.42.0=.old042/bin/python checkout=.venv/bin/python
+      - name: Calls and CPU time of a stage by function, in small workflows and in one with 500 stages
+        run: |
+          set -eu
+          export STABILIZE_PROBE_DSN="$DATABASE_URL"
+          for size in "150 1" "1 500"; do
+            .venv/bin/python audit/evaluations/profile_drain_releases.py $size 0.41.0=.old041/bin/python 0.42.0=.old042/bin/python checkout=.venv/bin/python
+          done
 
   fleet:
     name: "Kill, mixed-fleet and outage probes on PostgreSQL (#116)"

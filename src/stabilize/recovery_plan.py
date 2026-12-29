@@ -15,7 +15,7 @@ from stabilize.dag.held import is_gated
 from stabilize.dag.milestone import is_failing
 from stabilize.dag.multi_merge import is_armed, is_open
 from stabilize.dag.passes import is_left_behind
-from stabilize.dag.quorum import misses_quorum
+from stabilize.dag.quorum import missed_joins
 from stabilize.dag.startable import by_ref_id, closes, fails_at_its_gates, fires_again, start_would_act
 from stabilize.handlers.suspend_wake import WAKE_ID, due_wake
 from stabilize.models.stage.completion_records import recorded_completion, recorded_jump
@@ -145,10 +145,8 @@ def _misses_a_quorum(workflow: Workflow, pending: PendingView) -> bool:
         return False
     known = by_ref_id(top)
     return any(
-        misses_quorum(stage, top)
-        and not start_would_act(stage, known)
-        and not pending.has_pending_message_for_stage(stage.id)
-        for stage in top
+        not start_would_act(stage, known) and not pending.has_pending_message_for_stage(stage.id)
+        for stage in missed_joins(top)
     )
 
 

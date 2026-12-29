@@ -6,6 +6,10 @@ tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initi
 tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-1-numbers1-message]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
 tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-2-numbers2-call]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
 tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-2-numbers2-message]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_cost_of_a_completion.py::test_a_completion_walks_through_the_stages_once_for_all_its_joins[postgres]|walks through all stages
+tests/test_cost_of_a_completion.py::test_a_completion_walks_through_the_stages_once_for_all_its_joins[sqlite]|walks through all stages
+tests/test_cost_of_a_completion.py::test_a_workflow_without_a_counting_join_is_not_searched_for_missed_joins[postgres]|walks through all stages
+tests/test_cost_of_a_completion.py::test_a_workflow_without_a_counting_join_is_not_searched_for_missed_joins[sqlite]|walks through all stages
 tests/test_discriminators_without_branches.py::test_a_branch_that_still_runs_ends_before_the_workflow_fails[postgres]|b2=STOPPED beside=SUCCEEDED gate=NOT_STARTED
 tests/test_discriminators_without_branches.py::test_a_branch_that_still_runs_ends_before_the_workflow_fails[sqlite]|b2=STOPPED beside=SUCCEEDED gate=NOT_STARTED
 tests/test_discriminators_without_branches.py::test_a_discriminator_behind_different_stopped_stages_fails[postgres]|b2_next=NOT_STARTED gate=NOT_STARTED

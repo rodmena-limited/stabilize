@@ -9,7 +9,7 @@ from stabilize.dag.held import cut_off, held_by, is_gated
 from stabilize.dag.milestone import Gate, gate_of, is_failing
 from stabilize.dag.multi_merge import fires_again_from, is_armed, is_open, unfired
 from stabilize.dag.passes import is_left_behind
-from stabilize.dag.quorum import misses_quorum
+from stabilize.dag.quorum import missed_joins
 from stabilize.dag.readiness import PredicatePhase, evaluate_readiness
 from stabilize.models.status import WorkflowStatus
 
@@ -89,7 +89,7 @@ def stands_still_at_its_gates(stages: Sequence[StageExecution]) -> bool:
     """True when every stage that could run waits for a milestone, so that no milestone can move any more."""
     if is_failing(stages):
         return False
-    if any(misses_quorum(s, stages) or closes(s, stages) or is_left_behind(s, stages) for s in stages):
+    if missed_joins(stages) or any(closes(s, stages) or is_left_behind(s, stages) for s in stages):
         return False
     return _only_gated_stages_are_left(stages)
 

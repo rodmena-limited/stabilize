@@ -15,7 +15,7 @@ from stabilize.dag.edges import JUMP_BYPASS
 from stabilize.dag.held import held_by
 from stabilize.dag.milestone import is_failing
 from stabilize.dag.passes import REACHED_BEFORE, is_left_behind
-from stabilize.dag.quorum import misses_quorum
+from stabilize.dag.quorum import missed_joins
 from stabilize.dag.startable import IN_PROGRESS, by_ref_id, can_go_on, closes, fires_again, start_would_act
 from stabilize.dag.withdrawn import ran_beside_its_region
 from stabilize.handlers.base import StabilizeHandler
@@ -305,7 +305,7 @@ class CompleteWorkflowHandler(StabilizeHandler[CompleteWorkflow]):
         stages = execution.top_level_stages()
         if execution.is_canceled or is_failing(stages):
             return []
-        missed = [stage for stage in stages if misses_quorum(stage, stages)]
+        missed = missed_joins(stages)
         for stage in missed:
             reason = _why_missed(stage)
             logger.warning("%s ends TERMINAL. %s", stage.name, reason)

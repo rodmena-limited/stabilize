@@ -1,14 +1,17 @@
-"""The CPU time of a workflow by function, for several installed releases (#181).
+"""The CPU time of a stage by function, for several installed releases (#181, #184).
 
-One thread completes WORKFLOWS workflows with one no-op stage each, stored and started first, under a tenant in
-tenancy mode. The profiler counts CPU time of the process, so waits for PostgreSQL are left out. Its own cost is
-part of each call, and the times are therefore good for comparing releases and not as absolute numbers.
+One thread completes WORKFLOWS workflows, stored and started first, under a tenant in tenancy mode. Each has STAGES
+stages with one no-op task: the first one, and the others behind it and beside each other. With one stage it shows
+what a small workflow costs. With many it shows work that grows with the size of the workflow.
 
-For each release after the first one it prints the calls and the time a workflow by package, and the functions
-whose time has grown most.
+The profiler counts CPU time of the process, so waits for PostgreSQL are left out. Its own cost is part of each call,
+and the times are therefore good for comparing releases and not as absolute numbers.
+
+For each release after the first one it prints the calls and the time a stage by package, and the functions whose
+time has grown most.
 
     STABILIZE_PROBE_DSN=postgresql://... python audit/evaluations/profile_drain_releases.py \\
-        WORKFLOWS 0.41.0=/venv41/bin/python [LABEL=PYTHON ...]
+        WORKFLOWS STAGES 0.41.0=/venv41/bin/python [LABEL=PYTHON ...]
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -35,9 +39,28 @@ def _place(file: str, name: str) -> str:
     return f"{short}:{name}"
 
 
-def _child(dsn: str, workflows: int) -> int:
+def _wide(stages: int) -> Any:
+    from stabilize import StageExecution, TaskExecution, Workflow
+
+    return Workflow.create(
+        application="bench",
+        name="w",
+        stages=[
+            StageExecution(
+                ref_id=f"s{i}",
+                type="bench_stamp",
+                name=f"S{i}",
+                requisite_stage_ref_ids={"s0"} if i else set(),
+                tasks=[TaskExecution.create("t", "bench_stamp", stage_start=True, stage_end=True)],
+            )
+            for i in range(stages)
+        ],
+    )
+
+
+def _child(dsn: str, workflows: int, stages: int) -> int:
     logging.basicConfig(level=logging.CRITICAL)
-    from bench_common import _parts, _processor, _workflow
+    from bench_common import _parts, _processor
 
     from stabilize import Orchestrator, WorkflowStatus, __version__
 
@@ -45,13 +68,13 @@ def _child(dsn: str, workflows: int) -> int:
     profiler = cProfile.Profile(time.process_time)
     try:
         orchestrator = Orchestrator(queue, store=store)
-        for count in (10, workflows):
-            flows = [_workflow() for _ in range(count)]
+        for measured, count, size in ((False, 10, 1), (True, workflows, stages)):
+            flows = [_wide(size) for _ in range(count)]
             for flow in flows:
                 store.store(flow)
                 orchestrator.start(flow)
             processor = _processor(store, queue, 1, 50)
-            if count == workflows:
+            if measured:
                 profiler.enable()
             processor.process_all(timeout=300.0)
             profiler.disable()
@@ -63,8 +86,8 @@ def _child(dsn: str, workflows: int) -> int:
             code = entry.code
             place = code if isinstance(code, str) else _place(code.co_filename, code.co_qualname)
             row = table[f"builtin:{place}" if isinstance(code, str) else place]
-            row[0] += entry.callcount / workflows
-            row[1] += 1000 * entry.inlinetime / workflows
+            row[0] += entry.callcount / (workflows * stages)
+            row[1] += 1000 * entry.inlinetime / (workflows * stages)
         print(json.dumps({"version": __version__, "table": table}))
         return 0
     finally:
@@ -86,7 +109,7 @@ def _sums(table: dict[str, Row]) -> dict[str, Row]:
 
 
 def _compare(first: str, label: str, before: dict[str, Row], after: dict[str, Row]) -> None:
-    print(f"\n=== {label} against {first}: calls and ms of CPU a workflow, under the profiler")
+    print(f"\n=== {label} against {first}: calls and ms of CPU a stage, under the profiler")
     old, new = _sums(before), _sums(after)
     for key in sorted(new, key=lambda key: -new[key][1])[:9]:
         was, now = old.get(key, (0.0, 0.0)), new[key]
@@ -109,25 +132,26 @@ def _compare(first: str, label: str, before: dict[str, Row], after: dict[str, Ro
 
 def main() -> int:
     if sys.argv[1] == "--child":
-        return _child(sys.argv[2], int(sys.argv[3]))
+        return _child(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
     from _backends import dedicated_dsn
     from bench_common import _drop
     from bench_drain_releases import _run
 
-    workflows, me = int(sys.argv[1]), str(Path(__file__).resolve())
+    workflows, stages, me = sys.argv[1], sys.argv[2], str(Path(__file__).resolve())
+    print(f"=== {workflows} workflow(s) of {stages} stage(s)")
     tables: dict[str, dict[str, Row]] = {}
-    for number, pair in enumerate(sys.argv[2:]):
+    for number, pair in enumerate(sys.argv[3:]):
         label, python = pair.split("=", 1)
         dsn = dedicated_dsn(os.environ["STABILIZE_PROBE_DSN"], f"profile_{number}")
         try:
             _run(python, "-m", "stabilize.cli.main", "mg-up", "--db-url", dsn)
             _run(python, "-m", "stabilize.cli.main", "mg-tenancy", "enable", "--db-url", dsn)
-            told = json.loads(_run(python, me, "--child", dsn, str(workflows)).strip().splitlines()[-1])
+            told = json.loads(_run(python, me, "--child", dsn, workflows, stages).strip().splitlines()[-1])
         finally:
             _drop(dsn)
         tables[label] = {place: (row[0], row[1]) for place, row in told["table"].items()}
         calls = sum(row[0] for row in tables[label].values())
-        print(f"{label}: stabilize {told['version']}, {calls:.0f} calls a workflow")
+        print(f"{label}: stabilize {told['version']}, {calls:.0f} calls a stage")
     first = next(iter(tables))
     for label in list(tables)[1:]:
         _compare(first, label, tables[first], tables[label])
