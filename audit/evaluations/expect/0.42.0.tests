@@ -1,4 +1,4 @@
-tests/events/test_event_coverage.py::test_a_jump_to_a_stage_that_has_gone_on_is_not_recorded|assert EventType.JUMP_EXECUTED not in kinds
+tests/events/test_event_coverage.py::test_a_jump_to_a_stage_that_has_gone_on_is_not_recorded|assert kinds.count(EventType.STAGE_COMPLETED) == len(stages)
 tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[postgres-1-numbers1-call]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
 tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[postgres-1-numbers1-message]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
 tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[postgres-2-numbers2-call]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
