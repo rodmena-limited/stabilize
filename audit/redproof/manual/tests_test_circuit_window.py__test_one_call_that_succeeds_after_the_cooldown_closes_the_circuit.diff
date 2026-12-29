@@ -1,9 +1,9 @@
 test-id: tests/test_circuit_window.py::test_one_call_that_succeeds_after_the_cooldown_closes_the_circuit
 --- a/src/stabilize/resilience/circuits.py
 +++ b/src/stabilize/resilience/circuits.py
-@@ -227,7 +227,7 @@ class WorkflowCircuitFactory:
+@@ -255,7 +255,7 @@
                  resource_key=task_type,
-                 storage=WorkflowCircuitStorage(self._storage, workflow_execution_id),
+                 storage=WorkflowCircuitStorage(self._storage, workflow_execution_id, tenant),
                  failure_limit=cast("Fraction", limit),
 -                success_limit=Fraction(1, 1),
 +                success_limit=None,

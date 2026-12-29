@@ -16,12 +16,12 @@ test-id: tests/test_stopped_branches.py::test_a_workflow_with_a_stopped_stage_en
  
 --- a/src/stabilize/handlers/complete_workflow.py
 +++ b/src/stabilize/handlers/complete_workflow.py
-@@ -228,7 +228,7 @@
-             self._fire_again(due, message)
+@@ -241,7 +241,7 @@
+             self._fire_again([*due, *closing], message)
              return None
  
 -        goes_on = can_go_on(stages)
 +        goes_on = False
+         withdrawn = not execution.is_canceled and not goes_on and ran_beside_its_region(stages)
          if WorkflowStatus.STOPPED in statuses and not goes_on:
              if self._should_override_success(execution):
-                 return WorkflowStatus.TERMINAL

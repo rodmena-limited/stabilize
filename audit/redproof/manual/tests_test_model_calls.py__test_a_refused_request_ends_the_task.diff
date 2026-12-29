@@ -6,12 +6,12 @@ test-id: tests/test_model_calls.py::test_a_refused_request_ends_the_task[answer2
 test-id: tests/test_model_calls.py::test_a_refused_request_ends_the_task[answer2-AgentLoopTask]
 --- a/src/stabilize/llm/client.py
 +++ b/src/stabilize/llm/client.py
-@@ -188,7 +188,7 @@
-             message = f"LLM request failed ({e.code}): {detail}"
+@@ -149,7 +149,7 @@
+                 message = f"LLM request failed ({e.code}): the endpoint redirects to {target}, which is not followed"
              if e.code in _TRY_LATER or e.code >= 500:
                  raise LLMUnavailableError(message, retry_after=_retry_after(e)) from e
 -            raise LLMRequestError(message) from e
 +            raise LLMUnavailableError(message) from e
          except urllib.error.URLError as e:
              message = f"LLM request failed: {e.reason}"
-             if isinstance(e.reason, ssl.SSLCertVerificationError):
+             if isinstance(e.reason, ssl.SSLCertVerificationError) or is_blocked_peer(e):

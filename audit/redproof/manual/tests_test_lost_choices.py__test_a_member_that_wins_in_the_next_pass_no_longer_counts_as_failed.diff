@@ -2,11 +2,11 @@ test-id: tests/test_lost_choices.py::test_a_member_that_wins_in_the_next_pass_no
 test-id: tests/test_lost_choices.py::test_a_member_that_wins_in_the_next_pass_no_longer_counts_as_failed[postgres]
 --- a/src/stabilize/handlers/jump_to_stage/reset.py
 +++ b/src/stabilize/handlers/jump_to_stage/reset.py
-@@ -32,7 +32,6 @@
+@@ -36,7 +36,6 @@
      "_gate_checked",
      "_on_failure_planned",
      "_concurrency_waiting_since",
 -    "_deferred_choice_failed",
      "_jump_bypass",
      "_pending_jump",
-     LAST_OUTPUTS,
+     REACHED_BEFORE,

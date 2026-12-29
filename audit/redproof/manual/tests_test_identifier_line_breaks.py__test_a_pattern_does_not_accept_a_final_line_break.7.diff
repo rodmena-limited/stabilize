@@ -9,4 +9,4 @@ test-id: tests/test_identifier_line_breaks.py::test_a_pattern_does_not_accept_a_
 +_VALID_USER_RE = re.compile(r"^[a-zA-Z0-9._][a-zA-Z0-9._-]*$")
  
  
- class SSHTask(Task):
+ class SSHTask(GuardedTask):

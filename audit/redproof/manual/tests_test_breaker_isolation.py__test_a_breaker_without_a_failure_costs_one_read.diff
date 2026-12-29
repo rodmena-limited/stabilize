@@ -1,9 +1,9 @@
 test-id: tests/test_breaker_isolation.py::test_a_breaker_without_a_failure_costs_one_read
 --- a/src/stabilize/resilience/circuit_storage.py
 +++ b/src/stabilize/resilience/circuit_storage.py
-@@ -41,7 +41,7 @@
+@@ -50,7 +50,7 @@
              return kept[1]
-         state = self._shared.get_state(stored_key(self._workflow_execution_id, resource_key))
+         state = self._shared.get_state(self._key(resource_key))
          self.has_row = state is not None
 -        if not self._read_before:
 +        if self._read_before:

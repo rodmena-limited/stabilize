@@ -1,9 +1,9 @@
 test-id: tests/test_identifier_line_breaks.py::test_a_name_that_ends_in_a_line_break_is_refused[tenant]
 --- a/src/stabilize/persistence/tenancy.py
 +++ b/src/stabilize/persistence/tenancy.py
-@@ -14,7 +14,7 @@
- if TYPE_CHECKING:
-     from collections.abc import Callable, Iterator
+@@ -17,7 +17,7 @@
+ 
+ logger = logging.getLogger(__name__)
  
 -TENANT_RE = re.compile(r"^[A-Za-z0-9.:-]{1,64}\Z")
 +TENANT_RE = re.compile(r"^[A-Za-z0-9.:-]{1,64}$")

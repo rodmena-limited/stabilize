@@ -1,7 +1,7 @@
 test-id: tests/test_stage_slots_api.py::test_a_stage_declares_its_key_and_limit_as_fields_that_persist_in_its_context[sqlite]
 --- a/src/stabilize/models/stage/stage.py
 +++ b/src/stabilize/models/stage/stage.py
-@@ -141,7 +141,7 @@
+@@ -168,7 +168,7 @@
          else:
              self.context["_concurrency_key"] = self.concurrency_key
          if self.concurrency_limit:
@@ -9,4 +9,4 @@ test-id: tests/test_stage_slots_api.py::test_a_stage_declares_its_key_and_limit_
 +            self.context["_concurrency_limit"] = 0
          else:
              self.concurrency_limit = self.context.get("_concurrency_limit", 0)
- 
+         if self.cleanup_on_failure or self.finalizer_names:

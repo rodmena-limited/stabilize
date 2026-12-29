@@ -7,6 +7,6 @@ test-id: tests/test_identifier_line_breaks.py::test_a_pattern_does_not_accept_a_
  
 -WORKER_ID_RE = re.compile(r"^[A-Za-z0-9.-]{1,24}\Z")
 +WORKER_ID_RE = re.compile(r"^[A-Za-z0-9.-]{1,24}$")
+ HOLDER_SEPARATOR = "/"
  INCARNATION = uuid.uuid4().hex[:12]
- 
  

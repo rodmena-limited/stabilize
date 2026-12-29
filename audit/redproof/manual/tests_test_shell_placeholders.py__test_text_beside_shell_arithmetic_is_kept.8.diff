@@ -1,12 +1,12 @@
 test-id: tests/test_shell_placeholders.py::test_text_beside_shell_arithmetic_is_kept[quoted_text]
 --- a/src/stabilize/tasks/shell_placeholders.py
 +++ b/src/stabilize/tasks/shell_placeholders.py
-@@ -283,7 +283,7 @@
+@@ -398,7 +398,7 @@
          depth = len(self.stack) - (2 if quoted else 1)
          while depth and self.stack[depth] == _GROUP:
              depth -= 1
 -        before = self.text[self.opened[depth] : self.opened[-1] if quoted else self.pos]
 +        before = self.text[self.opened[depth] : self.pos]
-         after = self.text[end:]
-         subscript = _INERT if _ASSOCIATIVE.search(self.text) else _NUMERIC
          if self.stack[depth] == _PARAMETER:
+             return in_parameter(self.text, before)
+         if self.stack[depth] == _HEREDOC:

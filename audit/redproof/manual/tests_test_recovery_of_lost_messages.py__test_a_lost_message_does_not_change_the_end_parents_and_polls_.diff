@@ -2,12 +2,12 @@ test-id: tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_c
 test-id: tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-parents_and_polls]
 --- a/src/stabilize/recovery_plan.py
 +++ b/src/stabilize/recovery_plan.py
-@@ -84,7 +84,7 @@
-     starts = _fires_again(workflow, stage) or (
-         stage.status == WorkflowStatus.NOT_STARTED and (has_started(stage) or can_start(stage, workflow))
+@@ -96,7 +96,7 @@
+         and not is_left_behind(stage, workflow.top_level_stages())
+         and not _ends_at_its_gate(workflow, stage, pending)
      )
 -    if not starts or pending.has_pending_message_for_stage(stage.id):
 +    if not starts or stage.parent_stage_id or pending.has_pending_message_for_stage(stage.id):
          return []
-     return [_start_stage(workflow, stage)]
- 
+     if stage.parent_stage_id is not None and pending.has_pending_message_for_stage(stage.parent_stage_id):
+         return []

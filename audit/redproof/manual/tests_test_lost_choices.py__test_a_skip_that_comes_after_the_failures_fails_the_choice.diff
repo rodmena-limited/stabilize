@@ -4,12 +4,12 @@ test-id: tests/test_lost_choices.py::test_a_skip_that_comes_after_the_failures_f
 test-id: tests/test_lost_choices.py::test_a_skip_that_comes_after_the_failures_fails_the_choice[postgres-a split]
 --- a/src/stabilize/handlers/skip_stage.py
 +++ b/src/stabilize/handlers/skip_stage.py
-@@ -110,7 +110,7 @@
+@@ -115,7 +115,7 @@
              live_children = [s for s in stage.synthetic_stages() if not s.status.is_complete] if message.pruned else []
              with self.repository.transaction(self.queue) as txn:
                  if settles_on_complete(stage) and not execution.is_canceled:
 -                    self._fail_choice_in(txn, stage, message)
 +                    pass
+                 if not message.pruned:
+                     self._leave_out_trigger(stage)
                  settled["moved"] = self._skip(stage, pruned=message.pruned)
-                 settled["stage"] = stage
-                 txn.store_stage(stage)

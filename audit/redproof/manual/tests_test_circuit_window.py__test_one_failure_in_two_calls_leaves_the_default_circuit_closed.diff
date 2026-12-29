@@ -1,7 +1,7 @@
 test-id: tests/test_circuit_window.py::test_one_failure_in_two_calls_leaves_the_default_circuit_closed
 --- a/src/stabilize/resilience/circuits.py
 +++ b/src/stabilize/resilience/circuits.py
-@@ -222,7 +222,7 @@ class WorkflowCircuitFactory:
+@@ -250,7 +250,7 @@
                  # Remove oldest (first item)
                  self._circuits.popitem(last=False)
  
@@ -9,4 +9,4 @@ test-id: tests/test_circuit_window.py::test_one_failure_in_two_calls_leaves_the_
 +            limit = self.config.circuit_failure_threshold
              circuit = CircuitProtectorPolicy(
                  resource_key=task_type,
-                 storage=WorkflowCircuitStorage(self._storage, workflow_execution_id),
+                 storage=WorkflowCircuitStorage(self._storage, workflow_execution_id, tenant),

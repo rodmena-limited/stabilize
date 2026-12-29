@@ -1,9 +1,9 @@
 test-id: tests/test_no_transaction_during_task.py::test_no_engine_session_holds_a_transaction_while_a_task_runs
 --- a/src/stabilize/handlers/run_task/handler.py
 +++ b/src/stabilize/handlers/run_task/handler.py
-@@ -362,15 +362,17 @@
-                     task_type=message.task_type,
-                     task_name=task_model.name,
+@@ -373,15 +373,17 @@
+                     ),
+                     bind_loop_steps(self._loop_steps(stage, task_model)),
                  ):
 -                    result = execute_with_timeout(
 -                        task,

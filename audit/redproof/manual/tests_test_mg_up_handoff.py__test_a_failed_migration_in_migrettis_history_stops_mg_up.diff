@@ -1,8 +1,8 @@
 test-id: tests/test_mg_up_handoff.py::test_a_failed_migration_in_migrettis_history_stops_mg_up
 --- a/src/stabilize/cli/migrate.py
 +++ b/src/stabilize/cli/migrate.py
-@@ -304,7 +304,7 @@
-                 runner.run(["apply", "--yes"], workdir, run.conninfo)
+@@ -305,7 +305,7 @@
+             _tell_about_breaker_table(conn)
      except (TakeoverRefusedError, AdoptionRefusedError, ZoneRefusedError) as e:
          print(f"Error: {e}")
 -        sys.exit(1)

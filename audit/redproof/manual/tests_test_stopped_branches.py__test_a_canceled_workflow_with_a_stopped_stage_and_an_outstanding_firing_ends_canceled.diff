@@ -2,12 +2,12 @@ test-id: tests/test_stopped_branches.py::test_a_canceled_workflow_with_a_stopped
 test-id: tests/test_stopped_branches.py::test_a_canceled_workflow_with_a_stopped_stage_and_an_outstanding_firing_ends_canceled[postgres]
 --- a/src/stabilize/handlers/complete_workflow.py
 +++ b/src/stabilize/handlers/complete_workflow.py
-@@ -232,7 +232,7 @@
+@@ -246,7 +246,7 @@
          if WorkflowStatus.STOPPED in statuses and not goes_on:
              if self._should_override_success(execution):
                  return WorkflowStatus.TERMINAL
 -            cut_short = execution.is_canceled and (due or WorkflowStatus.NOT_STARTED in statuses)
 +            cut_short = execution.is_canceled and WorkflowStatus.NOT_STARTED in statuses
-             if cut_short or WorkflowStatus.CANCELED in statuses:
+             if cut_short or (WorkflowStatus.CANCELED in statuses and not withdrawn):
                  return WorkflowStatus.CANCELED
              return WorkflowStatus.SUCCEEDED

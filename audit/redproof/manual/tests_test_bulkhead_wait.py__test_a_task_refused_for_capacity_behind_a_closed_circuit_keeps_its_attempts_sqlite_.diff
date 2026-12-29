@@ -1,9 +1,9 @@
 test-id: tests/test_bulkhead_wait.py::test_a_task_refused_for_capacity_behind_a_closed_circuit_keeps_its_attempts[sqlite]
 --- a/src/stabilize/handlers/run_task/error.py
 +++ b/src/stabilize/handlers/run_task/error.py
-@@ -146,7 +146,7 @@
-         get_backoff_fn: Function to get backoff period
+@@ -178,7 +178,7 @@
          retry_on_concurrency_error: Function to retry on concurrency errors
+         recorder: The event recorder of the handler, if it has one
      """
 -    if isinstance(exception, BulkheadCapacityError):
 +    if False and isinstance(exception, BulkheadCapacityError):

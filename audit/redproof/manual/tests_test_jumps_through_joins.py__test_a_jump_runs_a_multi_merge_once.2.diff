@@ -2,9 +2,9 @@ test-id: tests/test_jumps_through_joins.py::test_a_jump_runs_a_multi_merge_once[
 test-id: tests/test_jumps_through_joins.py::test_a_jump_runs_a_multi_merge_once[postgres-over_a_stage-1]
 --- a/src/stabilize/handlers/jump_to_stage/target.py
 +++ b/src/stabilize/handlers/jump_to_stage/target.py
-@@ -30,7 +30,7 @@
-     """Reset the target of a jump; *passed* holds the source and the stages a forward jump skips."""
-     reset_for_jump(stage, source_id=message.stage_id, scope=scope, readers=readers, task_registry=task_registry)
+@@ -38,7 +38,7 @@
+         task_registry=task_registry,
+     )
      if stage.join_type == JoinType.MULTI_MERGE:
 -        consumed = {*(stage.context.get(MM_CONSUMED) or ()), *(stage.requisite_stage_ref_ids & passed)}
 +        consumed = {*(stage.context.get(MM_CONSUMED) or ()), }

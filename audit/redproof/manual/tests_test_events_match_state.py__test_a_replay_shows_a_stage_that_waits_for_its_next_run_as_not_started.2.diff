@@ -2,11 +2,11 @@ test-id: tests/test_events_match_state.py::test_a_replay_shows_a_stage_that_wait
 test-id: tests/test_events_match_state.py::test_a_replay_shows_a_stage_that_waits_for_its_next_run_as_not_started[postgres-armed again]
 --- a/src/stabilize/handlers/multi_merge.py
 +++ b/src/stabilize/handlers/multi_merge.py
-@@ -69,7 +69,6 @@
-     stage.context.pop("_on_failure_planned", None)
+@@ -201,7 +201,6 @@
+     stage.context[MM_LAST] = last
  
      txn.store_stage(stage)
 -    handler.record_stage_change(stage, completed_with)
-     txn.push_message(
-         StartStage(
-             execution_type=execution.type.value,
+     txn.push_message(next_firing(stage, candidates[0]))
+     logger.info(
+         "Multi-merge %s re-armed for upstream %s (%d firing(s) so far)",

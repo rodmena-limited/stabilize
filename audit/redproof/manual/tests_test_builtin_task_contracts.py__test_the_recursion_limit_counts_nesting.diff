@@ -2,10 +2,10 @@ test-id: tests/test_builtin_task_contracts.py::test_the_recursion_limit_counts_n
 test-id: tests/test_builtin_task_contracts.py::test_the_recursion_limit_counts_nesting[postgres-4]
 --- a/src/stabilize/tasks/sub_workflow.py
 +++ b/src/stabilize/tasks/sub_workflow.py
-@@ -144,7 +144,7 @@
-         max_depth = context.get("_max_recursion_depth")
-         if max_depth is None:
-             max_depth = workflow_context.get("_max_recursion_depth", DEFAULT_MAX_RECURSION_DEPTH)
+@@ -143,7 +143,7 @@
+         depth = int(workflow_context.get("_recursion_depth", 0) or 0)
+         limits = [held.get("_max_recursion_depth") for held in (context, workflow_context)]
+         max_depth = min((int(limit) for limit in limits if limit is not None), default=DEFAULT_MAX_RECURSION_DEPTH)
 -        if depth >= max_depth:
 +        if depth > max_depth:
              return TaskResult.terminal(

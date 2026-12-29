@@ -2,11 +2,11 @@ test-id: tests/test_events_match_state.py::test_the_end_of_a_stage_is_an_event_w
 test-id: tests/test_events_match_state.py::test_the_end_of_a_stage_is_an_event_with_its_reason[postgres-choice]
 --- a/src/stabilize/handlers/complete_workflow.py
 +++ b/src/stabilize/handlers/complete_workflow.py
-@@ -130,7 +130,6 @@
+@@ -141,7 +141,6 @@
                  for stage in lost:
                      logger.info("Deferred choice %s failed with its member %s", stage.deferred_choice_group, stage.name)
                      txn.store_stage(stage)
 -                    self.record_stage_change(stage, WorkflowStatus.SKIPPED)
- 
-                 # Cancel any running stages if not successful
-                 for stage in running_stages:
+                 for stage in missed:
+                     txn.store_stage(stage)
+                     self.record_stage_end(stage)

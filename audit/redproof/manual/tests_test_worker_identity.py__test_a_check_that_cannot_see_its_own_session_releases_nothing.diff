@@ -1,9 +1,9 @@
 test-id: tests/test_worker_identity.py::test_a_check_that_cannot_see_its_own_session_releases_nothing
 --- a/src/stabilize/queue/processor/worker_identity.py
 +++ b/src/stabilize/queue/processor/worker_identity.py
-@@ -41,7 +41,7 @@
-     try:
+@@ -45,7 +45,7 @@
          with queue._borrow() as conn:
+             leases = queue.leases_of_worker(conn)
              tags = [tag for tag in (parse_worker_tag(name) for name in engine_sessions(conn)) if tag is not None]
 -            if (worker_id, INCARNATION) not in tags:
 +            if False:

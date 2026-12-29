@@ -6,6 +6,6 @@ test-id: tests/test_mg_up_handoff.py::test_mg_up_applies_every_migration_through
                  runner.run(["verify"], workdir, run.conninfo)
                  print("Applying pending migrations: mg apply", flush=True)
 -                runner.run(["apply", "--yes"], workdir, run.conninfo)
+             _tell_about_breaker_table(conn)
      except (TakeoverRefusedError, AdoptionRefusedError, ZoneRefusedError) as e:
          print(f"Error: {e}")
-         sys.exit(1)

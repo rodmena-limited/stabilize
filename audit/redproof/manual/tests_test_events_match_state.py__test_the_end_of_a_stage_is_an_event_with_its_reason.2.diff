@@ -6,11 +6,11 @@ test-id: tests/test_events_match_state.py::test_the_end_of_a_stage_is_an_event_w
 test-id: tests/test_events_match_state.py::test_the_end_of_a_stage_is_an_event_with_its_reason[postgres-passed by a jump]
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -152,7 +152,6 @@
+@@ -160,7 +160,6 @@
                      if stage_id == message.stage_id:
                          fresh.context.pop(JUMP_KEY, None)
                      txn.store_stage(fresh)
 -                    self.record_stage_change(fresh, before)
+                     if goes_on:
+                         continue
                      txn.purge_stage_messages(stage_id, except_message_id=message.message_id)
-                     txn.release_claims(message.execution_id, stage_id)
-                     txn.discard_signals(message.execution_id, fresh.ref_id)

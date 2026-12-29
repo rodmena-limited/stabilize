@@ -11,5 +11,5 @@ test-id: tests/test_runs_that_do_not_finish.py::test_a_join_that_started_reads_t
 -    if stage.status in RUN_COMPLETE_STATUSES:
 +    if stage.status is None:
          return stage.outputs
-     return _read_by({reader.ref_id, *reader.requisite_stage_ref_ids}, stage.outputs, stage.context)
+     return read_by({reader.ref_id, *reader.requisite_stage_ref_ids}, stage.outputs, stage.context)
  

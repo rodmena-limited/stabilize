@@ -6,12 +6,12 @@ test-id: tests/test_joins_choices_milestones.py::test_a_gated_stage_follows_a_mi
 test-id: tests/test_joins_choices_milestones.py::test_a_gated_stage_follows_a_milestone_that_joins_a_halted_branch[postgres-OR-False]
 --- a/src/stabilize/dag/milestone.py
 +++ b/src/stabilize/dag/milestone.py
-@@ -54,7 +54,7 @@
-     if milestone.ref_id in held_by({stage.ref_id}, stages) or (required.is_complete and _is_child(stage, milestone)):
+@@ -55,7 +55,7 @@
+     if milestone.ref_id in waiting_for(stage, stages) or (required.is_complete and _is_child(stage, milestone)):
          return Gate.DEADLOCK, milestone
      halted = {s.ref_id for s in stages if s.status.is_halt}
 -    if milestone.status == WorkflowStatus.NOT_STARTED and halted and milestone.ref_id in held_by(halted, stages):
 +    if halted is None and milestone.ref_id in held_by(halted, stages):
-         return Gate.PASSED, milestone
+         failing = joins_that_will_fail(stage, stages) if stage.parent_stage_id is None else set()
+         return Gate.WAIT if failing and milestone.ref_id in held_by(failing, stages) else Gate.PASSED, milestone
      return Gate.WAIT, milestone
- 

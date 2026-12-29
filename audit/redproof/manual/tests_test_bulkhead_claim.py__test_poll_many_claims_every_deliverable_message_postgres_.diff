@@ -1,12 +1,12 @@
 test-id: tests/test_bulkhead_claim.py::test_poll_many_claims_every_deliverable_message[postgres]
 --- a/src/stabilize/queue/postgres_claim.py
 +++ b/src/stabilize/queue/postgres_claim.py
-@@ -107,7 +107,7 @@
+@@ -115,7 +115,7 @@
              "max_attempts": self.max_attempts,
              "budget": self.store_retry_budget.total_seconds(),
              "tenant": self.tenant,
 -            "limit": int(limit),
 +            "limit": 1,
-             "worker": self.worker_id,
+             "worker": self.worker_id and lease_holder(self.worker_id),
          }
          if skip:

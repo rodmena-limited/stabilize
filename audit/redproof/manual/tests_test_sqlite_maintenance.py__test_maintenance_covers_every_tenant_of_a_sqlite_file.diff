@@ -4,7 +4,7 @@ test-id: tests/test_sqlite_maintenance.py::test_maintenance_covers_every_tenant_
 test-id: tests/test_sqlite_maintenance.py::test_maintenance_covers_every_tenant_of_a_sqlite_file[command3]
 --- a/src/stabilize/cli/commands.py
 +++ b/src/stabilize/cli/commands.py
-@@ -136,7 +136,7 @@
+@@ -142,7 +142,7 @@
  
      for tenant in tenants:
          yield tenant
@@ -12,4 +12,4 @@ test-id: tests/test_sqlite_maintenance.py::test_maintenance_covers_every_tenant_
 +        get_connection_manager()
  
  
- EVERY_TENANT = "all-tenants"
+ def reading_tenant(mode: str, watched: str | None) -> str:

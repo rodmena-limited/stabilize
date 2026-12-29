@@ -8,8 +8,8 @@ test-id: tests/test_late_upstreams.py::test_a_parent_goes_on_when_a_branch_ends_
 test-id: tests/test_late_upstreams.py::test_a_parent_goes_on_when_a_branch_ends_after_the_join_of_its_children[postgres-after-N_OF_M]
 --- a/src/stabilize/handlers/start_stage/starting.py
 +++ b/src/stabilize/handlers/start_stage/starting.py
-@@ -116,7 +116,7 @@
-                     self.mark_in(txn, message, "StartStage")
+@@ -134,7 +134,7 @@
+             if self._goes_on_firing(merge, message):
                  return
          following: CompleteWorkflow | ContinueParentStage
 -        if stage.parent_stage_id is None or stage.synthetic_stage_owner is None:

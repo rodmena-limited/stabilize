@@ -1,12 +1,12 @@
 test-id: tests/http_task/test_http_keep_alive.py::test_without_keep_alive_each_request_opens_a_connection
 --- a/src/stabilize/tasks/http/task.py
 +++ b/src/stabilize/tasks/http/task.py
-@@ -320,7 +320,7 @@
+@@ -228,7 +228,7 @@
          allow_private = context.get("allow_private_urls", False)
-         opener_handlers: list[BaseHandler] = [_SafeRedirectHandler(allow_private=allow_private)]
+         opener_handlers: list[BaseHandler] = [CarefulRedirectHandler(None if allow_private else check_url)]
          kept: KeptSession | None = None
 -        if context.get("keep_alive"):
 +        if True:
              kept, kept_handlers = kept_session(
-                 context, allow_private=allow_private, is_blocked=_is_blocked, ssl_context=ssl_context
-             )
+                 context,
+                 allow_private=allow_private,

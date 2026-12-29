@@ -2,12 +2,12 @@ test-id: tests/test_jumps_through_joins.py::test_a_forward_jump_does_not_strand_
 test-id: tests/test_jumps_through_joins.py::test_a_forward_jump_does_not_strand_a_join[postgres-True]
 --- a/src/stabilize/handlers/jump_to_stage/handler.py
 +++ b/src/stabilize/handlers/jump_to_stage/handler.py
-@@ -275,7 +275,7 @@
+@@ -310,7 +310,7 @@
                      if skipped.status == WorkflowStatus.NOT_STARTED:
                          logger.debug("Marking skipped stage: %s", skipped.ref_id)
                          mutations.append((skipped.id, partial(reset_stage_to_skipped, end_time=now)))
 -                starts += [
 +                _ = [
                      released
-                     for released in get_released_stages(execution, source_stage, target_stage, skipped_stages)
-                     if released.status == WorkflowStatus.NOT_STARTED
+                     for released in get_released_stages(
+                         execution, source_stage, target_stage, [*skipped_stages, *bypassed]

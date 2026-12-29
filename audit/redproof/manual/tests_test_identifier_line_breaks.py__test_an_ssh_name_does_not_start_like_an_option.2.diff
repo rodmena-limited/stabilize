@@ -9,4 +9,4 @@ test-id: tests/test_identifier_line_breaks.py::test_an_ssh_name_does_not_start_l
 +_VALID_USER_RE = re.compile(r"^[a-zA-Z0-9._-]+\Z")
  
  
- class SSHTask(Task):
+ class SSHTask(GuardedTask):

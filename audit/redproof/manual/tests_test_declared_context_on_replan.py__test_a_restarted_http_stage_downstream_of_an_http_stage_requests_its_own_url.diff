@@ -1,8 +1,8 @@
 test-id: tests/test_declared_context_on_replan.py::test_a_restarted_http_stage_downstream_of_an_http_stage_requests_its_own_url
 --- a/src/stabilize/tasks/http/task.py
 +++ b/src/stabilize/tasks/http/task.py
-@@ -282,7 +282,7 @@
-         secrets = context.get("secrets", [])
+@@ -188,7 +188,7 @@
+         hidden = url_forms(secret_values(secrets, context))
  
          # Extract and validate URL
 -        url = declared_or_current(context, "url")

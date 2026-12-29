@@ -2,8 +2,8 @@ test-id: tests/test_late_upstreams.py::test_a_workflow_does_not_complete_before_
 test-id: tests/test_late_upstreams.py::test_a_workflow_does_not_complete_before_an_outstanding_firing[postgres-True]
 --- a/src/stabilize/handlers/complete_workflow.py
 +++ b/src/stabilize/handlers/complete_workflow.py
-@@ -218,7 +218,7 @@
-             if not due:
+@@ -231,7 +231,7 @@
+             if not due and not closing:
                  return WorkflowStatus.SUCCEEDED
              if execution.is_canceled:
 -                return WorkflowStatus.CANCELED

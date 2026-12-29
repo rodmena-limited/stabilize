@@ -3,7 +3,7 @@
 ## [0.43.0] - 2026-12-29
 
 This release fixes the faults that the users of 0.42.0 reported and those that a second audit found with a demo
-application (#178 to #183). The rules for three parts of flow control have changed: joins whose branches have all
+application (#178 to #184). The rules for three parts of flow control have changed: joins whose branches have all
 stopped, canceled regions, and jumps past a join. With the first two a workflow can end with another status than under
 0.42.0. **Read the upgrade notes first.**
 
@@ -47,9 +47,10 @@ No schema change is needed, and 0.42.0 and 0.43.0 processors can share a queue d
 - **One process can store the events of several tenants (#179).** `configure_event_sourcing` keeps a recorder for each
   tenant. A second call used to replace the first one and the event bus, and the events of the first tenant were lost
   without a message. A tenant without a recorder now gets one warning.
-- **The end of a stage costs less in a workflow with many stages (#184).** 0.42.0 looked for joins that too few branches
-  can reach once for each stage of the workflow, so the work grew with the square of the number of stages. It now looks
-  once, and only when the workflow has a discriminator or an N-of-M join that has not started.
+- **The end of a branch costs less in a workflow with many stages (#184).** When a stage with nothing behind it ended,
+  0.42.0 looked for joins that too few branches can reach. It walked through all stages once for each stage of the
+  workflow, which took 157 ms with 2,000 stages. It now walks through them once, and only when the workflow has a
+  discriminator or an N-of-M join that has not started.
 - `Orchestrator.unpause` raises `RuntimeError` when the orchestrator has no store and no stage of the given workflow is
   `PAUSED`. It returned without a word, and the workflow stayed `PAUSED`. The examples now pass `store=`, and the
   resilience guide has a section about pausing and resuming (#179).

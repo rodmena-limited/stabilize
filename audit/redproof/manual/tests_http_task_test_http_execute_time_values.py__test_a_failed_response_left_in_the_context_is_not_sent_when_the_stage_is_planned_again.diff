@@ -2,7 +2,7 @@ test-id: tests/http_task/test_http_execute_time_values.py::test_a_failed_respons
 --- a/src/stabilize/handlers/start_stage/planner.py
 +++ b/src/stabilize/handlers/start_stage/planner.py
 @@ -51,7 +51,7 @@
-             ancestor_outputs.update(apply_output_reducers(reducers, branch_outputs))
+             ancestor_outputs = self.repository.get_merged_ancestor_outputs(stage.execution.id, stage.ref_id)
  
          ancestor_keys = set(ancestor_outputs)
 -        previously_hydrated = set(stage.context.get(HYDRATED_KEYS) or ())

@@ -2,7 +2,7 @@ test-id: tests/test_cost_by_workflow_size.py::test_a_join_reads_its_upstream_sta
 test-id: tests/test_cost_by_workflow_size.py::test_a_join_reads_its_upstream_stages_once[postgres]
 --- a/src/stabilize/handlers/start_stage/handler.py
 +++ b/src/stabilize/handlers/start_stage/handler.py
-@@ -232,8 +232,6 @@
+@@ -243,8 +243,6 @@
      def _upstreams_of(self, stage: StageExecution) -> list[StageExecution]:
          """The upstream stages read with *stage*; a store that did not read them all is asked for them."""
          read = stage.upstream_stages()
@@ -10,4 +10,4 @@ test-id: tests/test_cost_by_workflow_size.py::test_a_join_reads_its_upstream_sta
 -            return read
          return self.repository.get_upstream_stages(stage.execution.id, stage.ref_id)
  
-     def _end_at_a_dead_end(self, stage: StageExecution, upstreams: list[StageExecution], message: StartStage) -> None:
+     def _keeps_its_last_run(self, stage: StageExecution, message: StartStage) -> bool:

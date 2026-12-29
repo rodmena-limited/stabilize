@@ -1,12 +1,12 @@
 test-id: tests/test_postgres_framed_start.py::test_a_statement_after_a_transaction_that_ended_without_commit_runs_armed_in_a_new_one[transaction-block-plain]
 --- a/src/stabilize/persistence/borrow_hook.py
 +++ b/src/stabilize/persistence/borrow_hook.py
-@@ -57,8 +57,6 @@
+@@ -62,8 +62,6 @@
          def execute(self, query: Any, params: Any = None, **kwargs: Any) -> Any:
              connection: Any = self.connection
              if connection._stabilize_arm is not None and not connection._stabilize_arming:
 -                if not connection._stabilize_pending and framing.between_transactions(connection):
 -                    connection._stabilize_left_transaction()
                  if connection._stabilize_pending:
-                     if framing.one_statement(query, params) and framing.can_frame(connection):
-                         with framing.transaction_start(connection):
+                     if (
+                         framing.one_statement(query, params)

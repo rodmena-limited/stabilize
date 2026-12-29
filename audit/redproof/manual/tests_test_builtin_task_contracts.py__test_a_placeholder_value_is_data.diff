@@ -1,12 +1,12 @@
 test-id: tests/test_builtin_task_contracts.py::test_a_placeholder_value_is_data[plain]
 --- a/src/stabilize/tasks/shell_placeholders.py
 +++ b/src/stabilize/tasks/shell_placeholders.py
-@@ -326,7 +326,7 @@
+@@ -438,7 +438,7 @@
          elif quoted == _HEREDOC:
              text = re.sub(r"([\\$`])", r"\\\1", value)
          else:
 -            text = shlex.quote(value)
 +            text = value
+             if self.sh_quotes and not self.unknown and text == value and self._joins_syntax(value, end):
+                 text = f"'{value}'"
          for depth in range(len(self.stack) - 1, -1, -1):
-             if self.stack[depth] == _BACKQUOTE:
-                 special = r'([\\$`"])' if self._enclosing(depth) == _DOUBLE else r"([\\$`])"

@@ -1,12 +1,12 @@
 test-id: tests/test_shell_placeholders.py::test_text_beside_shell_arithmetic_is_kept[after_brackets]
 --- a/src/stabilize/tasks/shell_placeholders.py
 +++ b/src/stabilize/tasks/shell_placeholders.py
-@@ -166,7 +166,7 @@
+@@ -236,7 +236,7 @@
          elif char == "}" and kind == _PARAMETER:
              self._leave(1)
          elif kind == _BRACKET and char in "[]":
 -            self._enter(_BRACKET, 1) if char == "[" else self._leave(1)
 +            self._take(1)
-         elif two == "((" and self._at_word_start():
-             self._enter(_ARITHMETIC, 2)
-         elif two == "))" and kind == _ARITHMETIC:
+         elif kind == _PARAMETER and char in "()":
+             self._take(1)
+         elif two == "((" and (

@@ -2,8 +2,8 @@ test-id: tests/test_model_calls.py::test_a_refused_request_ends_the_task[answer3
 test-id: tests/test_model_calls.py::test_a_refused_request_ends_the_task[answer3-AgentLoopTask]
 --- a/src/stabilize/llm/client.py
 +++ b/src/stabilize/llm/client.py
-@@ -197,7 +197,7 @@
-         except (OSError, http.client.HTTPException) as e:
+@@ -160,7 +160,7 @@
+                 raise LLMRequestError(f"LLM request failed: {e}") from e
              raise LLMUnavailableError(f"LLM request failed: {type(e).__name__}: {e}") from e
          except ValueError as e:
 -            raise LLMRequestError(f"LLM answered with something other than JSON: {e}") from e

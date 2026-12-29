@@ -14,11 +14,11 @@ test-id: tests/test_events_match_state.py::test_a_replay_shows_the_status_a_stag
  
 --- a/src/stabilize/handlers/complete_workflow.py
 +++ b/src/stabilize/handlers/complete_workflow.py
-@@ -128,7 +128,6 @@
-                     self.set_stage_status(stage, WorkflowStatus.CANCELED)
-                     stage.end_time = end_time
+@@ -144,7 +144,6 @@
+                     self.record_stage_change(stage, WorkflowStatus.SKIPPED)
+                 for stage in missed:
                      txn.store_stage(stage)
 -                    self.record_stage_end(stage)
-                 for stage in lost:
-                     logger.info("Deferred choice %s failed with its member %s", stage.deferred_choice_group, stage.name)
-                     txn.store_stage(stage)
+ 
+                 # Cancel any running stages if not successful
+                 for stage in running_stages:

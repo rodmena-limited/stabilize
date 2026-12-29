@@ -2,7 +2,7 @@ test-id: tests/test_slot_and_mutex_release.py::test_a_free_slot_goes_to_the_next
 test-id: tests/test_slot_and_mutex_release.py::test_a_free_slot_goes_to_the_next_stage_when_the_first_in_line_cannot_start[postgres-fails]
 --- a/src/stabilize/handlers/start_stage/handler.py
 +++ b/src/stabilize/handlers/start_stage/handler.py
-@@ -92,7 +92,7 @@
+@@ -98,7 +98,7 @@
  
                  # Evaluate readiness using pure function
                  readiness = evaluate_readiness(stage, upstream_stages, jump_bypass=jump_bypass)
@@ -10,4 +10,4 @@ test-id: tests/test_slot_and_mutex_release.py::test_a_free_slot_goes_to_the_next
 +                if readiness.phase is None and waits_for_slot(stage):
                      with self.repository.transaction(self.queue) as txn:
                          leave_slot_queue(txn, stage)
- 
+                 if stage.execution.status.is_complete:

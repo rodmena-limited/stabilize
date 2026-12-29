@@ -1,12 +1,12 @@
 test-id: tests/test_shell_placeholders.py::test_text_beside_shell_arithmetic_is_kept[heredoc]
 --- a/src/stabilize/tasks/shell_placeholders.py
 +++ b/src/stabilize/tasks/shell_placeholders.py
-@@ -290,8 +290,6 @@
-             if _PARAMETER_SUBSCRIPT.match(before):
-                 return subscript
-             return _NUMERIC if _PARAMETER_OFFSET.match(before) else None
+@@ -401,8 +401,6 @@
+         before = self.text[self.opened[depth] : self.opened[-1] if quoted else self.pos]
+         if self.stack[depth] == _PARAMETER:
+             return in_parameter(self.text, before)
 -        if self.stack[depth] == _HEREDOC:
 -            return None
-         if _SUBSCRIPT_START.search(before) and _SUBSCRIPT_END.match(after):
-             return subscript
-         if _ARITHMETIC_COMMAND.search(before):
+         return in_command(self.text, before, self.text[end:].replace("\\\n", ""), value)
+ 
+     def _joins_syntax(self, value: str, end: int) -> bool:

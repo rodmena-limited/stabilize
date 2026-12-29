@@ -2,10 +2,10 @@ test-id: tests/test_held_deliveries.py::test_a_stage_reads_the_last_outputs_of_a
 test-id: tests/test_held_deliveries.py::test_a_stage_reads_the_last_outputs_of_an_ancestor_that_runs_again[postgres-firing]
 --- a/src/stabilize/handlers/multi_merge.py
 +++ b/src/stabilize/handlers/multi_merge.py
-@@ -42,7 +42,7 @@
-         }
-     )
-     stage.context[MM_FIRINGS] = firings
+@@ -172,7 +172,7 @@
+     stage.context[MM_FIRINGS] = _in_order(firings, stage)
+     stage.context.pop(MM_OPEN, None)
+     stage.context[MM_DUE] = candidates[0]
 -    stage.context[LAST_OUTPUTS] = {"outputs": dict(stage.outputs or {}), "readers": None}
 +    stage.context[LAST_OUTPUTS] = {"outputs": {}, "readers": None}
  

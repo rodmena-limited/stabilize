@@ -2,18 +2,18 @@ test-id: tests/test_lost_choices.py::test_a_member_that_fails_after_a_jump_passe
 test-id: tests/test_lost_choices.py::test_a_member_that_fails_after_a_jump_passed_the_other_fails_the_choice[postgres]
 --- a/src/stabilize/handlers/complete_workflow.py
 +++ b/src/stabilize/handlers/complete_workflow.py
-@@ -94,7 +94,7 @@
-                 logger.info("Execution %s is PAUSED; completion waits for unpause", execution.id)
+@@ -111,7 +111,7 @@
+             if self._start_left_behind(execution, message):
                  return
  
 -            lost = [] if execution.is_canceled else lost_choices(execution.top_level_stages())
 +            lost: list[StageExecution] = []
              for stage in lost:
                  fail_member(stage)
- 
+             missed = self._end_missed_joins(execution)
 --- a/src/stabilize/handlers/deferred_choice.py
 +++ b/src/stabilize/handlers/deferred_choice.py
-@@ -131,4 +131,4 @@
+@@ -151,4 +151,4 @@
          return Settlement("winner", [m for m in others if not m.status.is_complete])
      if status == WorkflowStatus.CANCELED and (execution.is_canceled or execution.status.is_complete):
          return Settlement("canceled")

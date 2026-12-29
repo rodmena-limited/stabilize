@@ -2,8 +2,8 @@ test-id: tests/test_jumps_through_joins.py::test_a_merge_runs_in_each_pass_of_a_
 test-id: tests/test_jumps_through_joins.py::test_a_merge_runs_in_each_pass_of_a_loop[postgres-chosen]
 --- a/src/stabilize/handlers/jump_to_stage/reset.py
 +++ b/src/stabilize/handlers/jump_to_stage/reset.py
-@@ -125,7 +125,7 @@
-     end. *readers* are the stages outside *scope* that have read its outputs.
+@@ -134,7 +134,7 @@
+     that have completed.
      """
      outside = stage.requisite_stage_ref_ids - scope
 -    pruned = [ref for ref in stage.context.get(PRUNED_FROM) or () if ref in outside]

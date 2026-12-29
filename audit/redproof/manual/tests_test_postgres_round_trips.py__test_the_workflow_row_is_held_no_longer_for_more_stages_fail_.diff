@@ -3,15 +3,15 @@ test-id: tests/test_postgres_round_trips.py::test_the_workflow_row_is_held_no_lo
 --- a/src/stabilize/handlers/complete_workflow.py
 +++ b/src/stabilize/handlers/complete_workflow.py
 @@ -122,6 +122,8 @@
+                 # Not ready to complete - stages still running
+                 return
  
-             # Atomic: update execution status + cancel stages + start waiting workflows
-             with self.repository.transaction(self.queue) as txn:
 +                execution.end_time = end_time
 +                self.claim_workflow_status(txn, execution, status)
-                 for stage in never_started:
-                     self.set_stage_status(stage, WorkflowStatus.CANCELED)
-                     stage.end_time = end_time
-@@ -151,8 +153,6 @@
+             end_time = self.current_time_millis()
+             self.set_event_context(execution.id)
+ 
+@@ -165,8 +167,6 @@
                          )
                      )
  

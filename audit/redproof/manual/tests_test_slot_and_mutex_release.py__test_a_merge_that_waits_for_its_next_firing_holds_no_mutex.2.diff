@@ -2,8 +2,8 @@ test-id: tests/test_slot_and_mutex_release.py::test_a_merge_that_waits_for_its_n
 test-id: tests/test_slot_and_mutex_release.py::test_a_merge_that_waits_for_its_next_firing_holds_no_mutex[postgres-child]
 --- a/src/stabilize/handlers/multi_merge.py
 +++ b/src/stabilize/handlers/multi_merge.py
-@@ -59,7 +59,6 @@
-         child.execution = execution
+@@ -190,7 +190,6 @@
+         last["children"][child.id] = {**_end_of(child), "outputs": dict(child.outputs or {})}
          child_completed_with = child.status
          reset_stage_for_retry(child, task_registry=handler.task_registry)
 -        txn.release_claims(execution.id, child.id)
