@@ -108,6 +108,7 @@ class Spelled:
         self.seen: dict[str, None] = {}
         self.searched = 0
         self.looked = 0
+        self.forms: list[str] = []
         self.name_shell: list[str] = []
         self.names_elsewhere: frozenset[str] = frozenset()
         self.running = False

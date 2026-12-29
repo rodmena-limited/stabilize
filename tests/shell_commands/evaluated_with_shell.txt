@@ -37,3 +37,20 @@ a[$(touch MARK)]	export X={v}; python3 -c 'import subprocess; subprocess.run(["f
 a[$(touch MARK)]	export X={v}; awk 'BEGIN{system("flock lock -c \"(( X ))\"")}'
 a[$(touch MARK)]	export X={v}; git -c 'alias.x=!flock lock -c "(( X ))"' x
 a[$(touch MARK)]	export X={v}; echo 'flock lock -c "(( X ))"' | sed 's/.*/&/e'
+a[$(touch MARK)]	export X={v}; c='let X'; prlimit --nofile=512 split --filter="$c" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; prlimit --nofile=512 split --filter="$c" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; echo "$c" > s; prlimit --nofile=512 split --filter="$(< s)" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; echo "$c" > s; prlimit --nofile=512 split --filter="$(cat s)" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; echo "$c" > s; prlimit --nofile=512 split --filter "$(< s)" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; echo "$c" > s; split --filter="$(< s)" s
+a[$(touch MARK)]	export X={v}; n=x; c="let ${n^}"; prlimit split --filter="$c" s
+a[$(touch MARK)]	export X={v}; n=x; c="let ${n^}"; ssh-agent flock l -c "$c"
+a[$(touch MARK)]	export X={v}; n=x; c="let ${n^}"; echo "$c" > s0; install s0 s; ssh-agent flock l -c "$(< s)"
+a[$(touch MARK)]	export X={v}; n=x; c="let ${n^}"; echo "$c" > s; ssh-agent flock l -c "$(< s)"
+a[$(touch MARK)]	export X={v}; c=$(cat s); ssh-agent flock l -c "$c"
+a[$(touch MARK)]	export X={v}; c=$(cat s); taskset -c 0 flock l -c "$c"
+a[$(touch MARK)]	export X={v}; c=$(cat s); prlimit split --filter="$c" s
+a[$(touch MARK)]	export X={v}; prlimit split --filter="$(cat s)" s
+a[$(touch MARK)]	export X={v}; prlimit split --filter="$(< s)" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; export C="$c"; perl -e 'exec @ARGV' split --filter="$c" s
+a[$(touch MARK)]	export X={v}; c='let Y'; c=${c/Y/X}; perl -e 'exec @ARGV' split --filter="$c" s

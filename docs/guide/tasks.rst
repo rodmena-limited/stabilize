@@ -201,8 +201,9 @@ code that evaluates, as in ``awk 'BEGIN{system("bash -c \"let x\"")}'``, each va
 evaluated, because it can be an exported one. The task does not ask whether that program really starts the shell. If a part of such a text is not
 known, all exported variables count. They also count when the text lets a shell run a file that the command has written
 from parts, or hands a variable with such a text to a shell. The same holds for programs that give a text to the shell in
-``SHELL``, such as ``split --filter``, ``flock -c``, ``script -c`` or ``vim``, and for every program when the command itself
-sets ``SHELL`` to a shell other than ``sh`` and ``dash``, or visibly copies or links a shell under another name. If the
+``SHELL``, such as ``split --filter``, ``flock -c``, ``script -c`` or ``vim``, also behind the options of a program that the
+task does not know, as in ``taskset -c 0 flock lock -c "$code"``. It holds for every program when the command itself sets
+``SHELL`` to a shell other than ``sh`` and ``dash``, or visibly copies or links a shell under another name. If the
 task cannot tell which word of ``flock``, ``script``, ``su``, ``watch`` or ``parallel`` is the code, it does not read the command.
 
 If a variable in ``env`` holds a ``$`` or a backquote, the task also refuses a value that can name this variable in an

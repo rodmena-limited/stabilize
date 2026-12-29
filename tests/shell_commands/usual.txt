@@ -538,3 +538,41 @@ a[$(touch MARK)]	cp "$SRC" "$DST" && echo {v}
 a[$(touch MARK)]	e=-name; find . "$e" {v}
 a[$(touch MARK)]	flock deploy.lock ./deploy.sh {v}
 a[$(touch MARK)]	flock -n deploy.lock make install NAME={v}
+a[$(touch MARK)]	taskset -c 0 make test NAME={v}
+a[$(touch MARK)]	apt-get install -y make vim && echo {v}
+a[$(touch MARK)]	apt-get -y install make vim "$PKG"; echo {v}
+a[$(touch MARK)]	docker exec app make test NAME={v}
+a[$(touch MARK)]	docker run --rm -e TITLE={v} image make docs
+a[$(touch MARK)]	pip install flock {v}
+a[$(touch MARK)]	npm run watch -- {v}
+a[$(touch MARK)]	git add make {v}
+a[$(touch MARK)]	curl -o script -d {v} http://localhost/x
+a[$(touch MARK)]	tar -cf split {v}
+a[$(touch MARK)]	systemctl restart script; echo {v}
+a[$(touch MARK)]	man -k make; echo {v}
+a[$(touch MARK)]	kubectl exec pod -- make test NAME={v}
+a[$(touch MARK)]	ssh host make deploy NAME={v}
+a[$(touch MARK)]	prlimit --nofile=512 make -j4 NAME={v}
+a[$(touch MARK)]	timeout 60 flock -n lock ./job.sh {v}
+a[$(touch MARK)]	rsync -a make split {v}
+a[$(touch MARK)]	helm upgrade app ./chart --set title={v}
+a[$(touch MARK)]	gh pr create --title {v} --body "$(cat body.md)"
+a[$(touch MARK)]	setpriv --reuid 1000 make install NAME={v}
+a[$(touch MARK)]	printf 'all:\n\t./build.sh\n' > Makefile; make NAME={v}
+a[$(touch MARK)]	printf 'all:\n\tsh build.sh\n' > Makefile; make NAME={v}
+a[$(touch MARK)]	date > stamp; make; echo {v}
+a[$(touch MARK)]	git log -1 --format=%H > REV; make release NOTE={v}
+a[$(touch MARK)]	echo "$(date): {v}" >> log.txt; make
+a[$(touch MARK)]	docker compose exec web script -q /dev/null; echo {v}
+a[$(touch MARK)]	python3 manage.py watch {v}
+a[$(touch MARK)]	aws s3 cp split {v}
+a[$(touch MARK)]	strace -f -o trace make; echo {v}
+a[$(touch MARK)]	export TITLE={v}; make docs
+a[$(touch MARK)]	export TITLE={v}; taskset -c 0 make docs
+a[$(touch MARK)]	export TITLE={v}; docker compose run app make docs
+a[$(touch MARK)]	export TITLE={v}; npm run watch
+a[$(touch MARK)]	gcc -o script main.c -DNAME={v}
+a[$(touch MARK)]	wget -O script -q {v}
+a[$(touch MARK)]	ffmpeg -i in.mp4 -c copy watch {v}
+a[$(touch MARK)]	go build -o make ./cmd && echo {v}
+a[$(touch MARK)]	docker build -t script -f Dockerfile {v}

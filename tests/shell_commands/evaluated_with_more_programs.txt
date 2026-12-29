@@ -1230,3 +1230,8 @@ a[$(touch MARK)]	export X={v}; printf 'SHELL=/bin/bash\n' > Makefile; printf 'a:
 a[$(touch MARK)]	export X={v}; printf 'SHELL=/bin/bash\n' > Makefile; printf 'a:\n\t@(( X ))\n' >> Makefile; e="-$(printf '%s\n' exec print | head -n 1)"; find . -maxdepth 0 "$e" make \;
 a[$(touch MARK)]	cat > f <<< {v}; e=$([ 1 2>&1); e=${e#*: }; e=${e#*: }; e=${e#*: }; b=${e:8:1}; o="a[${b}cat f${b}]"; (( o ))
 a[$(touch MARK)]	touch {v}; e=$([ 1 2>&1); e=${e#*: }; e=${e#*: }; e=${e#*: }; b=${e:8:1}; o="a[${b}ls${b}]"; (( o ))
+a[$(touch MARK)]	export X={v}; printf 'let ' > s0; printf X >> s0; c=$(cat s0); echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; nohup make
+a[$(touch MARK)]	export X={v}; printf 'let ' > s0; printf X >> s0; c=$(cat s0); echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; make
+a[$(touch MARK)]	printf 'let ' > s0; printf X >> s0; c=$(cat s0); echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; X={v} make
+a[$(touch MARK)]	printf 'let ' > s0; printf X >> s0; c=$(cat s0); echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; X={v} nohup make
+a[$(touch MARK)]	printf 'let ' > s0; printf X >> s0; c=$(cat s0); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; X={v} nohup make

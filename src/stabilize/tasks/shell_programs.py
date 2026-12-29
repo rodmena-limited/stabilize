@@ -380,6 +380,8 @@ class Programs(Starters):
         if any(COPIES_SHELL.search(text) for one in arguments for text in one.texts):
             self.mark("copies a shell")
         self.copy_shell(arguments)
+        if name.rpartition("/")[2] not in _LISTED:
+            self.run_behind(arguments, given)
         self.expose_elsewhere(name, arguments, either(own, self.stored()), given)
         if own.keys or exported.keys:
             self.store(edited(together(own, exported)))

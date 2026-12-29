@@ -122,6 +122,10 @@ REFUSES = {
         'export x={v}; awk \'BEGIN{system("bash -c \\"let x\\"")}\'',
         """awk 'BEGIN{system("bash -c \\"let x\\"")}'""",
     ),
+    "a lock behind another program": (
+        'code=$(cat place.txt); export x={v}; taskset -c 0 flock lock -c "$code"',
+        'taskset -c 0 flock lock -c "$code"',
+    ),
     "a copy of a shell": ("cp /bin/bash ./b; export x={v}; ./b -c 'let x'", "visibly copies or links a shell"),
     "a form that is not read": ("coproc :; echo {v}", "such as a coprocess, ``select``, ``alias``"),
 }

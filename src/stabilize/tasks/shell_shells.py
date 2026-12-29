@@ -46,6 +46,7 @@ _ELEMENT = re.compile(r"\]\+?=")
 _CAN_NAME_ANYTHING = re.compile(r"[$`{*?]")
 _START_FILES = (".bashrc", ".bash_profile", ".bash_login", ".profile", ".bash_logout")
 _ONE_WORD, _GIVES_VARIABLE = re.compile(r"[\w.-]*"), re.compile(r"\w+=")
+_SHORT = re.compile(r"-\w")
 _SETS_SHELL = re.compile(r"SHELL=(?:.*/)?(?!sh\Z|dash\Z)[^/]+")
 _RUNS_CODE = re.compile(rf"{CODES.pattern}|[gmn]?awk|sed|gsed|expect")
 _CALLS = re.compile(r"[(`]|exec|system|spawn")
@@ -149,6 +150,29 @@ class Shells(Fields):
                 self.fill_words(code, given)
                 self.mark("shifts all")
             self.in_shell("", (Argument(frozenset({ANY}), given, True),), given, lambda: self.code(code, apart=True))
+
+    def run_behind(self, arguments: Sequence[Argument], given: Held) -> None:
+        """A program that is not known can start the words behind its options: ``taskset -c 0 flock f -c code``.
+
+        A word directly behind a short option can also be a file, as in ``gcc -o script main.c``.
+        """
+        was_option = True
+        for at, one in enumerate(arguments):
+            names = {text.rpartition("/")[2] for text in one.texts} & (CODE_OPTION | CODE_WORDS | _USES_SHELL)
+            if names and arguments[at + 1 :]:
+                state = self.anytime, self.function, self.fixed, self.input, self.level
+                try:
+                    for name in sorted(names):
+                        self.program(name, arguments[at + 1 :], given)
+                except UnreadableError as error:
+                    if isinstance(error, EndlessError) or not at or not _SHORT.fullmatch(arguments[at - 1].text or ""):
+                        raise
+                    self.anytime, self.function, self.fixed, self.input, self.level = state
+                return
+            is_option = any(text.startswith(("-", ANY)) for text in one.texts)
+            if not is_option and (not was_option or not at):
+                return
+            was_option = is_option
 
     def fill_words(self, words: Sequence[Argument], given: Held) -> None:
         """``parallel`` puts each word behind ``:::`` or ``--``, or a line of its input, into its command."""
@@ -256,9 +280,11 @@ class Shells(Fields):
     def code_elsewhere(self, base: str, texts: Sequence[str], given: Held, *, uses: bool) -> list[Held]:
         """What a shell of another program can read as code: files, variables, or the input *given* to the program."""
         found = [NOTHING]
-        self.name_shell += filter(_NAMES_SHELL.search, itertools.islice(self.seen, self.looked, None))
+        new = [form for seen in itertools.islice(self.seen, self.looked, None) for form in (seen, *decoded_once(seen))]
         self.looked = len(self.seen)
-        texts_seen = [MARK.sub(self.shown_mark, seen) for seen in (self.seen if uses else self.name_shell)]
+        self.forms += new
+        self.name_shell += filter(_NAMES_SHELL.search, new)
+        texts_seen = [MARK.sub(self.shown_mark, form) for form in (self.forms if uses else self.name_shell)]
         own = " ".join(texts)
         for text in (own, *texts_seen) if uses or _NAMES_SHELL.search(own) else texts_seen:
             files, names, reads = called(text)
@@ -278,7 +304,8 @@ class Shells(Fields):
         """What one of *files* holds. A program that got a text of the command can have made the file from it."""
         if not self.can_be_written(files, runs=True):
             return []
-        return self.written(files) or [Held(made=True)]
+        found = self.written(files) or [Held(made=True)]
+        return [one._replace(made=one.made or (one.open and not one.names.isdisjoint(ALL_NAMES))) for one in found]
 
     def can_be_shell(self, name: str) -> bool:
         """Whether *name* can be a file that the command has copied from a shell."""

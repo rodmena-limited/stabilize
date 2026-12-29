@@ -89,8 +89,8 @@ def test_the_lists_are_not_empty() -> None:
     fewest = {
         "evaluated": 2500,
         "evaluated_with_more_programs": 1230,
-        "evaluated_with_shell": 30,
-        "usual": 540,
+        "evaluated_with_shell": 50,
+        "usual": 570,
     }
     assert not [name for name, least in fewest.items() if len(_cases(name)) < least]
 
