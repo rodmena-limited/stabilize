@@ -32,12 +32,12 @@ tests/test_findings_of_the_demo.py::test_the_command_that_mg_up_prints_creates_t
 tests/test_findings_of_the_demo.py::test_the_owner_of_a_lease_starts_with_the_worker_id|assert owners[0].startswith("acme-w00-")
 tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-AND]|ran=['split', 'target', 'join']
 tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-DISCRIMINATOR]|ran=['split', 'target', 'join']
-tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-MULTI_MERGE]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-MULTI_MERGE]|ran=['split', 'target', 'join', 'join']
 tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-N_OF_M]|ran=['split', 'target', 'join']
 tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-OR]|ran=['split', 'target', 'join']
 tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-AND]|ran=['split', 'target', 'join']
 tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-DISCRIMINATOR]|ran=['split', 'target', 'join']
-tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-MULTI_MERGE]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-MULTI_MERGE]|ran=['split', 'target', 'join', 'join']
 tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-N_OF_M]|ran=['split', 'target', 'join']
 tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-OR]|ran=['split', 'target', 'join']
 tests/test_forward_jump_past_a_join.py::test_a_merge_that_has_run_does_not_run_again_behind_the_target[postgres]|ran=['quick', 'merge', 'target', 'last', 'merge'
