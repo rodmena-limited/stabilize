@@ -1,6 +1,6 @@
 """DockerTask for executing Docker commands.
 
-This module provides a production-ready DockerTask with:
+This module provides DockerTask with:
 - Container lifecycle management (run, exec, stop, rm)
 - Image management (build, pull, images)
 - Volume and network support

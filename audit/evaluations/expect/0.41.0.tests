@@ -557,3 +557,50 @@ tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 104
 tests/test_shell_search_path.py::test_a_program_of_the_command_is_not_the_known_one[a redirection]|the value ran in
 tests/test_shell_search_path.py::test_a_program_of_the_command_is_not_the_known_one[the shell goes there]|the value ran in
 tests/test_shell_search_path.py::test_a_program_of_the_command_is_not_the_known_one[a link]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2434]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2448]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2462]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2476]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2490]|the value ran in
+tests/test_shell_commands.py::test_a_hidden_command_does_not_run[line 2504]|the value ran in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1059]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1073]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1087]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1101]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1115]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1129]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1143]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1157]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1171]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1185]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1199]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1213]|the value was taken in
+tests/test_shell_commands.py::test_a_value_for_more_programs_is_refused[line 1227]|the value was taken in
+tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 1]|DID NOT RAISE
+tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 15]|DID NOT RAISE
+tests/test_shell_commands.py::test_a_value_is_refused_when_the_worker_has_a_shell[line 29]|DID NOT RAISE
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a variable]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a function]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a file]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a pipe]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[bash -c]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[eval]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[env]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[xargs]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[find]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[flock]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a prompt]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[code of another program]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a hidden part of a trap]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a file and hidden code]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a number from a file]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[the last word]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a part beside another text]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a shell in awk]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a copy of a shell]|the value was taken in
+tests/test_shell_contract.py::test_a_command_refuses_a_value_that_it_evaluates[a form that is not read]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[a directory in PATH that the command can write]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[a program of the command]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[an option that is not known]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[a program that uses SHELL]|the value was taken in
+tests/test_shell_contract.py::test_a_statement_with_two_sides[code that is made of parts]|the value was taken in

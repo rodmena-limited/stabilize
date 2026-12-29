@@ -80,7 +80,7 @@ class Codes(Builtins):
         if not apart:
             self.expose(held)
         if given.keys:
-            self.expose(given)
+            self.expose(given._replace(joined=False, built=False))
         self.mark("loaded")
         return either(edited(given), OPEN) if apart else self.anything()
 

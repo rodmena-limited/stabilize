@@ -1,6 +1,6 @@
 """HTTPTask for making HTTP requests using Python stdlib.
 
-This module provides a production-ready HTTPTask with:
+This module provides HTTPTask with:
 - All HTTP methods (GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS)
 - JSON and form-encoded request bodies
 - File upload (multipart/form-data)

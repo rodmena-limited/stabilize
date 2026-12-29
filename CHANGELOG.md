@@ -58,8 +58,15 @@ upgrade.
   do the names of the files that the command creates, because `ls` prints them. A text from outside the command, such
   as a file or the output of `uname`, can name any variable of the command when the shell evaluates it. If such a text
   stands in code or arithmetic and can be a command itself, the task assumes that it uses every file, function and
-  variable of the command. Values that stay out of evaluated text may hold anything, and a value that is the code
-  itself, as in `bash -c {script}`, runs as before. The error names the key, the reason and the way through `env`.
+  variable of the command. If the command cuts a sign out of such a text and joins it with another one, the result
+  counts as one that can hold any sign. Values that stay out of evaluated text may hold anything. The error names the
+  key and the reason.
+- **What the check of `ShellTask` is for.** The guide now says it: the check protects a command that you trust against
+  values that you do not trust. It is not a sandbox, and it does not make an untrusted command safe. It does not cover
+  completely a command that hides what it does, and it cannot know what each installed program does with its input. A
+  value that the command makes a part of code runs as before, for example in `bash -c {script}` or
+  `bash -c "echo {value}"`. The guide shows how to pass a value without that risk, as in
+  `bash -c 'echo "$1"' _ {value}`.
 - **A `#` that is no comment.** `ShellTask` left a value unquoted behind a `#` that follows `$(...)`, backquotes or an
   escaped space, as in `echo $(date)#{value}`, and the shell ran a command in the value. The same happened in a
   here-document with a line that ends in a backslash. The value now arrives as text in these places.

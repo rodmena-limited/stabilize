@@ -1,6 +1,6 @@
-"""Enterprise-ready ShellTask for executing shell commands.
+"""ShellTask for executing shell commands.
 
-This module provides a production-ready ShellTask with:
+This module provides ShellTask with:
 - Working directory support
 - Environment variable injection
 - Shell selection (bash, sh, custom)
@@ -75,7 +75,7 @@ RESERVED_KEYS = frozenset(
 
 
 class ShellTask(GuardedTask):
-    """Enterprise-ready shell command execution.
+    """Shell command execution.
 
     Executes shell commands with full control over execution environment,
     input/output handling, and error management.

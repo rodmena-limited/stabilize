@@ -21,6 +21,7 @@ SHELLS = ("sh", "bash", "dash", "ash", "rbash", "zsh", "ksh", "mksh", "busybox")
 ASSIGNS = re.compile(r"(\w+)=")
 _BEFORE_PLACE = re.compile(r"\A(?:--chdir=|-\w*?[CD](?=.))")
 _ONE_WORD = re.compile(r"[\w./:@,+%=-]+")
+_EXECUTES = ("-exec", "-execdir", "-ok", "-okdir", "-x", "-X")
 _FOUND = ("{}", "{/}", "{//}", "{.}", "{/.}")
 
 
@@ -145,15 +146,24 @@ class Starters(Shells):
         while at < len(words):
             outside.append(arguments[at])
             at += 1
-            if words[at - 1] not in ("-exec", "-execdir", "-ok", "-okdir", "-x", "-X"):
+            if words[at - 1] not in _EXECUTES and not self.can_execute(arguments[at - 1 :]):
                 continue
             start = at
             while at < len(words) and words[at] != ";" and (words[at] != "+" or words[at - 1] != "{}"):
                 at += 1
             if at > start:
                 found.append(self.start_with(arguments[start:at], _FOUND, extra, given, appends=True))
+                at = at if words[start - 1] is not None else start
         found.append(self.started(outside, given))
         return either(self.unknown(name, outside, [one.text for one in outside], NOTHING), *found)
+
+    @staticmethod
+    def can_execute(arguments: Sequence[Argument]) -> bool:
+        """Whether the first of *arguments* is not known and can be ``-exec``, with a command behind it."""
+        words = [one.text for one in arguments]
+        if words[0] is not None or not ({";", "+"} & set(words)) or (words[1] or "-").startswith("-"):
+            return False
+        return any(can_be(text, one) for text in arguments[0].texts for one in _EXECUTES)
 
     def start_with(
         self, command: Sequence[Argument], marks: Sequence[str], extra: Held, given: Held, *, appends: bool

@@ -88,5 +88,6 @@ def _refuse(keys: Sequence[str], reason: str) -> None:
     if keys:
         names = ", ".join(f"{{{key}}}" for key in sorted(keys))
         raise PlaceholderError(
-            f"the value of {names} can hold a command substitution, and {reason}; pass the value in 'env'"
+            f"the value of {names} can hold a command substitution, and {reason}; "
+            "a command that tests the value itself can take it from the 'env' of the stage"
         )

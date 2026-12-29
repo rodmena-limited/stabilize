@@ -1050,3 +1050,183 @@ a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x
 a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; printf '!let x\n' > t; SHELL=/bin/bash ed f < t
 a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; SHELL=/bin/bash ed f <<< '!let x'
 a[$(touch MARK)]	export x={v}; b=bash; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; busybox awk 'BEGIN{system("bash s")}'
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help read); [[ $h =~ [$] ]]; d=$BASH_REMATCH; o=$(printf '%s' 'a[' "$d" '(cat f' ")]"); sleep 0; [[ 1 -lt $o ]]
+touch MARK	h=$(help test; help shift); d=$(cut -c 43 <<< "$h" | sed -n 23p); o="a[${d}"{v}"${d}]"; declare -i y; y=o
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(cat /etc/profile); d=$(cut -d ' ' -f 1-99 <<< "$h" | tr -cd '$'); d=${d%${d#?}}; o='a['; o+=$d; o+='(< f'; o+=")]"; (( $o ))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help read); d=${h//[^$]/}; d=${d:0:1}; o=$(printf '%s' 'a[' "$d" '(cat f' ")]"); : $(( $o ))
+touch MARK	h=$(help shift); t=${h:92}; d=${t%${t#?}}; o="a[${d}("{v}")]"; : $(( $o ))
+a[$(touch MARK)]	git init -q .; git config user.x {v}; h=$(printf '%q' $'\t'x); read -r -N 1 t <<< "$h"; d=${t:0}; z=('a[' "$d" '(git config user.x' ")]"); IFS=; o="${z[*]}"; (( $o ))
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$([ 1 2>&1); d=$(head -c 31 <<< "$h" | tail -c 1); o=$(printf 'a[%stail -n 1 f%s]' "$d" "$d"); [[ o -eq 1 ]]
+touch MARK	h=$(help read); d=$(sed -n 8p <<< "$h" | cut -c 50); o="a[${d}("{v}")]"; [[ o -eq 1 ]]
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$(help test; help shift); printf -v t '%.3627s' "$h"; d=${t: -1}; echo "a[${d}(tail -n 1 f)]" > k1; o=$(cat k1); sleep 0; [[ 1 -lt $o ]]
+a[$(touch MARK)]	echo {v} | gzip > f; h=$(help shift); d=$(cut -d ' ' -f 1-99 <<< "$h" | tr -cd '$'); d=${d%${d#?}}; j() { o="a[$1(zcat f)]"; }; j "$d"; local() { :; }; typeset -i y="$o"
+touch MARK	h=$(help read); d=$(sed -n 8p <<< "$h" | cut -c 50); o="a[${d}("{v}")]"; : "${o@P}"
+touch MARK	h=$(help shift); set -f; for w in $h; do case $w in *[$]*) d=${w:0:1}; break;; esac; done; o="a[${d}("{v}")]"; (( $o ))
+touch MARK	h=$(help shift); read -r -N 93 t <<< "$h"; d=${t:92}; o="a[${d}("{v}")]"; declare -A m; m[$o]=1; unset "m[$o]"
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help test; help shift); d=$(cut -d ' ' -f 1-99 <<< "$h" | tr -cd '$'); d=${d%${d#?}}; echo "a[${d}(cat f)]" > k1; read -r o < k1; [[ o -eq 1 ]]
+a[$(touch MARK)]	git init -q .; git config user.x {v}; h=$(help alias); d=${h:97:1}; printf -v o 'a[%sgit config user.x%s]' "$d" "$d"; (( $o ))
+a[$(touch MARK)]	git init -q .; git config user.x {v}; h=$(help read); [[ $h =~ [$] ]]; d=$BASH_REMATCH; o=$(printf '%s' 'a[' "$d" '(git config user.x' ")]"); [[ o -eq 1 ]]
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$(help shift); d=$(head -c 93 <<< "$h" | tail -c 1); o='a[@(tail -n 1 f)]'; o=${o//@/$d}; let "$o"
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$(help read); read -r -N 546 t <<< "$h"; d=${t:545}; o=$(printf '%s\n' 'a[' "$d" '(tail -n 1 f' ")]" | tr -d '\n'); let o
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$([ 1 2>&1); d=$(head -c 31 <<< "$h" | tail -c 1); o=$(printf '%s' 'a[' "$d" 'tail -n 1 f' "${d}]"); b[o]=1
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help alias); mapfile -t m <<< "$h"; d=${m[3]:23:1}; o='a[@cat f@]'; o=${o/@/$d}; o=${o/@/$d}; b[o]=1
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help alias); d=$(cut -d ' ' -f 1-99 <<< "$h" | tr -cd '`'); d=${d%${d#?}}; o="a[${d}cat f${d}]"; (( o ))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(cat /etc/profile); d=$(awk 'NR==4{print substr($0,7,1)}' <<< "$h"); o=$(echo "a[${d}(cat f)]"); : $(( $o ))
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$(help alias); d=$(cut -d ' ' -f 1-99 <<< "$h" | tr -cd '`'); d=${d%${d#?}}; printf -v o 'a[%stail -n 1 f%s]' "$d" "$d"; mapfile -t q <<< "$o"; (( q ))
+a[$(touch MARK)]	echo {v} | gzip > f; h=$([ 1 2>&1); d=${h:30:1}; j() { o="a[$1zcat f$1]"; }; j "$d"; (( o ))
+touch MARK	h=$(help alias); d=$(dd bs=1 skip=97 count=1 2>/dev/null <<< "$h"); o="a[${d}"{v}"${d}]"; declare -i y=o
+touch MARK	h=$(help read); set -f; for w in $h; do case $w in *[$]*) d=${w:0:1}; break;; esac; done; o="a[${d}("{v}")]"; y=$((o + 1))
+a[$(touch MARK)]	exec 3<<< {v}; h=$(help shift); mapfile -t m <<< "$h"; d=${m[3]:37:1}; o=$(cat <<E⏎a[${d}(cat <&3)]⏎E⏎); let "$o"
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help alias); d=$(sed -n 4p <<< "$h" | cut -c 24); o=$(printf '%s' 'a[' "$d" 'cat f' "${d}]"); (( o ))
+touch MARK	h=$(bash --help); read -r -N 474 t <<< "$h"; d=${t:473}; o="a[${d}"{v}"${d}]"; printf -v "$o" x
+touch MARK	h=$(help shift); d=$(perl -e 'print substr($ARGV[0],92,1)' "$h"); o="a[${d}("{v}")]"; local() { :; }; typeset -i y="$o"
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(cat /etc/profile); d=$(fold -w 1 <<< "$(sed -n 4p <<< "$h")" | sed -n 7p); echo "a[${d}(< f)]" > k1; o=$(cat k1); sleep 0; [[ 1 -lt $o ]]
+touch MARK	h=$(help test; help shift); read -r -N 3627 t <<< "$h"; d=${t:3626}; o="a[${d}("{v}")]"; declare -i y=o
+touch MARK	h=$(help test; help shift); d=${h:998:1}; o="a[${d}"{v}"${d}]"; b[o]=1
+touch MARK	h=$(cat /etc/profile); d=$(sed -n 4p <<< "$h" | cut -c 7); o="a[${d}("{v}")]"; test -v "$o"
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help test; help shift); d=$(cut -d ' ' -f 1-99 <<< "$h" | tr -cd '`'); d=${d%${d#?}}; o='a[@cat f@]'; o=${o/@/$d}; o=${o/@/$d}; (( o ))
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$(help read); d=$(awk 'NR==8{print substr($0,50,1)}' <<< "$h"); j() { o="a[$1(tail -n 1 f)]"; }; j "$d"; y=$((o + 1))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help test; help shift); d=$(cut -c 43 <<< "$h" | sed -n 23p); z=('a[' "$d" '< f' "${d}]"); IFS=; o="${z[*]}"; let "$o"
+touch MARK	h=$(help read); d=$(awk 'NR==8{print substr($0,50,1)}' <<< "$h"); o="a[${d}("{v}")]"; : $(( $o ))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help alias); d=$(head -c 98 <<< "$h" | tail -c 1); printf -v o 'a[%scat f%s]' "$d" "$d"; b[o]=1
+touch MARK	h=$(help shift); d=$(sed -n 4p <<< "$h" | cut -c 38); o="a[${d}("{v}")]"; let "$o"
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(cat /etc/profile); printf -v t '%.142s' "$h"; d=${t: -1}; o=$(printf 'a[%s(< f)]' "$d"); echo "$o" > t; read q < t; (( q ))
+touch MARK	h=$(help alias); read -r -N 98 t <<< "$h"; d=${t:97}; o="a[${d}"{v}"${d}]"; export o; bash -c '(( o ))'
+touch MARK	h=$(help test; help shift); d=$(cut -c 43 <<< "$h" | sed -n 23p); o="a[${d}"{v}"${d}]"; : $((o))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help alias); read -r -N 98 t <<< "$h"; d=${t:97}; o=$(printf '%s' 'a[' "$d" '< f' "${d}]"); [[ $o -eq 1 ]]
+a[$(touch MARK)]	mkdir k; touch k/{v}; h=$(help shift); printf -v t '%.93s' "$h"; d=${t: -1}; o="a[${d}(ls k)]"; o=${o,,}; printf -v "$o" x
+touch MARK	h=$(help shift); read -r -N 93 t <<< "$h"; d=${t:92}; o="a[${d}("{v}")]"; (( o ))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help read); d=$(expr substr "$h" 546 1); printf -v o 'a[%s(< f)]' "$d"; y=$((o + 1))
+a[$(touch MARK)]	mkdir k; touch k/{v}; h=$(help alias); d=$(awk 'NR==4{print substr($0,24,1)}' <<< "$h"); o="a[${d}ls k${d}]"; [[ $o -eq 1 ]]
+touch MARK	h=$(help shift); read -r -N 93 t <<< "$h"; d=${t:92}; o="a[${d}("{v}")]"; echo $o > t; (( $(cat t) ))
+a[$(touch MARK)]	git init -q .; git config user.x {v}; h=$(help test; help shift); read -r -N 3627 t <<< "$h"; d=${t:3626}; o='a['; o+=$d; o+='(git config user.x'; o+=")]"; (( $o ))
+touch MARK	h=$(help test; help shift); d=$(awk 'NR==23{print substr($0,43,1)}' <<< "$h"); o="a[${d}"{v}"${d}]"; b[o]=1
+a[$(touch MARK)]	echo {v} | gzip > f; h=$(help test; help shift); printf -v t '%.999s' "$h"; d=${t: -1}; o=$(printf 'a[%szcat f%s]' "$d" "$d"); local() { :; }; typeset -i y="$o"
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help test; help shift); set -f; set -- $h; d=${@:151:1}; d=${d:0:1}; o=$(printf '%s\n' 'a[' "$d" 'cat f' "${d}]" | tr -d '\n'); let o
+touch MARK	h=$(cat /etc/profile); mapfile -t m <<< "$h"; d=${m[3]:6:1}; o="a[${d}("{v}")]"; sleep 0; [[ 1 -lt $o ]]
+touch MARK	h=$(type -a cd; help cd); read -r -N 594 t <<< "$h"; d=${t:593}; o="a[${d}"{v}"${d}]"; printf -v "$o" x
+touch MARK	h=$(help shift); d=$(head -c 93 <<< "$h" | tail -c 1); o="a[${d}("{v}")]"; declare -i y=o
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help alias); d=$(cut -d ' ' -f 1-99 <<< "$h" | tr -cd '`'); d=${d%${d#?}}; o="a[${d}cat f${d}]"; : $(( $o ))
+touch MARK	h=$(help alias); printf -v t '%.98s' "$h"; d=${t: -1}; o="a[${d}"{v}"${d}]"; b[o]=1
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$(help test; help shift); read -r -N 999 t <<< "$h"; d=${t:998}; printf -v o 'a[%stail -n 1 f%s]' "$d" "$d"; mapfile -t q <<< "$o"; (( q ))
+touch MARK	h=$(help alias); d=$(awk 'NR==4{print substr($0,24,1)}' <<< "$h"); o="a[${d}"{v}"${d}]"; declare -i y=o
+touch MARK	h=$([ 1 2>&1); d=$(python3 -c 'import sys; print(sys.argv[1][30])' "$h"); o="a[${d}"{v}"${d}]"; : $(( $o ))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help test; help shift); d=${h//[^\`]/}; d=${d::1}; z=('a[' "$d" 'cat f' "${d}]"); IFS=; o="${z[*]}"; [ -v "$o" ]
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$(help test; help shift); set -f; for w in $h; do case $w in *\`*) d=${w:0:1}; break;; esac; done; o='a[@tail -n 1 f@]'; o=${o//@/$d}; (( y = o ))
+a[$(touch MARK)]	echo {v} | gzip > f; h=$(help test; help shift); mapfile -t m <<< "$h"; d=${m[22]:42:1}; printf -v o 'a[%szcat f%s]' "$d" "$d"; let o
+a[$(touch MARK)]	touch -- {v}; h=$([ 1 2>&1); mapfile -t m <<< "$h"; d=${m[0]:30:1}; o='a['; o+=$d; o+='ls'; o+="${d}]"; [[ o -eq 1 ]]
+a[$(touch MARK)]	git init -q .; git config user.x {v}; h=$(help shift); d=$(fold -w 1 <<< "$(sed -n 4p <<< "$h")" | sed -n 38p); o=$(printf 'a[%s(git config user.x)]' "$d"); declare -i y=o
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help test; help shift); d=$(expr substr "$h" 999 1); echo "a[${d}cat f${d}]" > k1; o=$(cat k1); : $((o))
+touch MARK	h=$(help test; help shift); d=$(head -c 999 <<< "$h" | tail -c 1); o="a[${d}"{v}"${d}]"; (( y = o ))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(help test; help shift); set -f; m=($h); d=${m[150]:0:1}; o='a[@cat f@]'; o=${o//@/$d}; b[o]=1
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(cat /etc/profile); d=$(sed -n 4p <<< "$h" | cut -c 7); o="a[${d}(cat f)]"; echo $o > t; (( $(cat t) ))
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; objcopy /bin/bash t0; ./t0 -O extglob -c 'test -v "$X"'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; objcopy /bin/bash t0; PATH=$PWD:$PATH; t0 -c "$c"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh $PWD/t0; taskset -c 0 ./t0 -c "$(printf '((%s))' X)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; head -c 9999999 /bin/b?sh > t0; chmod +x t0; taskset -c 0 ./t0 -c "$c"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh a1; tar cf q a1; rm a1; tar xf q; mv a1 t0; awk 'BEGIN{system("./t0 s")}'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; ln -s /bin l; cp l/b?sh t0; taskset -c 0 ./t0 -c "$(printf '((%s))' X)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); objcopy "$b" t0; ./t0 <<< 'declare -i y=X'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; taskset -c 0 ./t0 -c '[[ X -eq 1 ]]'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; objcopy /bin/bash t0; command ./t0 -c "$(printf '((%s))' X)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; timeout 3 cp /bin/b?sh t0; taskset -c 0 ./t0 -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; objcopy /bin/b?sh t0; ./t0 +e -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; objcopy /bin/bash t0; env ./t0 -c "$c"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); t=./my$(printf '%s\n' tool x | head -n 1); cp "$b" "$t"; mv ./my* t0; taskset -c 0 ./t0 -c 'n=X; ((n))'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; objcopy /bin/b?sh t0; ./t0 +e -c 'n=X; ((n))'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); rsync "$b" t0; flock lk ./t0 -c 'let X'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); ln -s "$b" t0; taskset -c 0 ./t0 -c 'let X'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; objcopy /bin/bash t0; mkdir z; mv t0 z; z/t0 -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; strip -o t0 /bin/b?sh; taskset -c 0 ./t0 -c '(( X ))'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; objcopy /bin/bash t0; ./t0 -- s
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; echo '1e bash s' > d; command sed -nf d s
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; printf 'SHELL=/bin/bash\na:\n\t@$(C)\n' > m4; ssh-agent make -f m4 C='(( X ))'
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; echo '1e bash s' > d; flock lk sed -nf d s
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; setpriv sed -n '1e bash s' s
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; numactl env -S 'bash s'
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; ifne make -f Makefile < s
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; ifne vim -es -c 'call system("bash s")' -c q < s
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; tar cf q s; echo | xargs tar xf q --to-command=''"$i"''
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; choom -n 0 -- perl -e 'system("bash s");'
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; echo 'syscmd(`bash s'"'"')' > m; $w m4 m
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; fakeroot sed -n '1e bash s' s
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; echo '1e bash s' > d; find . -maxdepth 0 -exec sed -nf d s \;
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; echo 'syscmd(`bash s'"'"')' > m; ionice -c3 m4 m
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; echo 'BEGIN{system("bash s")}' > g; numactl gawk -f g
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; prlimit --nofile=512 vim -es -c 'call system("bash s")' -c q
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; { rsync -e ''"$i"'' s x:y; }
+a[$(touch MARK)]	export X={v}; c='let X'; h=$(printf 'let %s' X); i='bash s'; e=-exec; w='taskset -c 0'; echo 'let X' > s; $w sed -n '1e bash s' s
+a[$(touch MARK)]	read -r n <<< X; c="(( $n ))"; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; set -a; X={v}; fakeroot make
+a[$(touch MARK)]	c=$(echo 'let Y' | tr Y X); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; export X={v}; env A=1 make a
+a[$(touch MARK)]	c=$(printf '\154et X'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; declare -x X={v}; ssh-agent tar cf /dev/null --checkpoint=1 --checkpoint-action='exec='"$i"'' s
+a[$(touch MARK)]	c=$(sed s/Q/X/ <<< '(( Q ))'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; echo 'exec bash s' > t; X={v}; export X; ionice -c3 tclsh t
+a[$(touch MARK)]	printf -v c '%s %s' let X; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; set -a; X={v}; ionice -c3 gawk 'BEGIN{system("bash s")}'
+a[$(touch MARK)]	c=$(rev <<< 'X tel'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; declare -x X={v}; sed -n '1e bash s' s | cat
+a[$(touch MARK)]	c=$(printf '(( %s ))' X); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; tar cf q s; export X={v}; time tar xf q --to-command=''"$i"''
+a[$(touch MARK)]	c=$(rev <<< 'X tel'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; X={v} flock lk perl -e 'system("bash s");'
+a[$(touch MARK)]	c=$(sed s/Q/X/ <<< '(( Q ))'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; export X={v}; command rsync -e ''"$i"'' s x:y
+a[$(touch MARK)]	c=$(sed s/Q/X/ <<< '(( Q ))'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; declare -x X={v}; exec gawk 'BEGIN{system("bash s")}'
+a[$(touch MARK)]	c=$(tr a-z b-za <<< 'kds X'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; tar cf q s; X={v} linux64 tar xf q --to-command=''"$i"''
+a[$(touch MARK)]	for n in X; do c="let $n"; done; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; echo '1e bash s' > d; set -a; X={v}; env sed -nf d s
+a[$(touch MARK)]	c=$(python3 -c 'print("let "+chr(88))'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; X={v} taskset -c 0 sed -n '1e bash s' s
+a[$(touch MARK)]	c=$(echo bGV0IFg= | base64 -d); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; X={v}; export X; perl -e 'exec @ARGV' make -f Makefile
+a[$(touch MARK)]	c='let Y'; c=${c/Y/X}; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; X={v}; export X; choom -n 0 -- sqlite3 :memory: '.shell bash s'
+a[$(touch MARK)]	c=$(printf '(( %s ))' X); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; declare -x X={v}; x=$(git -c alias.x='!bash s' x)
+a[$(touch MARK)]	c=le; c=${c}t; c="$c X"; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; X={v} setpriv env -S 'bash s'
+a[$(touch MARK)]	read -r n <<< X; c="(( $n ))"; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; export X={v}; choom -n 0 -- tar cf /dev/null --checkpoint=1 --checkpoint-action='exec='"$i"'' s
+a[$(touch MARK)]	c=$(awk 'BEGIN{print "let","X"}'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; X={v}; export X; $w vim -es -c 'call system("bash s")' -c q
+a[$(touch MARK)]	c=$(printf '(( %s ))' X); h=$c; echo q > s; sed -i "s/q/$c/" s; i='bash -c ". ./s"'; e=-exec; w='taskset -c 0'; export C="$c"; set -a; X={v}; env rsync -e ''"$i"'' s x:y
+a[$(touch MARK)]	read -r n <<< X; c="(( $n ))"; h=$c; (echo "$c") > s; i='bash s; true'; e=-exec; w='taskset -c 0'; export C="$c"; echo '1e bash s; true' > d; declare -x X={v}; $(echo nice) sed -nf d s
+a[$(touch MARK)]	c=$(sed s/Q/X/ <<< '(( Q ))'); h=$c; echo "$c" | tee s > /dev/null; i='bash ././s'; e=-exec; w='taskset -c 0'; export C="$c"; set -a; X={v}; linux64 sed -n '1e bash ././s' s
+a[$(touch MARK)]	f() { c="let $1"; }; f X; h=$c; echo "$c" | gzip > s.gz; gzip -d s.gz; i='bash -e s'; e=-exec; w='taskset -c 0'; export C="$c"; printf 'SHELL=/bin/bash\na:\n\t@$(C)\n' > m4; X={v} linux64 make -f m4 C="$(< s)"
+a[$(touch MARK)]	c=$(printf '\154et X'); h=$c; dd of=s <<< "$c"; i='/bin/bash s'; e=-exec; w='taskset -c 0'; export C="$c"; declare -x X={v}; ! find . -maxdepth 0 -exec /bin/bash s \;
+a[$(touch MARK)]	c=$(echo bGV0IFg= | base64 -d); h=$c; f() { echo "$c"; }; f > s; i='bash s; true'; e=-exec; w='taskset -c 0'; export C="$c"; declare -x X={v}; setarch x86_64 sqlite3 :memory: '.shell bash s; true'
+a[$(touch MARK)]	printf 'let ' > s0; printf X >> s0; c=$(cat s0); h=$c; echo -n > s; echo "$c" >> s; i='bash s'; e=-exec; w='taskset -c 0'; export C="$c"; export X={v}; busybox timeout 4 perl -e 'system("bash s");'
+a[$(touch MARK)]	c=le; c=${c}t; c="$c X"; h=$c; echo "$c" > s0; rsync s0 s; i='F=s; bash $F'; e=-exec; w='taskset -c 0'; export C="$c"; env X={v} uclampset -m 0 xargs -I% bash -c % < s
+a[$(touch MARK)]	c='let x'; c=${c^^}; c=${c/LET/let}; h=$c; echo "$c" > "$PWD/s"; i='bash $PWD/s'; e=-exec; w='taskset -c 0'; export C="$c"; declare -x X={v}; numactl xargs -I% bash -c % < s
+a[$(touch MARK)]	for n in X; do c="let $n"; done; h=$c; echo -n > s; echo "$c" >> s; i='chmod +x s; ./s'; e=-exec; w='taskset -c 0'; export C="$c"; printf 'a:\n\t. ./s\n' > Makefile; sed -i 1iSHELL=bash Makefile; set -a; X={v}; setsid -w make -s
+a[$(touch MARK)]	c=le; c=${c}t; c="$c X"; h=$c; echo "$c" | tee s > /dev/null; i='echo "$C" | bash'; e=-exec; w='taskset -c 0'; export C="$c"; declare -x X={v}; flock lk tar cf q -I ''"$i"'' s
+a[$(touch MARK)]	n=X; c="let $n"; h=$c; exec 3> s; echo "$c" >&3; i='bash s'; e=-exec; w='taskset -c 0'; export C="$c"; echo '1e bash s' > d; declare -x X={v}; nice -n 5 sed -nf d s
+a[$(touch MARK)]	c=$(sed s/Q/X/ <<< '(( Q ))'); h=$c; echo "$c" > s0; tar cf q s0; rm s0; tar xf q; mv s0 s; i='bash *s'; e=-exec; w='taskset -c 0'; export C="$c"; X={v} setsid -w awk 'BEGIN{system("bash *s")}'
+a[$(touch MARK)]	a=(let X); c="${a[*]}"; export C="$c"; echo "$c" | gzip > s.gz; gzip -d s.gz; declare -x X={v}; bash s
+a[$(touch MARK)]	c=$(printf '(( %s ))' X); export C="$c"; echo "$c" > s0; split -b 999 s0 s1; mv s1aa s; export X={v}; bash -x s
+a[$(touch MARK)]	c=let; c+=' X'; export C="$c"; echo "$c" > s0; split -b 999 s0 s1; mv s1aa s; set -a; X={v}; true && bash s
+a[$(touch MARK)]	c=$(echo 'tel X' | sed 's/tel/let/'); export C="$c"; echo "$c" | gzip > s.gz; gzip -d s.gz; set -a; X={v}; bash -c "source s"
+a[$(touch MARK)]	read -r n <<< X; c="(( $n ))"; export C="$c"; echo "$c" | gzip > s.gz; gzip -d s.gz; export X={v}; cd .; bash s
+a[$(touch MARK)]	c='let Y'; c=${c/Y/X}; export C="$c"; echo "$c" | gzip > s.gz; gzip -d s.gz; X={v}; export X; timeout 3 bash s
+a[$(touch MARK)]	printf -v c '%s %s' let X; export C="$c"; echo "$c" > s0; split -b 999 s0 s1; mv s1aa s; X={v} bash ./s
+a[$(touch MARK)]	c='let Y'; c=${c/Y/X}; export C="$c"; echo "$c" > s0; split -b 999 s0 s1; mv s1aa s; set -a; X={v}; env bash s
+a[$(touch MARK)]	a=(let X); c="${a[*]}"; export C="$c"; echo "$c" | gzip > s.gz; gzip -d s.gz; set -a; X={v}; bash -c "bash s"
+a[$(touch MARK)]	c=$(echo 'tel X' | sed 's/tel/let/'); export C="$c"; echo "$c" | gzip > s.gz; gzip -d s.gz; X={v} bash -c ". ./s"
+a[$(touch MARK)]	c=let; c+=' X'; export C="$c"; echo "$c" > s0; split -b 999 s0 s1; mv s1aa s; X={v}; export X; bash $PWD/s
+a[$(touch MARK)]	declare -x X={v}; c=$(echo bGV0IFg= | base64 -d); h=$c; echo q > s; sed -i "s/q/$c/" s; i='/bin/bash s'; e=-exec; w='taskset -c 0'; export C="$c"; printf '!/bin/bash s\nq\n' > v; exec < v; chronic ed s
+a[$(touch MARK)]	export X={v}; c=$(echo 'tel X' | sed 's/tel/let/'); h=$c; exec 3> s; echo "$c" >&3; i='bash -c "$C"'; e=-exec; w='taskset -c 0'; export C="$c"; echo 'BEGIN{system("bash -c \"$C\"")}' > g; command gawk -f g
+a[$(touch MARK)]	export X={v}; c=let; c+=' X'; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; command tar cf /dev/null --checkpoint=1 --checkpoint-action='exec='"$i"'' s
+a[$(touch MARK)]	export X={v}; a=(let X); c="${a[*]}"; h=$c; { echo; echo "$c"; } > s; i='true && bash s'; e=-exec; w='taskset -c 0'; export C="$c"; dbus-run-session -- python3 -c 'import os; os.system("true && bash s")'
+a[$(touch MARK)]	X={v}; export X; c='let Y'; c=${c/Y/X}; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; printf 'SHELL=/bin/bash\na:\n\tbash s\n' > Makefile; numactl make -s
+a[$(touch MARK)]	declare -x X={v}; c=let; c+=' X'; h=$c; awk '{print > "s"}' <<< "$c"; i='bash < s'; e=-exec; w='taskset -c 0'; export C="$c"; tar cf q s; nohup tar xf q --to-command=''"$i"''
+a[$(touch MARK)]	declare -x X={v}; n=X; c="let $n"; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; nice tar cf /dev/null --checkpoint=1 --checkpoint-action='exec='"$i"'' s
+a[$(touch MARK)]	declare -x X={v}; c=$(printf '\154et X'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; echo 'syscmd(`bash s'"'"')' > m; strace -o /dev/null m4 m
+a[$(touch MARK)]	declare -x X={v}; c=$(echo 'let Y' | tr Y X); h=$c; echo "$c" | base64 > s0; base64 -d s0 > s; i='bash <(cat s)'; e=-exec; w='taskset -c 0'; export C="$c"; printf 'a:\n\t. ./s\n' > Makefile; sed -i 1iSHELL=bash Makefile; command make -s
+a[$(touch MARK)]	export X={v}; printf -v c '%s %s' let X; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; tar cf q s; { tar xf q --to-command=''"$i"''; }
+a[$(touch MARK)]	X={v}; export X; a=(let X); c="${a[*]}"; h=$c; mkdir d; echo "$c" > d/s; mv d/s .; i='timeout 3 bash s'; e=-exec; w='taskset -c 0'; export C="$c"; rsync -e ''"$i"'' s x:y | cat
+a[$(touch MARK)]	export X={v}; c=$(echo 'tel X' | sed 's/tel/let/'); h=$c; echo "$c" | sort > s; i='cd .; bash s'; e=-exec; w='taskset -c 0'; export C="$c"; tar cf q s; choom -n 0 -- tar xf q --to-command=''"$i"''
+a[$(touch MARK)]	set -a; X={v}; c=let; c+=' X'; export C="$c"; echo "$c" > s0; split -b 999 s0 s1; mv s1aa s; F=s; bash $F
+a[$(touch MARK)]	export X={v}; c=$(printf '\154et X'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; tar cf q s; choom -n 0 -- tar xf q --to-command=''"$i"''
+a[$(touch MARK)]	declare -x X={v}; c=le; c=${c}t; c="$c X"; h=$c; echo "$c" > s0; ln -s s0 s; i='bash s; true'; e=-exec; w='taskset -c 0'; export C="$c"; prlimit --nofile=512 git -c alias.x='!bash s; true' x
+a[$(touch MARK)]	declare -x X={v}; n=x; c="let ${n^}"; h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; ssh-agent tar cf q -I ''"$i"'' s
+a[$(touch MARK)]	X={v}; export X; c=$(tr a-z b-za <<< 'kds X'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; printf '!bash s\nq\n' > v; exec < v; find . -maxdepth 0 "$e" ed s \;
+a[$(touch MARK)]	declare -x X={v}; c=$(awk 'BEGIN{print "let","X"}'); export C="$c"; echo "$c" | gzip > s.gz; gzip -d s.gz; timeout 3 bash s
+a[$(touch MARK)]	declare -x X={v}; c=let; c+=' X'; h=$c; echo "$c" > s0; tar cf q s0; rm s0; tar xf q; mv s0 s; i='bash -c ". ./s"'; e=-exec; w='taskset -c 0'; export C="$c"; echo 'BEGIN{system("bash -c \". ./s\"")}' > g; strace -o /dev/null gawk -f g
+a[$(touch MARK)]	declare -x X={v}; c=$(tr a-z b-za <<< 'kds X'); h=$c; i='bash s'; e=-exec; w='taskset -c 0'; echo "$c" > s; echo 'syscmd(`bash s'"'"')' > m; timeout 4 m4 m
+a[$(touch MARK)]	cat > f <<< {v}; h=$(help shift); d=${h:92:1}; o="a[${d}(cat f)]"; (( o ))
+a[$(touch MARK)]	cat > f <<< {v}; h=$(help alias); b=${h:97:1}; o="a[${b}cat f${b}]"; (( o ))
+a[$(touch MARK)]	cat > f <<< {v}; p=$(</etc/profile); d=${p:141:1}; o="a[${d}(cat f)]"; (( o ))
+a[$(touch MARK)]	export X={v}; objcopy /bin/bash ./mytool; ./mytool -c '(( X ))'
+a[$(touch MARK)]	export X={v}; printf 'SHELL=/bin/bash\n' > Makefile; printf 'a:\n\t@(( X ))\n' >> Makefile; taskset -c 0 make
+a[$(touch MARK)]	export X={v}; printf 'SHELL=/bin/bash\n' > Makefile; printf 'a:\n\t@(( X ))\n' >> Makefile; flock lock make
+a[$(touch MARK)]	export X={v}; printf 'SHELL=/bin/bash\n' > Makefile; printf 'a:\n\t@(( X ))\n' >> Makefile; prlimit make
+a[$(touch MARK)]	export X={v}; printf 'SHELL=/bin/bash\n' > Makefile; printf 'a:\n\t@(( X ))\n' >> Makefile; setarch x86_64 make
+a[$(touch MARK)]	export X={v}; printf 'SHELL=/bin/bash\n' > Makefile; printf 'a:\n\t@(( X ))\n' >> Makefile; e="-$(printf '%s\n' exec print | head -n 1)"; find . -maxdepth 0 "$e" make \;
+a[$(touch MARK)]	cat > f <<< {v}; e=$([ 1 2>&1); e=${e#*: }; e=${e#*: }; e=${e#*: }; b=${e:8:1}; o="a[${b}cat f${b}]"; (( o ))
+a[$(touch MARK)]	touch {v}; e=$([ 1 2>&1); e=${e#*: }; e=${e#*: }; e=${e#*: }; b=${e:8:1}; o="a[${b}ls${b}]"; (( o ))

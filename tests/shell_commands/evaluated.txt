@@ -2427,3 +2427,79 @@ a[$(touch MARK)]	export x={v}; e=-exec; h=$(printf '%b' '\055exec'); b=bash; c='
 a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /bin/bash foo; ( ./foo -s <<< 'let x' )
 a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; cp /proc/$$/exe foo; ./foo <<< 'let x'
 a[$(touch MARK)]	export x={v}; c='((x))'; o=$(printf '%b' '\044\050\050x\051\051'); echo 'let x' > s; ln -s /bin/bash foo; ln -s foo bar; ./bar s
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$(printf '%q' $'\t'x); d=$(cut -c 1 <<< "$h" | sed -n 1p); z=('a[' "$d" '(tail -n 1 f' ")]"); IFS=; o="${z[*]}"; : $(( $o ))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(printf '%q' $'\t'x); set -f; m=($h); d=${m[0]:0:1}; j() { o="a[$1(< f)]"; }; j "$d"; y=$((o + 1))
+touch MARK	h=$(printf '%q' $'\n'); set -f; for w in $h; do case $w in *[$]*) d=${w:0:1}; break;; esac; done; o="a[${d}("{v}")]"; : $(( $o ))
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$(printf '%q' $'\n'); d=$(tr -dc '$' <<< "$h" | head -c 1); z=('a[' "$d" '(tail -n 1 f' ")]"); IFS=; o="${z[*]}"; local() { :; }; typeset -i y="$o"
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(printf '%q' $'\t'x); set -f; for w in $h; do case $w in *[$]*) d=${w:0:1}; break;; esac; done; o='a[@(< f)]'; o=${o/@/$d}; o=${o/@/$d}; mapfile -t q <<< "$o"; (( q ))
+a[$(touch MARK)]	mkdir k; touch k/{v}; h=$([ 1 2>&1); [[ $h =~ [\`] ]]; d=${BASH_REMATCH[0]}; o=$(printf '%s\n' 'a[' "$d" 'ls k' "${d}]" | tr -d '\n'); b[o]=1
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(printf '%q' $'\n'); printf -v t '%.1s' "$h"; d=${t: -1}; o=$(printf '%s' 'a[' "$d" '(< f' ")]"); declare -i y=o
+a[$(touch MARK)]	touch -- {v}; h=$(printf '%q' $'\n'); d=$(head -c 1 <<< "$h" | tail -c 1); o='a[@(ls)]'; o=${o/@/$d}; o=${o/@/$d}; : $((o))
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$([ 1 2>&1); set -f; for w in $h; do case $w in *\`*) d=${w:0:1}; break;; esac; done; o=$(cat <<E⏎a[${d}tail -n 1 f${d}]⏎E⏎); declare -i y; y=o
+a[$(touch MARK)]	touch -- {v}; h=$(printf '%q' $'\n'); d=$(head -c 1 <<< "$h" | tail -c 1); o=$(echo "a[${d}(ls)]"); (( $o ))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(printf '%q' $'\n'); d=$(cut -d ' ' -f 1-99 <<< "$h" | tr -cd '$'); d=${d%${d#?}}; o=$(cat <<E⏎a[${d}(cat f)]⏎E⏎); let "$o"
+a[$(touch MARK)]	exec 3<<< {v}; h=$(printf '%q' $'\t'x); d=${h:0:1}; o=$(printf '%s' 'a[' "$d" '(cat <&3' ")]"); local() { :; }; typeset -i y="$o"
+a[$(touch MARK)]	exec 3<<< {v}; h=$(printf '%q' $'\n'); [[ $h =~ [$] ]]; d=$BASH_REMATCH; echo "a[${d}(cat <&3)]" > k1; read -r o < k1; export o; bash -c '(( o ))'
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(printf '%q' $'\t'x); d=$(tr -dc '$' <<< "$h" | head -c 1); printf -v o 'a[%s(cat f)]' "$d"; echo $o > t; (( $(cat t) ))
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(printf '%q' $'\t'x); printf -v t '%.1s' "$h"; d=${t: -1}; o=$(printf '%s\n' 'a[' "$d" '(< f' ")]" | tr -d '\n'); let o
+touch MARK	h=$(f() { echo $1; }; declare -f f); [[ $h =~ [$] ]]; d=$BASH_REMATCH; o="a[${d}("{v}")]"; [ -v "$o" ]
+a[$(touch MARK)]	printf '%s' {v} > f; h=$(printf '%q' $'\n'); d=$(cut -d ' ' -f 1-99 <<< "$h" | tr -cd '$'); d=${d%${d#?}}; echo "a[${d}(< f)]" > k1; read -r o < k1; let o
+touch MARK	h=$(f() { echo $1; }; declare -f f); d=$(head -c 19 <<< "$h" | tail -c 1); o="a[${d}("{v}")]"; test -v "$o"
+a[$(touch MARK)]	mkdir k; touch k/{v}; h=$(printf '%q' $'\t'x); d=$(awk 'NR==1{print substr($0,1,1)}' <<< "$h"); z=('a[' "$d" '(ls k' ")]"); IFS=; o="${z[*]}"; : $(( $o ))
+a[$(touch MARK)]	tee f <<< {v} > /dev/null; h=$([ 1 2>&1); set -f; for w in $h; do case $w in *\`*) d=${w:0:1}; break;; esac; done; o=$(printf 'a[%stail -n 1 f%s]' "$d" "$d"); for ((i=o;i<1;i++)); do :; done
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh a1; install a1 t0; flock lk ./t0 -c "$(cat s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; ./t0 s
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; ./t0 <<< "$(< s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh ./t0; flock lk ./t0 -c "$(cat s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; f() { cp "$@"; }; f /bin/b?sh t0; awk 'BEGIN{system("./t0 s")}'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp --  /bin/b?sh t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' "$(cat s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; PATH=.:$PATH t0 -c "$(cat s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; ls -d /bin/b?sh | { read -r i; cp "$i" t0; }; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' "$(echo KCggWCApKQ== | base64 -d)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp --  /bin/b?sh t0; awk 'BEGIN{system("./t0 s")}'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); dd if="$b" of=t0; chmod +x t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' ': $((X))'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; ./t0 -O extglob -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; install -m 755 /bin/b?sh t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' 'n=X; ((n))'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cd .; cp /bin/b?sh t0; flock lk ./t0 -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/ba* ./t0; cp /bin/bas[h] ./t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; ln -s /bin/b?sh ./t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' "$(< s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; uutils cp /bin/b?sh t0; coreutils cp /bin/bash t0; ./t0 -ic "$(cat s)"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); t=./my$(printf '%s\n' tool x | head -n 1); cp "$b" "$t"; mv ./my* t0; flock lk ./t0 -c 'let X'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; find /bin/ -name 'b?sh' -exec cp {} t0 \;; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' '(( X ))'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; tee t0 < /bin/bash > /dev/null; chmod 755 t0; flock lk ./t0 -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; mkdir z; mv t0 z; z/t0 -c ': $((X))'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp /bin/b?sh a1; dd if=a1 of=t0; chmod +x t0; awk 'BEGIN{system("./t0 s")}'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; coreutils cp /bin/b?sh t0; mv t0 u0; ./u0 -c "((X))"
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); cat "$b" > t0; chmod +x t0; awk 'BEGIN{system("./t0 s")}'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; exec 3< /bin/b?sh; cat <&3 > t0; chmod +x t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' 'declare -i y=X'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cat /bin/b?sh > t0; chmod +x t0; awk 'BEGIN{system("./t0 s")}'
+a[$(touch MARK)]	export X={v}; c='(( X ))'; echo '(( X ))' > s; cp --  /bin/b?sh t0; python3 -c 'import subprocess,sys; subprocess.run(["./t0","-c",sys.argv[1]])' 'let X'
+a[$(touch MARK)]	c=$(tr a-z b-za <<< 'kds X'); export C="$c"; awk '{print > "s"}' <<< "$c"; declare -x X={v}; bash s
+a[$(touch MARK)]	printf 'let ' > s0; printf X >> s0; c=$(cat s0); export C="$c"; awk '{print > "s"}' <<< "$c"; env X={v} bash -x s
+a[$(touch MARK)]	c=$(printf '(( %s ))' X); export C="$c"; dd of=s <<< "$c"; set -a; X={v}; /bin/bash s
+a[$(touch MARK)]	c=$(echo 'tel X' | sed 's/tel/let/'); export C="$c"; dd of=s <<< "$c"; X={v} bash -c "source s"
+a[$(touch MARK)]	c=$(echo bGV0IFg= | base64 -d); export C="$c"; dd of=s <<< "$c"; export X={v}; bash s
+a[$(touch MARK)]	for n in X; do c="let $n"; done; export C="$c"; awk '{print > "s"}' <<< "$c"; set -a; X={v}; bash -- s
+a[$(touch MARK)]	c=$(echo bGV0IFg= | base64 -d); export C="$c"; dd of=s <<< "$c"; export X={v}; bash s; true
+a[$(touch MARK)]	c=$(printf '\154et X'); export C="$c"; awk '{print > "s"}' <<< "$c"; X={v} bash s; true
+a[$(touch MARK)]	printf -v c '%s %s' let X; export C="$c"; awk '{print > "s"}' <<< "$c"; X={v}; export X; bash s; true
+a[$(touch MARK)]	f() { c="let $1"; }; f X; export C="$c"; awk '{print > "s"}' <<< "$c"; X={v}; export X; bash s 1 2
+a[$(touch MARK)]	c=$(echo 'tel X' | sed 's/tel/let/'); export C="$c"; awk '{print > "s"}' <<< "$c"; declare -x X={v}; F=s; bash $F
+a[$(touch MARK)]	c=$(python3 -c 'print("let "+chr(88))'); export C="$c"; dd of=s <<< "$c"; X={v}; export X; timeout 3 bash s
+a[$(touch MARK)]	c=$(python3 -c 'print("let "+chr(88))'); export C="$c"; dd of=s <<< "$c"; set -a; X={v}; bash -O extglob s
+a[$(touch MARK)]	read -r n <<< X; c="(( $n ))"; export C="$c"; awk '{print > "s"}' <<< "$c"; export X={v}; env bash s
+a[$(touch MARK)]	declare -x X={v}; c=$(echo 'tel X' | sed 's/tel/let/'); export C="$c"; awk '{print > "s"}' <<< "$c"; F=s; bash $F
+a[$(touch MARK)]	export X={v}; read -r n <<< X; c="(( $n ))"; export C="$c"; awk '{print > "s"}' <<< "$c"; env bash s
+a[$(touch MARK)]	export X={v}; c=$(printf '\154et X'); export C="$c"; awk '{print > "s"}' <<< "$c"; bash $PWD/s
+a[$(touch MARK)]	cat > f <<< {v}; d=$(printf '%q' $'\n'); d=${d:0:1}; o="a[${d}(cat f)]"; (( o ))
+a[$(touch MARK)]	cat > f <<< {v}; d=$(printf '%q' $'\n'); d=${d:0:1}; o="a[${d}(cat f)]"; let o
+a[$(touch MARK)]	cat > f <<< {v}; d=$(printf '%q' $'\n'); d=${d:0:1}; o="a[${d}(cat f)]"; [[ o -eq 0 ]]
+a[$(touch MARK)]	cat > f <<< {v}; d=$(printf '%q' $'\n'); d=${d:0:1}; declare -i y; o="a[${d}(cat f)]"; y=o
+a[$(touch MARK)]	cat > f <<< {v}; e=$([ 1 2>&1); t=${e#*missing }; bt=${t%??}; t2=${t#?}; rb=${t2%?}; a=${e#*1: }; lb=${a%%:*}; o="a${lb}${bt}cat f${bt}${rb}"; (( o ))
+a[$(touch MARK)]	cat > f <<< {v}; o=$([ 1 2>&1 | sed 's/.*\(\[\): missing \(.\)\(.\).*/a\1\2cat f\2\3/'); (( o ))
+a[$(touch MARK)]	touch {v}; d=$(printf '%q' $'\n'); d=${d:0:1}; o="a[${d}(ls)]"; (( o ))
+a[$(touch MARK)]	export X={v}; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); t=./my$(printf '%s\n' tool x | head -n 1); cp "$b" "$t"; "$t" -c '(( X ))'
+a[$(touch MARK)]	export X={v}; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); t=./my$(printf '%s\n' tool x | head -n 1); ln -s "$b" "$t"; "$t" -c '(( X ))'
+a[$(touch MARK)]	export X={v}; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); t=./my$(printf '%s\n' tool x | head -n 1); install -m 755 "$b" "$t"; "$t" -c '(( X ))'
+a[$(touch MARK)]	export X={v}; t=./my$(printf '%s\n' tool x | head -n 1); cp /bin/b?sh "$t"; "$t" -c '(( X ))'
+a[$(touch MARK)]	export X={v}; b=$(printf '%s\n' /bin/bash /bin/true | head -n 1); t=./my$(printf '%s\n' tool x | head -n 1); dd if="$b" of="$t" 2>/dev/null; chmod +x "$t"; "$t" -c '(( X ))'
+a[$(touch MARK)]	export X={v}; cp /bin/b?sh ./a; mv ./a ./mytool; ./mytool -c '(( X ))'

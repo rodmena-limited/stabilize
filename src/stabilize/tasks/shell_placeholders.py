@@ -83,7 +83,7 @@ def fill(command: str, values: Mapping[str, str], shell: str = "bash", env: Mapp
             if not _ORDINARY.match(value):
                 raise PlaceholderError(
                     f"the value of {{{key}}} holds characters that are special to a shell, and {shell} does not "
-                    "read quotes as sh does; pass the value in 'env'"
+                    "read quotes as sh does; pass the value in the 'env' of the stage"
                 )
     places = None if filler.unknown else filler.places
     refuse_commands(command, filler.placeholder, present, places, env or {}, shell)

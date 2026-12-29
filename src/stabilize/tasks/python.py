@@ -1,6 +1,6 @@
 """PythonTask for executing Python code in isolated subprocess.
 
-This module provides a production-ready PythonTask with:
+This module provides PythonTask with:
 - Inline script execution
 - Script file execution
 - Module + function execution

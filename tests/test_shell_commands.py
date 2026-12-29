@@ -2,7 +2,8 @@
 
 The sign ``⏎`` stands for a line end. The commands in ``evaluated.txt`` run a command that the value hides when the
 value is only quoted, and the test shows that first. Those in ``evaluated_with_more_programs.txt`` do the same with
-programs that are not on each machine. ``usual.txt`` holds commands that have to run with their values.
+programs that are not on each machine, and those in ``evaluated_with_shell.txt`` when ``SHELL`` is ``/bin/bash``.
+``usual.txt`` holds commands that have to run with their values.
 """
 
 from __future__ import annotations
@@ -13,11 +14,12 @@ from typing import Any
 import pytest
 
 from stabilize.models.status import WorkflowStatus as S
-from stabilize.tasks.shell_placeholders import fill
+from stabilize.tasks.shell_placeholders import PlaceholderError, fill
 from tests.test_shell_evaluation import run as run_in
 from tests.test_shell_reach import run, runs_unchecked
 
 WORKER = {"PATH": "/opt/venv/bin:/usr/local/bin:/usr/bin:/bin", "HOME": "/home/app", "LANG": "C.UTF-8", "TZ": "UTC"}
+WITH_SHELL = {**WORKER, "SHELL": "/bin/bash"}
 
 
 def _cases(name: str) -> list[Any]:
@@ -71,14 +73,25 @@ def test_a_value_for_more_programs_is_refused(command: str, value: str, tmp_path
     assert result.status is S.TERMINAL and "{v}" in error, f"the value was taken in {command!r}: {error}"
 
 
-@pytest.mark.parametrize("environment", [{}, WORKER], ids=["bare", "worker"])
+@pytest.mark.parametrize(("command", "value"), _cases("evaluated_with_shell"))
+def test_a_value_is_refused_when_the_worker_has_a_shell(command: str, value: str) -> None:
+    with pytest.raises(PlaceholderError, match=r"\{v\}"):
+        fill(command, {"v": value}, "bash", WITH_SHELL)
+
+
+@pytest.mark.parametrize("environment", [{}, WORKER, WITH_SHELL], ids=["bare", "worker", "with a shell"])
 @pytest.mark.parametrize(("command", "value"), _cases("usual"))
 def test_a_usual_command_takes_its_value(command: str, value: str, environment: dict[str, str]) -> None:
     assert fill(command, {"v": value}, "bash", environment)
 
 
 def test_the_lists_are_not_empty() -> None:
-    fewest = {"evaluated": 2420, "evaluated_with_more_programs": 1050, "usual": 520}
+    fewest = {
+        "evaluated": 2500,
+        "evaluated_with_more_programs": 1230,
+        "evaluated_with_shell": 30,
+        "usual": 540,
+    }
     assert not [name for name, least in fewest.items() if len(_cases(name)) < least]
 
 

@@ -52,7 +52,65 @@ here-document:
     {"command": "echo \"hello {name}\""}
 
 Text that came from a value is not searched for placeholders again. ``${key}`` belongs to the shell
-and is left alone. Write ``\{key}`` to pass the text ``{key}`` to the program.
+and is left alone. Outside quotes, ``\{key}`` passes the text ``{key}`` to the program. Inside quotes the value is
+filled in behind the backslash, so end the quotes first, as in ``'a '\{key}' b'``.
+
+What the check protects
+^^^^^^^^^^^^^^^^^^^^^^^
+
+The task checks the command and its values before it starts the shell. The check is made for a command that you wrote or
+trust and for values that you do not trust. It protects such a command against
+
+* a value that would end the quotes or the here-document around it
+* a value such as ``a[$(cmd)]`` that the shell would run while it evaluates arithmetic or the name of a variable
+* the same at a later point, after the value went through a variable, a function, a file or a pipe, or in a shell that
+  ``bash -c``, ``eval``, ``env``, ``xargs``, ``find -exec``, ``flock`` or another usual program starts
+
+It does not protect a value that the command makes a part of code. In ``bash -c "echo {value}"`` and
+``eval "echo {value}"`` the second shell reads the value as code and runs a ``$(cmd)`` in it. The next section shows how
+to write such a command, and `What stays your responsibility`_ lists more cases.
+
+If the check finds a value that could run, the task ends with an error before the command starts. The check counts many
+texts that it cannot see as dangerous, and so it can also refuse a command that would have been harmless.
+
+The check is not a sandbox, and it does not make an untrusted command safe:
+
+* Whoever writes the command can run anything that the worker's user may run. A command from a user, or one that a
+  language model wrote, needs isolation and not this check.
+* A command that hides what it does is not covered completely. Examples are code that is put together from single
+  characters of other programs' output, code that only a decoder or a program of your own produces, and a shell that
+  is copied under another name in a way that the command does not show.
+* The check reads the command and not the programs that it starts. An installed program can start a shell, copy a file
+  or evaluate its arguments and environment variables by itself. The check knows this of some usual programs and
+  cannot know it of every program.
+
+Safe ways to pass a value
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Use a plain placeholder for an argument of a program. In a longer command, give the value to ``bash -c`` as an argument
+of its own and write it there as ``"$1"``, which the shell reads as text:
+
+.. code-block:: python
+
+    {"command": "grep -- {pattern} notes.txt"}
+    {"command": "bash -c 'mkdir -p -- \"$1\" && cp -- report.txt \"$1\"' _ {directory}"}
+
+If the value is known when you build the stage, it can also go into ``env``. A placeholder is not replaced there, and
+an ``env`` that comes from an earlier stage is ignored:
+
+.. code-block:: python
+
+    {"command": "git commit -m \"$MESSAGE\"", "env": {"MESSAGE": message}}
+
+The check does not look at the use of a variable from ``env``, and ``$((COUNT))`` evaluates such a variable too. Test
+first that it is a number, for instance with ``case $COUNT in ''|*[!0-9]*) exit 2;; esac``.
+
+Run untrusted commands, and programs that you cannot trust with the value, in an isolated place. That can be a container
+(see `DockerTask`_), ``bwrap``, or a service that runs containers in a sandbox, such as RunFlow. What a command may reach
+on the worker itself is described in :doc:`worker_permissions`.
+
+Places that take only certain values
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The task fails with an error that names the key when a value holds shell syntax and stands where no
 quoting can protect it, for example in a ``case`` pattern inside ``$(...)`` or in the default of
@@ -70,6 +128,9 @@ otherwise the task fails before the command runs:
 The key of an associative array and the name in ``[[ -v name ]]`` may be any text without ``$`` and
 backquotes. An argument of ``declare -n`` has to be the name of a variable. An argument of ``declare -a``
 or ``declare -A`` may be any text without a command substitution.
+
+How the task follows a value
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 From 0.42.0 the task also follows a value through the command before it runs. Bash can run a command inside a
 value later on, when it takes a variable for arithmetic or for the name of a variable. In
@@ -96,32 +157,38 @@ text and can become a command there. That is the case for a value with one of th
 
 * a ``$`` or a backquote
 * a ``(`` or ``{``, when the command, a second value or another program can put a ``$`` in front of it
-* a code such as ``\x24`` or ``%24``, or the digits of one that the command begins, when something reads codes
+* a code such as ``\x24``
+* a code such as ``%24``, or the digits of a code that the command begins, when something in the command reads codes
 * any text except a number of up to six digits, when a program turns it into other characters, as ``base64 -d``,
   ``gunzip``, ``openssl`` or ``chr()`` in Python do
 
 A text that comes from outside the command can be the name of any variable. This is true of a file, of the output of a
 program such as ``uname``, ``jq`` or ``cat``, and of a variable that the shell sets, such as ``$HOSTTYPE``. When the
 shell evaluates such a text, the task counts each variable of the command as evaluated. The command
-``msg={value}; n=$(cat count.txt); echo $((n + 1)) "$msg"`` therefore refuses a value with a command substitution, and
-``env`` is the way to pass it. Without a variable, as in ``n=$(cat count.txt); echo $((n + 1)) {value}``, any value
-passes. The output of a program that the task does not know, and a text that the command cuts, can also be the name
-``_``, which holds a word of the command before. After ``echo {value}`` such a text is refused too. The output of a
-program that prints only digits, such as ``wc -l < file`` or ``date +%s``, names nothing.
+``msg={value}; n=$(cat count.txt); echo $((n + 1)) "$msg"`` therefore refuses a value with a command substitution.
+Without the variable, as in ``n=$(cat count.txt); echo $((n + 1)) {value}``, any value passes.
+
+The output of a program that the task does not know, and a text that the command cuts, can also be the name ``_``, which
+holds the last word of the command before. For this reason ``echo {value}; echo $(( $(./count) ))`` is refused too. The
+output of a program that prints only digits, such as ``wc -l < file`` or ``date +%s``, names nothing.
+
+If the command cuts a part out of such a text and puts another text beside it, as in ``d=${line:0:1}; n="a[$d$x]"``, the
+part can be a ``$``. When the shell evaluates the result, the task counts all that the command keeps as reachable, and it
+refuses a value inside the result unless the value is a number.
 
 Words, sentences and dates pass. A value that stays out of evaluated text may hold
 anything: ``n=$((n + 1)); echo "$n: {value}"`` takes any text, and so do ``bash -c 'echo "$1"' _ {value}`` and a
 function ``run() { "$@"; }`` that is called with ``run git commit -m {value}``. The error names the key and the
-reason. To pass such a value anyway, put it in ``env`` and check it in the command.
+reason. A command that tests the value itself can take it from the ``env`` of the stage, as described above.
 
 Some forms the task does not read, such as a coprocess, ``select``, ``alias``, ``mapfile -C`` or ``${ cmd; }``, or a
 backslash and a line end in the middle of an operator. Behind a word or a blank they are fine. The task
 also stops where shells read a text in different ways, for example at ``((`` in a command for ``dash``. Such a
-command takes values of letters, digits, blanks and harmless punctuation only, and the error says what the task
-could not follow. The same is true of a command whose texts hold each other without an end. The task does not read a
-script file either: ``bash deploy.sh {value}`` takes any text, and the script has to be careful with it. A script that
-the command itself writes and then runs is read. The task counts every text of the command as a part of such a script,
-so give it its values through ``env``.
+command takes values of letters, digits, blanks and harmless punctuation only, and no blanks if it also cuts texts or
+writes signs such as ``\x24``. The error says what the task could not follow. The same is true of a command whose
+texts hold each other without an end. The task does not read a script file either: ``bash deploy.sh {value}`` takes any
+text, and the script has to be careful with it. A script that the command itself writes and then runs is read. The task
+counts every text of the command as a part of such a script, so give it its values through ``env``.
 
 The task knows what usual programs such as ``wc``, ``tr`` or ``date`` print. It treats such a program as an unknown one
 if the command writes a file with that name, or puts a directory into ``PATH`` that it can write into, such as ``.``,
@@ -130,12 +197,13 @@ the usual options of these programs. With another option, or with a word that ca
 program counts as an unknown one.
 
 A program such as ``awk`` or ``python3`` can start a shell itself. If a text for such a program names a shell and holds
-code that evaluates, as in ``awk 'BEGIN{system("bash -c \"let x\"")}'``, each exported variable that the text names
-counts as evaluated. If a part of such a text is not known, all exported variables count. The same holds for programs
-that give a text to the shell in ``SHELL``, such as ``split --filter``, ``flock -c``, ``script -c`` or ``vim``, and for
-every program when the command itself sets ``SHELL`` to a shell other than ``sh`` and ``dash``, or copies or links a
-shell under another name. If the task cannot tell
-which word of ``flock``, ``script``, ``su``, ``watch`` or ``parallel`` is the code, it does not read the command.
+code that evaluates, as in ``awk 'BEGIN{system("bash -c \"let x\"")}'``, each variable that the text names counts as
+evaluated, because it can be an exported one. The task does not ask whether that program really starts the shell. If a part of such a text is not
+known, all exported variables count. They also count when the text lets a shell run a file that the command has written
+from parts, or hands a variable with such a text to a shell. The same holds for programs that give a text to the shell in
+``SHELL``, such as ``split --filter``, ``flock -c``, ``script -c`` or ``vim``, and for every program when the command itself
+sets ``SHELL`` to a shell other than ``sh`` and ``dash``, or visibly copies or links a shell under another name. If the
+task cannot tell which word of ``flock``, ``script``, ``su``, ``watch`` or ``parallel`` is the code, it does not read the command.
 
 If a variable in ``env`` holds a ``$`` or a backquote, the task also refuses a value that can name this variable in an
 evaluated text. In a command that it does not read, it then takes only values without letters and digits.
@@ -144,6 +212,9 @@ These rules describe ``bash``, ``dash`` and the other shells that follow ``sh``.
 shell the task does not know, a value with a command substitution is refused in every command. A program that
 does not read quotes as ``sh`` does, for example ``fish`` or ``python3``, takes values of letters, digits and a
 few harmless characters only.
+
+What stays your responsibility
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. warning::
 

@@ -346,6 +346,7 @@ class Flow(Codes):
         self.said = either(self.said, held)
         self.remember(word)
         if exported:
+            self.mark(f"exported {name}")
             self.grow(self.pieces, "exported", held)
         self.assign(name, held, self.spell(word) if index is None else frozenset({ANY}), more=more)
 

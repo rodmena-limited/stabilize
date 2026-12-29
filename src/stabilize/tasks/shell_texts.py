@@ -19,6 +19,7 @@ from stabilize.tasks.shell_held import (
     NOTHING,
     OPEN,
     Held,
+    cut,
     decoded,
     edited,
     either,
@@ -66,6 +67,7 @@ PROMPTS = ("PS0", "PS1", "PS2", "PS4", "BASH_ENV", "ENV", "MAILPATH", "PROMPT_CO
 _ENDS_IN_NAME = re.compile(r"[A-Za-z_]\w*\Z")
 _STARTS_IN_NAME = re.compile(r"\w")
 _KEEPS_DIGITS = re.compile(r"\[[!^](?:0-9|\[:digit:\])[.,-]?\]")
+_TAKES_ONE_SIGN = re.compile(r"[\s\S]|\\[\s\S]|\[[\s,.'\"]+\]")
 OWN_PROCESS = re.compile(r"/proc/(?:self|thread-self|[^a-z]|\Z)|/dev/fd")
 OWN_FILES = re.compile(r"/proc/|/dev/(?:fd|std)")
 _INPUT = frozenset(("/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"))
@@ -121,17 +123,19 @@ class Texts(Spelled):
             return either(held, self.pieces.get("own name", NOTHING), OPEN)
         calls = self.calls.get(self.function, [])
         if name in "@*" or self.shifts() or any(one.splits for call in calls for one in call):
-            return edited(held) if name in "@*" else held
+            return repeated(edited(held)) if name in "@*" else held
         return either(*(call[int(name) - 1].held for call in calls if int(name) <= len(call)))
 
     def expose(self, held: Held) -> None:
         """The shell evaluates a text that holds *held*, and with it each variable that the text names."""
         seen: set[str] = set()
-        waiting = [held]
+        waiting, named = [held], [held]
         while waiting:
             one = waiting.pop()
             if one.keys:
-                self.exposed.append(one)
+                self.exposed.append(one._replace(signs=ANY_SIGN) if one.built and one in named else one)
+            one = one._replace(signs=ANY_SIGN) if one.joined else one
+            named += [self.variable(name) for name in one.names if one in named and name in self.variables]
             names: Iterable[str] = one.names
             if one.loose or one is not held:
                 names = [*names, *(name for name in self.variables if goes_on(name, one.names))]
@@ -439,13 +443,16 @@ class Texts(Spelled):
                 and _KEEPS_DIGITS.fullmatch(constant(part.word) or "")
             ):
                 return NOTHING
-            if self.is_without(held, constant(part.word)):
+            pattern = constant(part.word)
+            if self.is_without(held, pattern):
                 return held
-            return edited(together(held, self.held(part.other)))
+            result = edited(together(cut(held), self.held(part.other)))
+            is_long = held.cut or (operator == "//" and not _TAKES_ONE_SIGN.fullmatch(pattern or ""))
+            return result._replace(joined=result.joined or (held.open and is_long))
         if operator:
             return edited(held)
         is_list = part.key is not None and constant(part.key) in ("@", "*")
-        return edited(held) if is_list else held
+        return repeated(edited(held)) if is_list else held
 
     def is_without(self, held: Held, sign: str | None) -> bool:
         """Whether a text that holds *held* does not have the character *sign* in it."""

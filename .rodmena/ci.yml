@@ -21,7 +21,7 @@ jobs:
     needs: [lint]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.14
     services: [postgres]
-    timeout_minutes: 40
+    timeout_minutes: 60
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
@@ -93,7 +93,7 @@ jobs:
     needs: [lint]
     image: containers.rodmena.co.uk/rodmena/ci-python:3.12
     services: [postgres]
-    timeout_minutes: 40
+    timeout_minutes: 60
     steps:
       - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
         run: |
@@ -107,6 +107,46 @@ jobs:
         run: uv venv -p 3.11 .venv311 && .venv311/bin/python -c "import sys; print(sys.version); sys.exit(0 if sys.version_info[:2] == (3, 11) else 1)" && uv pip install -p .venv311/bin/python -e '.[dev,observability,cli]'
       - name: Unit and golden tests
         run: PATH="$PWD/.venv311/bin:$PATH" STABILIZE_TEST_DSN="$DATABASE_URL" .venv311/bin/python -m pytest tests golden_standard_tests -q -n 3 -p no:cacheprovider -rfE
+
+  py312:
+    name: "Tests on Python 3.12"
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.12
+    services: [postgres]
+    timeout_minutes: 60
+    steps:
+      - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
+        run: |
+          set -eu
+          psql "$DATABASE_URL" -c "ALTER SYSTEM SET cluster_name = 'stabilize-gate-ci'"
+          data_dir="$(psql "$DATABASE_URL" -Atc 'SHOW data_directory')"
+          major="$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num' | cut -c1-2)"
+          su postgres -c "/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -l /tmp/pg-restart.log -w restart"
+          test "$(psql "$DATABASE_URL" -Atc 'SHOW cluster_name')" = stabilize-gate-ci
+      - name: Install on a managed CPython 3.12
+        run: uv venv -p 3.12 .venv312 && .venv312/bin/python -c "import sys; print(sys.version); sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)" && uv pip install -p .venv312/bin/python -e '.[dev,observability,cli]'
+      - name: Unit and golden tests
+        run: PATH="$PWD/.venv312/bin:$PATH" STABILIZE_TEST_DSN="$DATABASE_URL" .venv312/bin/python -m pytest tests golden_standard_tests -q -n 3 -p no:cacheprovider -rfE
+
+  py313:
+    name: "Tests on Python 3.13"
+    needs: [lint]
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.12
+    services: [postgres]
+    timeout_minutes: 60
+    steps:
+      - name: Name the postgres service cluster stabilize-gate-ci, which the test fixtures' guard requires
+        run: |
+          set -eu
+          psql "$DATABASE_URL" -c "ALTER SYSTEM SET cluster_name = 'stabilize-gate-ci'"
+          data_dir="$(psql "$DATABASE_URL" -Atc 'SHOW data_directory')"
+          major="$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num' | cut -c1-2)"
+          su postgres -c "/usr/lib/postgresql/$major/bin/pg_ctl -D $data_dir -l /tmp/pg-restart.log -w restart"
+          test "$(psql "$DATABASE_URL" -Atc 'SHOW cluster_name')" = stabilize-gate-ci
+      - name: Install on a managed CPython 3.13
+        run: uv venv -p 3.13 .venv313 && .venv313/bin/python -c "import sys; print(sys.version); sys.exit(0 if sys.version_info[:2] == (3, 13) else 1)" && uv pip install -p .venv313/bin/python -e '.[dev,observability,cli]'
+      - name: Unit and golden tests
+        run: PATH="$PWD/.venv313/bin:$PATH" STABILIZE_TEST_DSN="$DATABASE_URL" .venv313/bin/python -m pytest tests golden_standard_tests -q -n 3 -p no:cacheprovider -rfE
 
   baseline:
     name: "Published 0.41.0 from PyPI: existing suite and probes"

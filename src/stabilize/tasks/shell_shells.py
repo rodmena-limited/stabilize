@@ -7,6 +7,7 @@ import itertools
 import re
 from typing import TYPE_CHECKING
 
+from stabilize.tasks.shell_called import called, names_as_code
 from stabilize.tasks.shell_escapes import decoded_once
 from stabilize.tasks.shell_fields import Fields
 from stabilize.tasks.shell_held import ALL_NAMES, NOTHING, OPEN, Held, edited, either, is_value, of_text
@@ -18,7 +19,7 @@ from stabilize.tasks.shell_spelled import INTEGERS
 from stabilize.tasks.shell_texts import OWN_PROCESS
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Collection, Iterable, Sequence
 
 SHELL = re.compile(r"(?:r?ba|da|a|z|k|mk|pdk|ok|lk|ya|po|hu|fi|c|tc)?sh[-.\d]*")
 _BASH = re.compile(r"(?:(?:r?ba|da|a)?sh)[-.\d]*")
@@ -33,6 +34,13 @@ _QUOTED = re.compile(r"\\\n|['\"\\]")
 _NAMES_SHELL = re.compile(r"(?<![\w.-])(?:r?ba|da|a|z|k|mk)?sh(?![\w.-])")
 _LIST = re.compile(r"(?<!\$)\[(?=[\"']?[\w./\]-])")
 _STARTS_SHELL = re.compile(r"(?i:Command[= ])|system|popen|getline|\bshell|\bexec|\bqx|`")
+_FOREIGN = re.compile(r"\$?ENV\s*(?:\{\s*[\"']?\w+[\"']?\s*\}|\[[^\]\n]*\])|process\.env\.\w+|\blet\s+\w+\s*=\s")
+_COMPARES = r"\s-(?:eq|ne|lt|le|gt|ge)\s"
+_EVALUATES_MORE = re.compile(
+    r"\(\((?:(?!\)\)).)*[$`]|\$\[[^\]]*[$`]|(?<![\w-])(?:let\s[^;\n]*[$`]|(?:read|mapfile|readarray)\s)"
+    rf"|\[\[(?:(?!\]\]).)*(?:[$`](?:(?!\]\]).)*{_COMPARES}|{_COMPARES}(?:(?!\]\]).)*[$`])",
+    re.DOTALL,
+)
 _COUNTS = re.compile(r"\$\(\(|\$\[|\[\[|@P|(?<![\w-])(?:let|declare|typeset)(?![\w-])")
 _ELEMENT = re.compile(r"\]\+?=")
 _CAN_NAME_ANYTHING = re.compile(r"[$`{*?]")
@@ -47,6 +55,7 @@ _USES_SHELL = frozenset((
 ))  # fmt: skip
 CODE_OPTION = frozenset(("su", "flock", "script", "runuser"))
 CODE_WORDS = frozenset(("watch", "parallel"))
+_MAKEFILES = ("Makefile", "makefile", "GNUmakefile")
 CODE_INPUT = frozenset(("at", "batch"))
 
 
@@ -69,6 +78,12 @@ def starts_in_shell(text: str) -> bool:
     return _ONE_WORD.fullmatch(text) is None and evaluates(_LIST.sub("", text))
 
 
+def names_evaluated(text: str) -> frozenset[str]:
+    """The names in *text*, if it evaluates a text when some program gives it to a shell."""
+    own = _FOREIGN.sub(" ", text)
+    return of_text(own).names if starts_in_shell(own) else NOTHING.names
+
+
 def code_places(name: str, words: Sequence[str | None], found: Options) -> list[int]:
     """The numbers of the words that ``su``, ``flock`` or ``script`` gives to a shell as code."""
     others = [at for at in found.others if words[at] != "-"]
@@ -86,6 +101,9 @@ def code_places(name: str, words: Sequence[str | None], found: Options) -> list[
 
 
 class Shells(Fields):
+    def program(self, name: str, arguments: Sequence[Argument], given: Held) -> Held:
+        raise NotImplementedError
+
     def call(self, arguments: tuple[Argument, ...], given: Held) -> tuple[Held, Held]:
         raise NotImplementedError
 
@@ -118,8 +136,13 @@ class Shells(Fields):
         if not found.known:
             raise UnreadableError("an option that is not known")
         if name in CODE_OPTION:
-            for at in code_places(name, words, found):
+            places = code_places(name, words, found)
+            for at in places:
                 self.in_shell("", (), given, functools.partial(self.code, arguments[at : at + 1], apart=True))
+            if name == "flock" and not places and len(found.others) > 1:
+                at = found.others[1]
+                for text in sorted(arguments[at].texts):
+                    self.program(text, arguments[at + 1 :], given)
         else:
             code = arguments[found.others[0] :] if found.others else ()
             if name == "parallel":
@@ -183,10 +206,10 @@ class Shells(Fields):
             return self.in_shell(str(sorted(rest[0].texts)), rest[1:], given, lambda: self.run_file(rest[:1]))
         return self.in_shell("input", rest, given, lambda: self.run_texts(given))
 
-    def expose_elsewhere(self, name: str, arguments: Sequence[Argument], own: Held) -> None:
+    def expose_elsewhere(self, name: str, arguments: Sequence[Argument], own: Held, given: Held) -> None:
         """Code for a shell in a word, or in a text that the command writes, which an unknown program can start.
 
-        *own* is what the program gets. It finds the exported variables that the code names.
+        *own* is what the program gets, and *given* its input. It finds the exported variables that the code names.
         """
         shells = [f"SHELL={text}" for text in self.spelled.get("SHELL", ())]
         shells += (texts := [text for one in arguments for text in one.texts])
@@ -213,15 +236,49 @@ class Shells(Fields):
         for seen in itertools.islice(self.seen, self.searched, None):
             for form in (seen, *decoded_once(seen)):
                 text = MARK.sub(self.shown_mark, form)
+                if ANY not in text:
+                    self.names_elsewhere |= names_evaluated(text)
+                    if starts_in_shell(text) and _EVALUATES_MORE.search(text):
+                        self.mark("evaluates more")
                 if starts_evaluation(text) or ("uses a shell" in self.marks and starts_in_shell(text)):
                     self.names_elsewhere |= ALL_NAMES if ANY in text else of_text(text).names
         self.searched = len(self.seen)
+        if "evaluates more" in self.marks:
+            self.expose(own)
+        self.names_elsewhere |= names_as_code(either(*self.code_elsewhere(base, texts, given, uses=uses)))
         names = self.names_elsewhere
         if "all exported" not in self.marks:
             exported = frozenset(mark.removeprefix("exported ") for mark in self.marks if mark.startswith("exported "))
             names = exported if not names.isdisjoint(ALL_NAMES) else names & exported
         if names:
             self.expose(Held(names=names))
+
+    def code_elsewhere(self, base: str, texts: Sequence[str], given: Held, *, uses: bool) -> list[Held]:
+        """What a shell of another program can read as code: files, variables, or the input *given* to the program."""
+        found = [NOTHING]
+        self.name_shell += filter(_NAMES_SHELL.search, itertools.islice(self.seen, self.looked, None))
+        self.looked = len(self.seen)
+        texts_seen = [MARK.sub(self.shown_mark, seen) for seen in (self.seen if uses else self.name_shell)]
+        own = " ".join(texts)
+        for text in (own, *texts_seen) if uses or _NAMES_SHELL.search(own) else texts_seen:
+            files, names, reads = called(text)
+            found += [self.variable(name) for name in names]
+            found += self.code_in(files)
+            found += [given] if reads and not (given.open and given.keys) else []
+        if base in ("make", "gmake"):
+            found += self.code_in((*_MAKEFILES, *texts))
+        return [*found, given] if base == "script" else found
+
+    def written(self, files: Iterable[str] = (ANY,)) -> list[Held]:
+        """What the command itself has written into *files*, without what a program that is not known can keep."""
+        named = [(one, held) for (one, _), held in self.stores.items() if one != ANY and one[:1] != "\0"]
+        return [held for one, held in named if any(can_be_file(file, one) for file in files)]
+
+    def code_in(self, files: Collection[str]) -> list[Held]:
+        """What one of *files* holds. A program that got a text of the command can have made the file from it."""
+        if not self.can_be_written(files, runs=True):
+            return []
+        return self.written(files) or [Held(made=True)]
 
     def can_be_shell(self, name: str) -> bool:
         """Whether *name* can be a file that the command has copied from a shell."""
@@ -264,8 +321,8 @@ class Shells(Fields):
             return OPEN
         if code.made or any(evaluates(text) for text in self.seen):
             self.expose(code)
-        if code.made:
-            self.expose(Held(names=ALL_NAMES))
+        if names := names_as_code(code):
+            self.expose(either(code, Held(names=names)))
         if not is_value(code):
             self.grow(self.pieces, "loaded", code)
         if code.open and not code.keys and code != OPEN:

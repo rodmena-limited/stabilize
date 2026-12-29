@@ -127,9 +127,9 @@ class Printing(Programs):
             "sbd%"
         ):
             held = edited(held)
-        if not {"q", "Q"}.isdisjoint(kinds) and held.keys:
+        if not {"q", "Q"}.isdisjoint(kinds):
             held = held._replace(signs=ANY_SIGN)
         if not _KNOWN_KINDS.issuperset(kinds):
             held = either(held, OPEN)
         names = ALL_NAMES if held.names and around.names else held.names | around.names
-        return either(held, around)._replace(names=names)
+        return together(held, around)._replace(names=names)

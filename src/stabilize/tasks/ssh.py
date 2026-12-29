@@ -1,6 +1,6 @@
 """SSHTask for executing commands on remote hosts via SSH.
 
-This module provides a production-ready SSHTask with:
+This module provides SSHTask with:
 - SSH command execution via subprocess
 - Key-based and password-less authentication
 - Connection timeout handling

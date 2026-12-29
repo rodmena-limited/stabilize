@@ -107,6 +107,8 @@ class Spelled:
         self.round = 0
         self.seen: dict[str, None] = {}
         self.searched = 0
+        self.looked = 0
+        self.name_shell: list[str] = []
         self.names_elsewhere: frozenset[str] = frozenset()
         self.running = False
         self.level = 0
@@ -194,7 +196,7 @@ class Spelled:
         if name in SHOWS_ALL or name in ("_", "-") or name in self.lists:
             return frozenset({ANY})
         texts = set(self.spelled.get(name, ()))
-        if self.anytime or name not in self.certain:
+        if self.anytime or name not in self.certain or not texts:
             texts.add(self.environment.get(name, PATH if name == "PATH" else ""))
         if "loaded" in self.marks and name not in self.environment:
             texts.add(LOADED)

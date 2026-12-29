@@ -9,13 +9,16 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from stabilize.tasks.shell_called import names_as_code
 from stabilize.tasks.shell_held import (
     ALL_NAMES,
     ANY_SIGN,
+    EVERY,
     HIDES,
     NOTHING,
     OPEN,
     Held,
+    cut,
     decoded,
     edited,
     either,
@@ -28,6 +31,7 @@ from stabilize.tasks.shell_outputs import (
     CODES,
     inserted,
     is_simple_sed,
+    joins_parts,
     keeps_names,
     own_names,
     prints_digits,
@@ -240,7 +244,9 @@ class Programs(Starters):
             found = options(name, self.shown(arguments))
             return self.edit(name, arguments, words, given, found)
         if name in _COPIES:
-            self.copy(arguments)
+            self.copy(arguments, given)
+        if name == "split":
+            self.mark(*(f"file {text}{ANY}" for one in arguments[-1:] for text in one.texts))
         return self.unknown(name, arguments, words, given)
 
     def sources(
@@ -293,7 +299,7 @@ class Programs(Starters):
         if name == "cat" and letters - set("nbsu"):
             return edited(held)._replace(signs=ANY_SIGN, open=True, names=ALL_NAMES)
         if name == "cut" and not prints_field(name, self.shown(arguments)):
-            return edited(held)
+            return self.in_parts(name, arguments, edited(held))
         cuts = (
             (name == "cut" and not keeps_names(self.shown(arguments)))
             or (is_grep and "o" in letters)
@@ -303,7 +309,7 @@ class Programs(Starters):
             held = held._replace(names=ALL_NAMES if held.names or held.open else held.names)
         if name in ("nl", "column") or (not found.certain and name not in _ONE_LINE and not is_grep):
             held = either(edited(held), inserted(name, words))
-        return held
+        return self.in_parts(name, arguments, cut(held)) if cuts or is_grep or name in ("head", "tail") else held
 
     def edit(
         self, name: str, arguments: Sequence[Argument], words: list[str | None], given: Held, found: Options
@@ -337,7 +343,7 @@ class Programs(Starters):
         if name in ("rev", "wc", "comm"):
             own = NOTHING
         if prints_field(name, self.shown(arguments)):
-            return held
+            return cut(held)
         code = "\n".join(text or "$ENV" for text in codes)
         if (name in ("sed", "gsed") and not is_simple_sed(code)) or (
             _REACHES_MORE.search(code) or ("awk" in name and "@" in code)
@@ -356,9 +362,15 @@ class Programs(Starters):
             hidden=text.hidden or own.hidden,
             made=text.made or bool(own.names),
         )
+        result = self.in_parts(name, arguments, result, of_part=held.cut)
         if name in ("sed", "gsed") and "i" in found.letters:
             self.write(result, arguments)
         return result
+
+    def in_parts(self, name: str, arguments: Sequence[Argument], held: Held, *, of_part: bool = False) -> Held:
+        """*held* when a program can put parts of its input beside each other."""
+        joins = held.open and joins_parts(name, self.shown(arguments), of_part=of_part)
+        return held._replace(cut=True, joined=True) if joins else held
 
     def unknown(self, name: str, arguments: Sequence[Argument], words: list[str | None], given: Held) -> Held:
         """A program that can read every file, keep what it gets, and print any part of it."""
@@ -367,15 +379,18 @@ class Programs(Starters):
         held = together(own, self.stored(), exported)
         if any(COPIES_SHELL.search(text) for one in arguments for text in one.texts):
             self.mark("copies a shell")
-        self.expose_elsewhere(name, arguments, either(own, self.stored()))
+        self.copy_shell(arguments)
+        self.expose_elsewhere(name, arguments, either(own, self.stored()), given)
         if own.keys or exported.keys:
             self.store(edited(together(own, exported)))
         self.mark("moves")
         self.name_file(Held(names=own.names))
         extra = self.inserted(name, arguments)
-        if CODES.fullmatch(name) and self.stores:
+        words_held = [] if name in _COPIES else [one.held for one in arguments]
+        code = names_as_code(either(*words_held, *self.written(), NOTHING if given.open and given.keys else given))
+        if (CODES.fullmatch(name) and self.written()) or not code.isdisjoint((EVERY, *self.variables)):
             texts = [one for word in words for one in re.findall(r"[\w./-]+", word or "")]
-            self.mark(*(f"file {text}" for text in texts))
+            self.mark(*(f"file {file}" for text in texts for file in {text, text.rpartition(".")[0] or text}))
         texts = [text for one in arguments for text in one.texts]
         self.mark(*(f"made {listed}" for text in texts for listed in _NAMES_LISTED.findall(text)))
         places = [match[1] for text in texts if is_known(text) and (match := _PLACE.match(text))]
@@ -383,13 +398,15 @@ class Programs(Starters):
         names = ALL_NAMES if given.names else held.names | extra.names | self.file_names().names | {"_"}
         made = bool(given.names) or CODES.fullmatch(name) is not None
         made = made or any(word and " " in word and evaluates(word) for word in words)
+        joined = joins_parts(name, self.shown(arguments), of_part=False) and name not in SYNTAX
+        is_cut = own.open or joined or name == "dd"
         if not held.keys:
-            return Held(signs=extra.signs, open=True, names=names, made=made)
+            return Held(signs=extra.signs, open=True, names=names, made=made, cut=is_cut, joined=joined)
         hidden = held.hidden or extra.hidden
         if CODES.fullmatch(name) and not hidden:
             hidden = HIDES.search("\n".join([*self.seen, *given.names])) is not None
         return decoded(edited(held), web=True)._replace(
-            signs=extra.signs, open=True, names=names, hidden=hidden, made=made or held.made
+            signs=extra.signs, open=True, names=names, hidden=hidden, made=made or own.made, cut=is_cut, joined=joined
         )
 
     @staticmethod
@@ -399,15 +416,35 @@ class Programs(Starters):
         own = either(inserted(name, [one.text for one in arguments]), Held(signs=unknown.signs, names=unknown.names))
         return own._replace(signs=ANY_SIGN, open=True, names=ALL_NAMES) if "\\" in unknown.signs else own
 
-    def copy(self, arguments: Sequence[Argument]) -> None:
-        """A program that writes a file from another. Each name can be that of a file with a text of the command."""
+    def copy_shell(self, arguments: Sequence[Argument]) -> None:
+        """A program that is not known can copy the shell in one of its words into a file that another word names."""
+        for at, one in enumerate(arguments):
+            behind = [text for other in arguments[at + 1 :] for text in other.texts]
+            if not any("/" in text and self.is_shell(text) for text in one.texts) or not behind or behind[0][:1] == "-":
+                continue
+            others = [text for other in (*arguments[:at], *arguments[at + 1 :]) for text in other.texts]
+            self.mark(*(f"can be a shell {text}" for text in others if is_known(text) and text[:1] != "-"))
+            if not all(map(is_known, behind)):
+                self.mark("copies a shell")
+
+    def is_shell(self, file: str) -> bool:
+        """Whether *file* is a shell, or can be a copy of one."""
+        last = file.rpartition("/")[2]
+        return SHELL.fullmatch(last) is not None or OWN_PROGRAM.fullmatch(file) is not None or self.can_be_shell(file)
+
+    def copy(self, arguments: Sequence[Argument], given: Held = NOTHING) -> None:
+        """A program that writes a file from another or from *given*. A name can be one with a text of the command."""
         texts = [text.rpartition("=")[2] for one in arguments for text in one.texts if not text.startswith("-")]
         self.mark("copies", *(f"made {text}" for text in texts))
+        known = [text for text in texts if is_known(text)]
         if any(SHELL.fullmatch(text.rpartition("/")[2]) or OWN_PROGRAM.fullmatch(text) for text in texts):
             self.mark("copies a shell")
-        elif not all(map(is_known, texts)):
-            self.mark(*(f"can be a shell {text}" for text in texts if is_known(text)))
-        if self.stores and any(self.can_be_written(one.texts, runs=True) for one in arguments):
+        elif len(known) < len(texts) or any(map(self.can_be_shell, known)):
+            self.mark(*(f"can be a shell {text}" for text in known))
+            if not known or (len(known) < len(texts) and any(map(self.can_be_shell, known[:-1]))):
+                self.mark("copies a shell")
+        is_own = bool(self.stores) and any(self.can_be_written(one.texts, runs=True) for one in arguments)
+        if is_own or names_as_code(given):
             self.mark(*(f"file {text}" for text in texts))
 
     def write(self, held: Held, arguments: Sequence[Argument]) -> None:

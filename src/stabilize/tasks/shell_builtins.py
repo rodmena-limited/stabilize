@@ -9,6 +9,7 @@ from stabilize.tasks.shell_held import (
     NOTHING,
     OPEN,
     Held,
+    cut,
     edited,
     either,
     of_text,
@@ -174,7 +175,7 @@ class Builtins(Printing):
 
     def read_variables(self, arguments: Sequence[Argument], given: Held) -> Held:
         options, at = builtin_options(arguments, "ersE", "adinNptu")
-        held = edited(either(given, self.descriptor()) if "u" in options else given)
+        held = cut(edited(either(given, self.descriptor()) if "u" in options else given))
         names = list(arguments[at:])
         if options.get("a") is not None:
             names.append(options["a"] or arguments[-1])
@@ -191,7 +192,7 @@ class Builtins(Printing):
         options, at = builtin_options(arguments, "t", "dnOsuCc")
         if "C" in options:
             raise UnreadableError("code for each line")
-        held = edited(either(given, self.descriptor()) if "u" in options else given)
+        held = cut(edited(either(given, self.descriptor()) if "u" in options else given))
         for name in self.expose_name(arguments[at], held) if at < len(arguments) else ["MAPFILE"]:
             self.mark(f"list {name}")
             self.assign(name, held, frozenset({ANY}))

@@ -524,3 +524,17 @@ a[$(touch MARK)]	find . -name '*.txt' -exec sed -i 's/a/b/' {} +; echo {v}
 a[$(touch MARK)]	find . -name '*.txt' -print0 | xargs -0 grep -l {v}
 a[$(touch MARK)]	find . -name '*.txt' | while read -r f; do echo "$f" {v}; done
 a[$(touch MARK)]	fd -e txt -x gzip {}; echo {v}
+a[$(touch MARK)]	export MSG={v}; make test SHELL=/bin/bash
+a[$(touch MARK)]	export MSG={v}; python3 -c 'import os; print(os.environ["MSG"])'
+a[$(touch MARK)]	export MSG={v}; perl -e 'print $ENV{MSG}'
+a[$(touch MARK)]	url+=/api; curl -s "$url" -d {v}
+a[$(touch MARK)]	opts+=" -l"; ls $opts {v}
+a[$(touch MARK)]	PATH+=:/opt/bin; git commit -m {v}
+a[$(touch MARK)]	files+=(a b); tar -cf {v} "${files[@]}"
+a[$(touch MARK)]	TITLE={v} python3 report.py
+a[$(touch MARK)]	NAME={v} ./deploy.sh
+a[$(touch MARK)]	line=$(head -n 1 notes.txt); echo "${line%%:*}: {v}"
+a[$(touch MARK)]	cp "$SRC" "$DST" && echo {v}
+a[$(touch MARK)]	e=-name; find . "$e" {v}
+a[$(touch MARK)]	flock deploy.lock ./deploy.sh {v}
+a[$(touch MARK)]	flock -n deploy.lock make install NAME={v}

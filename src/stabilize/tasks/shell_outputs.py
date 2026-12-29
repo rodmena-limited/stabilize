@@ -68,6 +68,11 @@ _KEEPS_ASCII = re.compile(
     r"(?:utf-?8|latin-?\d|iso-?8859\S*|(?:cp|windows-?)125\d|(?:us-)?ascii)(?://\w+)*", re.IGNORECASE
 )
 _JOINS = re.compile(r"[+%*]|join|format|replace|sub\b|\[::|\bf[\"']|concat|\$\w|\\")
+_BUILDS = re.compile(r"\|\||concat|substr|\bchar\(")
+_AWK_JOINS = re.compile(
+    r"printf|getline|substr|sub\(|\b(?:for|while|do|[OF]FS|[OR]?RS)\b|print[^;}\n]*(?:[\"',]|\$[^;}\n]*\$|\w\()"
+)
+_LEAVES_TEXT = re.compile(r"(?:\\[nrt]|[\s\"',.%]|\[:(?:space|blank|cntrl):\])+|\w")
 _SAFE_SET = re.compile(r"(?:a-z|A-Z|0-9|\[:(?:lower|upper|digit|alpha|alnum|space|blank):\]|\\[nrt]|[^\\\[-])*-?")
 
 
@@ -260,6 +265,34 @@ def _of_sed(words: Words) -> Held:
     if not all(_SED_SIMPLE.fullmatch(text) for text in texts):
         return _of_new_texts(texts, _SED_CODES)
     return _of_new_texts([match["new"] for text in texts for match in _SUBSTITUTES.finditer(text)], _SED_CODES)
+
+
+def joins_parts(name: str, words: Words, *, of_part: bool) -> bool:
+    """Whether the program *name* can put parts of its input beside each other, or beside texts of its own.
+
+    With *of_part* its input is a part of a text already, and the lines of it can be more parts.
+    """
+    found = options(name, words)
+    texts = [words[at] for at in found.others]
+    if name == "tr":
+        return of_part or len(texts) != 1 or not _matches(_LEAVES_TEXT, texts[0]) or "c" in found.letters.lower()
+    if name == "cut":
+        return "O" in found.letters or any(text is None or "," in text for text in found.texts("cbf"))
+    if name.endswith("grep"):
+        return "o" in found.letters
+    if name in ("sed", "gsed"):
+        programs = [program or "" for program in _programs(found, words)]
+        news = [match["new"] for program in programs for match in _SUBSTITUTES.finditer(program)]
+        is_joined = any(len(re.findall(r"\\\d|(?<!\\)&", new)) > 1 or re.search(r"[A-Za-z_<]", new) for new in news)
+        is_long = any(not is_simple_sed(program) or re.search(r"[GHx]|/g", program) for program in programs)
+        return is_joined or is_long or not programs or None in _programs(found, words)
+    if name in ("awk", "gawk", "mawk", "nawk"):
+        return any(text is None or _AWK_JOINS.search(text) for text in texts[:1]) or "f" in found.letters
+    if name in ("jq", "yq", "mlr") or CODES.fullmatch(name):
+        return any(word is None or (_JOINS.search(word) and _STRINGS.search(word)) for word in words)
+    if name in ("paste", "join", "fmt", "column"):
+        return True
+    return any(_BUILDS.search(word or "") for word in words)
 
 
 def is_simple_sed(program: str) -> bool:

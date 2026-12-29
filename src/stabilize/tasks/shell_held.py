@@ -39,6 +39,10 @@ _PERCENT = re.compile(r"%([0-9A-Fa-f]{2})")
 _PLAIN = re.compile(r"[\w\s.,:;+*/=!|^~?@#%'\"-]*")
 _WORD = re.compile(r"[\w@%+=:,./-]*")
 _WRITES = re.compile(r"\\(?!\n)|'[^']*[$`][^']*'|\$['\"\s]|\$\Z|@[A-Za-z]\}|%b")
+_CUTS = re.compile(
+    r"\$\{[^}\s]*(?::(?![-=?+])|[%#/])|=~|(?<![\w-])(?:cut|g?sed|[gmn]?awk|tr|head|tail|dd|fold|expr|[ef]?grep|read|mapfile"
+    r"|readarray|perl|python[\d.]*|ruby|node|php|jq|od|xxd|split)(?![\w-])"
+)
 
 
 class Held(NamedTuple):
@@ -49,7 +53,9 @@ class Held(NamedTuple):
     characters that come from the command, *names* the names in its texts, or ``EVERY`` for names that it puts
     together, and *open* stands for a text from elsewhere. *hidden* says that a value was read as another writing, such
     as ``base64`` or the numbers of characters, so that the text can be any text. *made* says that a program changed a
-    text of the command, which is not known then, and *loose* that a number can stand behind a name.
+    text of the command, which is not known then, and *loose* that a number can stand behind a name. *cut* says that
+    it is a part of a text from elsewhere, and *joined* that such a part stands beside another text. *built* says that
+    the other text is a value.
     """
 
     keys: frozenset[str] = frozenset()
@@ -61,6 +67,9 @@ class Held(NamedTuple):
     hidden: bool = False
     made: bool = False
     loose: bool = False
+    cut: bool = False
+    joined: bool = False
+    built: bool = False
 
 
 NOTHING = Held()
@@ -97,24 +106,43 @@ def either(*held: Held) -> Held:
         any(one.hidden for one in found),
         any(one.made for one in found),
         any(one.loose for one in found),
+        any(one.cut for one in found),
+        any(one.joined for one in found),
+        any(one.built for one in found),
     )
 
 
 def together(*held: Held) -> Held:
     """What a text holds that is made of several texts."""
     result = either(*held)
+    if result.cut:
+        is_joined = result.joined or sum(one.open for one in held) > 1 or any(map(_is_own, held))
+        is_built = any(one.cut and not one.keys for one in held) and any(one.keys and not one.open for one in held)
+        result = result._replace(joined=is_joined, built=result.built or is_built)
     return result._replace(edited=True) if sum(bool(one.keys) for one in held) > 1 else result
+
+
+def _is_own(held: Held) -> bool:
+    """Whether a text from the command or a value can give a part of a text from elsewhere the rest of a command."""
+    return not held.open and bool(held.names or held.keys or "<" in held.signs)
+
+
+def cut(held: Held) -> Held:
+    """*held* when a command takes one part out of it."""
+    return held._replace(cut=True) if held.open and not held.cut else held
 
 
 def repeated(held: Held) -> Held:
     """Several texts behind each other that each hold *held*. Two names can become one."""
-    return held._replace(edited=bool(held.keys), names=ALL_NAMES if held.names else held.names)
+    names = held.names | ALL_NAMES if held.names else held.names
+    return held._replace(edited=bool(held.keys), names=names, joined=held.joined or held.cut)
 
 
 def edited(held: Held) -> Held:
     """*held* when a command takes parts out of it or puts parts together."""
     is_own = bool(held.names) or held.open
-    return held._replace(edited=bool(held.keys), names=ALL_NAMES if is_own else held.names, made=held.made or is_own)
+    names = ALL_NAMES if is_own else held.names
+    return held._replace(edited=bool(held.keys), names=names, made=held.made or is_own, cut=held.cut or held.open)
 
 
 def decoded(held: Held, *, web: bool = False) -> Held:
@@ -243,4 +271,4 @@ def is_plain(value: str, command: str, risky: frozenset[str] = frozenset()) -> b
         return True
     if _has_codes(value, frozenset()) or not _PLAIN.fullmatch(value):
         return False
-    return _WORD.fullmatch(value) is not None or _WRITES.search(command) is None
+    return _WORD.fullmatch(value) is not None or not (_WRITES.search(command) or _CUTS.search(command))
