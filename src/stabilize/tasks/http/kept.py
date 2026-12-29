@@ -216,9 +216,11 @@ def kept_session(
     allow_private: bool,
     is_blocked: Callable[[Any], bool],
     ssl_context: Any | None,
+    lists_host: Callable[[str], bool] | None = None,
+    private_hosts: tuple[str, ...] = (),
 ) -> tuple[KeptSession, list[HTTPHandler | HTTPSHandler]]:
     tls = tuple(context.get(name) for name in ("verify_ssl", "ca_cert", "client_cert", "client_key"))
-    session = KeptSession((current_tenant(), not allow_private, tls))
+    session = KeptSession((current_tenant(), not allow_private, private_hosts, tls))
     if allow_private:
         return session, session.handlers(http.client.HTTPConnection, http.client.HTTPSConnection, ssl_context)
-    return session, session.handlers(*guarded_connections(is_blocked), ssl_context)
+    return session, session.handlers(*guarded_connections(is_blocked, lists_host), ssl_context)

@@ -74,7 +74,8 @@ class WorkerPolicy:
             working directory of the worker, unless that is ``/``
         interpreters: Programs that ``PythonTask`` may run besides the interpreter of the worker, or ``*``
         private_hosts: Names (``*.internal`` matches), addresses and networks that ``SSHTask`` and a
-            ``base_url`` of a stage may reach although they are private, or ``*``
+            ``base_url`` of a stage may reach although they are private, or ``*``. ``HTTPTask`` uses the
+            hosts of a policy given to its constructor, and none from the environment
         docker_allow: Any of ``privileged``, ``capabilities``, ``host-network``, ``container-network``,
             ``security-opt``, ``gpus`` and ``remote-build``, or ``*``
         ssh_config: The configuration file for ``ssh``. Without one it reads none

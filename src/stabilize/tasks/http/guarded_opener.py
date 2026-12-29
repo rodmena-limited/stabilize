@@ -42,9 +42,16 @@ def _peer_address(sock: socket.socket | None) -> str | None:
     return None
 
 
-def _enforce(sock: socket.socket | None, host: str, is_blocked: Callable[[Any], bool]) -> None:
+def _enforce(
+    sock: socket.socket | None,
+    host: str,
+    is_blocked: Callable[[Any], bool],
+    lists_host: Callable[[str], bool] | None,
+) -> None:
     import ipaddress
 
+    if lists_host is not None and lists_host(host):
+        return
     address = _peer_address(sock)
     if address is None:
         raise BlockedPeerError(f"SSRF blocked: could not determine the peer address for {host!r}")
@@ -61,14 +68,18 @@ def _enforce(sock: socket.socket | None, host: str, is_blocked: Callable[[Any], 
 
 def guarded_connections(
     is_blocked: Callable[[Any], bool],
+    lists_host: Callable[[str], bool] | None = None,
 ) -> tuple[type[http.client.HTTPConnection], type[http.client.HTTPSConnection]]:
-    """Connection classes that refuse a peer address that is blocked, checked when the socket connects."""
+    """Connection classes that refuse a peer address that is blocked, checked when the socket connects.
+
+    A host that *lists_host* accepts by its name may have any address.
+    """
 
     class GuardedHTTPConnection(http.client.HTTPConnection):
         def connect(self) -> None:
             super().connect()
             try:
-                _enforce(self.sock, self.host, is_blocked)
+                _enforce(self.sock, self.host, is_blocked, lists_host)
             except BlockedPeerError:
                 self.close()
                 raise
@@ -77,7 +88,7 @@ def guarded_connections(
         def connect(self) -> None:
             super().connect()
             try:
-                _enforce(self.sock, self.host, is_blocked)
+                _enforce(self.sock, self.host, is_blocked, lists_host)
             except BlockedPeerError:
                 self.close()
                 raise
@@ -88,9 +99,10 @@ def guarded_connections(
 def build_guarded_handlers(
     is_blocked: Callable[[Any], bool],
     ssl_context: Any | None,
+    lists_host: Callable[[str], bool] | None = None,
 ) -> list[HTTPHandler | HTTPSHandler]:
     """Handlers that refuse a connection whose peer address is blocked."""
-    http_connection, https_connection = guarded_connections(is_blocked)
+    http_connection, https_connection = guarded_connections(is_blocked, lists_host)
 
     class GuardedHTTPHandler(HTTPHandler):
         def http_open(self, req: Any) -> Any:

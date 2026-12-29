@@ -181,11 +181,21 @@ A client that you create in code and pass to the task is used as it is.
 The client does not follow a redirect of a model server. The task ends ``TERMINAL``, and its error names the
 address to set instead.
 
-``HTTPTask`` refuses a private address unless its stage sets ``allow_private_urls``. No setting of the
-worker is needed for that, and ``private_hosts`` and ``STABILIZE_TASK_PRIVATE_HOSTS`` have no effect on this task, also
-when it is built with ``HTTPTask(policy=...)``. ``allow_private_urls`` turns the address check off for the stage. The
-request can then go to any address the worker reaches, including ``127.0.0.1`` and the metadata service of a cloud at
-``169.254.169.254``. Leave it off for a stage whose ``url`` comes from someone you do not trust.
+``HTTPTask`` refuses a private address. There are two ways to allow one:
+
+* The worker names the hosts when it builds the task. This opens these hosts and no other private address, for all
+  stages of the task type:
+
+  .. code-block:: python
+
+      registry.register("http", HTTPTask(policy=WorkerPolicy(private_hosts=("10.20.0.0/16", "*.internal"))))
+
+  A name in the list is trusted whatever address it has. The redirects of a server follow the same list. Up to
+  0.42.0 the task took this policy and ignored ``private_hosts``. ``STABILIZE_TASK_PRIVATE_HOSTS`` has no effect on
+  ``HTTPTask``. To use it there as well, pass ``policy=WorkerPolicy.from_env()``.
+* A stage sets ``allow_private_urls``, and no setting of the worker is needed. This turns the address check off for the
+  stage. The request can then go to any address the worker reaches, including ``127.0.0.1`` and the metadata service of
+  a cloud at ``169.254.169.254``. Leave it off for a stage whose ``url`` comes from someone you do not trust.
 
 When a server redirects a request to another scheme, host or port, only ``Accept``, ``Content-Type`` and
 ``User-Agent`` are sent there. 0.41.0 also sent ``Authorization`` and the headers of the stage.

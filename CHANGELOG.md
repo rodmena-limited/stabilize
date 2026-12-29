@@ -16,8 +16,9 @@
 - `mg-up` prints the command that creates `rc_circuit_breakers` when the database does not have this table (#179).
 - `Workflow.create` logs a warning for an output reducer that its process does not know (#179).
 - The owner of a task lease starts with `PoolOptions.worker_id` when the queue has one (#179).
-- The guides say what `allow_private_urls` allows, that `private_hosts` does not apply to `HTTPTask`, and how
-  `StreamItem.event_type` relates to `Event.event_type` (#179).
+- `HTTPTask(policy=WorkerPolicy(private_hosts=...))` allows the named private hosts and no others. The task took the
+  policy and ignored this field. `STABILIZE_TASK_PRIVATE_HOSTS` still has no effect on `HTTPTask` (#179).
+- The guides say what `allow_private_urls` allows, and how `StreamItem.event_type` relates to `Event.event_type` (#179).
 
 ## [0.42.0] - 2026-12-29
 

@@ -43,7 +43,7 @@ from stabilize.tasks.http.kept import kept_session
 from stabilize.tasks.http.request import build_request
 from stabilize.tasks.http.response import process_response
 from stabilize.tasks.http.ssl_context import build_ssl_context
-from stabilize.tasks.http.url_guard import CarefulRedirectHandler
+from stabilize.tasks.http.url_guard import CarefulRedirectHandler, host_of, validate_url_safety
 from stabilize.tasks.http.url_guard import validate_url_safety as _validate_url_safety
 from stabilize.tasks.http.utils import (
     format_error,
@@ -53,6 +53,7 @@ from stabilize.tasks.secret_values import masked, secret_values, url_forms, with
 from stabilize.tasks.worker_policy import GuardedTask
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from http.client import HTTPResponse
 
     from stabilize.models.stage import StageExecution
@@ -195,9 +196,10 @@ class HTTPTask(GuardedTask):
         url = substitute_placeholders(url, context, secrets)
 
         # SSRF protection: block requests to private/loopback addresses
+        check_url, is_blocked, lists_host = self._address_rules()
         if not context.get("allow_private_urls", False):
             try:
-                _validate_url_safety(url)
+                check_url(url)
             except ValueError as e:
                 return failure(masked(str(e), hidden), BLOCKED_ADDRESS)
 
@@ -224,11 +226,16 @@ class HTTPTask(GuardedTask):
         # answer the two lookups differently. The guarded handlers check the
         # address the socket actually reached.
         allow_private = context.get("allow_private_urls", False)
-        opener_handlers: list[BaseHandler] = [CarefulRedirectHandler(None if allow_private else _validate_url_safety)]
+        opener_handlers: list[BaseHandler] = [CarefulRedirectHandler(None if allow_private else check_url)]
         kept: KeptSession | None = None
         if context.get("keep_alive"):
             kept, kept_handlers = kept_session(
-                context, allow_private=allow_private, is_blocked=_is_blocked, ssl_context=ssl_context
+                context,
+                allow_private=allow_private,
+                is_blocked=is_blocked,
+                ssl_context=ssl_context,
+                lists_host=lists_host,
+                private_hosts=self._private_hosts(),
             )
             sessions.append(kept)
             opener_handlers.extend(kept_handlers)
@@ -236,7 +243,7 @@ class HTTPTask(GuardedTask):
             if ssl_context:
                 opener_handlers.append(HTTPSHandler(context=ssl_context))
         else:
-            opener_handlers.extend(build_guarded_handlers(_is_blocked, ssl_context))
+            opener_handlers.extend(build_guarded_handlers(is_blocked, ssl_context, lists_host))
         _opener = build_opener(*opener_handlers)
 
         # Retry configuration
@@ -300,7 +307,7 @@ class HTTPTask(GuardedTask):
             nonlocal last_error
             try:
                 if not allow_private:
-                    _validate_url_safety(url)
+                    check_url(url)
                 resp: HTTPResponse = _opener.open(
                     request,
                     data=body_bytes,
@@ -353,7 +360,7 @@ class HTTPTask(GuardedTask):
             # No retries configured - single attempt
             try:
                 if not allow_private:
-                    _validate_url_safety(url)
+                    check_url(url)
                 response = _opener.open(
                     request,
                     data=body_bytes,
@@ -395,6 +402,24 @@ class HTTPTask(GuardedTask):
             save_to=save_to,
             hidden=hidden,
         )
+
+    def _private_hosts(self) -> tuple[str, ...]:
+        """The private hosts of a policy given to the constructor; the environment of the worker names none here."""
+        return self.policy.private_hosts if self.policy is not None else ()
+
+    def _address_rules(
+        self,
+    ) -> tuple[Callable[[str], None], Callable[[Any], bool], Callable[[str], bool] | None]:
+        """The check of a URL, the check of a connected address, and the names that may have any address."""
+        policy = self.policy
+        if policy is None or not policy.private_hosts:
+            return _validate_url_safety, _is_blocked, None
+
+        def check_url(url: str) -> None:
+            if not policy.lists_host(host_of(url)):
+                validate_url_safety(url, policy.refuses)
+
+        return check_url, policy.refuses, policy.lists_host
 
     def _allowed_files(self, context: dict[str, Any]) -> str | None:
         """Put the checked paths of the files to read into *context*; return the one of ``download_to``."""
