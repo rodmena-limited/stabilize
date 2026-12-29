@@ -49,11 +49,13 @@ def test_a_workflow_without_a_counting_join_is_not_searched_for_missed_joins(
 
 
 def test_a_completion_walks_through_the_stages_once_for_all_its_joins(
-    repository: Any, queue: Any, walks: list[int]
+    file_repository: Any, file_queue: Any, walks: list[int]
 ) -> None:
     leaves = [f"leaf{i}" for i in range(LEAVES)]
-    slow = Until(repository, lambda statuses: all(statuses[ref].is_complete for ref in leaves), TaskResult.success())
-    engine = Engine(repository, queue, {"stops": Stops(), "slow": slow})
+    slow = Until(
+        file_repository, lambda statuses: all(statuses[ref].is_complete for ref in leaves), TaskResult.success()
+    )
+    engine = Engine(file_repository, file_queue, {"stops": Stops(), "slow": slow})
     joins = [
         stage(f"join{i}", "mark", {"stops", "slow"}, join_type=JoinType.N_OF_M, join_threshold=1) for i in range(LEAVES)
     ]

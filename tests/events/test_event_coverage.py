@@ -28,6 +28,7 @@ from stabilize.events import configure_event_sourcing, reset_event_recorder
 from stabilize.events.base import EventType
 from stabilize.events.store.sqlite import SqliteEventStore
 from stabilize.hitl import ApprovalTask, approve
+from stabilize.models.stage import JoinType
 
 
 class Flaky(Task):
@@ -160,6 +161,22 @@ def test_jump_is_recorded(engine) -> None:
     jumps = [e for e in events if e.event_type is EventType.JUMP_EXECUTED]
     assert len(jumps) == 1
     assert jumps[0].data["jump_type"] in {"backward", "forward", "self_loop"}
+
+
+def test_a_jump_to_a_stage_that_has_gone_on_is_not_recorded(engine) -> None:
+    store, _q, processor, runner, event_store = engine
+    stages = [_stage("late", "jumponce"), _stage("beside", "plain"), _stage("head", "plain", {"late", "beside"})]
+    stages[-1].join_type = JoinType.DISCRIMINATOR
+    stages[0].tasks.insert(0, TaskExecution.create("t0", "flaky", stage_start=True))
+    wf = Workflow.create(application="c30", name="late", stages=stages)
+    store.store(wf)
+    runner.start(wf)
+    processor.process_all(timeout=30.0)
+
+    kinds = [e.event_type for e in event_store.get_events_for_workflow(wf.id)]
+    assert JumpOnce.jumped and store.retrieve(wf.id).status.name == "SUCCEEDED"
+    assert kinds.count(EventType.STAGE_COMPLETED) == 3
+    assert EventType.JUMP_EXECUTED not in kinds
 
 
 def test_task_retry_is_recorded(engine) -> None:
