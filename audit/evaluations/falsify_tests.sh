@@ -13,6 +13,16 @@ if [ "${#EXPECT[@]}" -eq 0 ]; then
     exit 2
 fi
 
+listed="${#EXPECT[@]}"
+if [ -n "${FALSIFY_SHARD:-}" ]; then
+    [[ "$FALSIFY_SHARD" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] || { echo "FALSIFY_SHARD=$FALSIFY_SHARD is not INDEX/COUNT with 1 <= INDEX <= COUNT"; exit 2; }
+    index="${BASH_REMATCH[1]}"; count="${BASH_REMATCH[2]}"; part=()
+    for ((i = index - 1; i < listed; i += count)); do part+=("${EXPECT[i]}"); done
+    [ "${#part[@]}" -gt 0 ] || { echo "FALSIFICATION CHECK FAILED: shard $FALSIFY_SHARD of $listed tests is empty"; exit 2; }
+    EXPECT=("${part[@]}")
+    echo "shard $FALSIFY_SHARD: ${#EXPECT[@]} of $listed listed tests"
+fi
+
 bad=0
 for entry in "${EXPECT[@]}"; do
     nodeid="${entry%%|*}"

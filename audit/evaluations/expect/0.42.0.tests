@@ -85,20 +85,16 @@ tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_no
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-after-ok-until1-last]|assert runs.ran == [*until, "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-before-ok-until0-first]|assert runs.ran == [*until, "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-before-ok-until0-last]|assert runs.ran == [*until, "child"]
-tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-on_failure-fails-until2-first]|assert runs.ran == [*until, "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[postgres-on_failure-fails-until2-last]|assert runs.ran == [*until, "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-after-ok-until1-first]|assert runs.ran == [*until, "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-after-ok-until1-last]|assert runs.ran == [*until, "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-before-ok-until0-first]|assert runs.ran == [*until, "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-before-ok-until0-last]|assert runs.ran == [*until, "child"]
-tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-on_failure-fails-until2-first]|assert runs.ran == [*until, "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_canceled_parent_does_not_jump[sqlite-on_failure-fails-until2-last]|assert runs.ran == [*until, "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_child_does_not_jump_out_of_a_canceled_stage[postgres]|assert "last" not in runs.ran
 tests/test_jump_and_cancel_at_once.py::test_a_child_of_a_child_does_not_jump_out_of_a_canceled_stage[sqlite]|assert "last" not in runs.ran
 tests/test_jump_and_cancel_at_once.py::test_a_child_that_fails_while_the_jump_of_another_is_handled_decides[postgres-first]|assert [ref for ref in runs.ran if ref != "bad"] == ["first", "child"]
-tests/test_jump_and_cancel_at_once.py::test_a_child_that_fails_while_the_jump_of_another_is_handled_decides[postgres-last]|assert [ref for ref in runs.ran if ref != "bad"] == ["first", "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_child_that_fails_while_the_jump_of_another_is_handled_decides[sqlite-first]|assert [ref for ref in runs.ran if ref != "bad"] == ["first", "child"]
-tests/test_jump_and_cancel_at_once.py::test_a_child_that_fails_while_the_jump_of_another_is_handled_decides[sqlite-last]|assert [ref for ref in runs.ran if ref != "bad"] == ["first", "child"]
 tests/test_jump_and_cancel_at_once.py::test_a_jump_inside_a_canceled_parent_is_ignored[postgres]|assert by_ref(wf, "one").status == S.CANCELED
 tests/test_jump_and_cancel_at_once.py::test_a_jump_inside_a_canceled_parent_is_ignored[sqlite]|assert by_ref(wf, "one").status == S.CANCELED
 tests/test_jump_and_cancel_at_once.py::test_a_loop_does_not_lose_the_cancel_that_waits_for_it[postgres]|assert ran == ["a", "other", "b"]

@@ -1,0 +1,13 @@
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_that_fails_while_the_jump_of_another_is_handled_decides[sqlite-last]
+test-id: tests/test_jump_and_cancel_at_once.py::test_a_child_that_fails_while_the_jump_of_another_is_handled_decides[postgres-last]
+--- a/src/stabilize/handlers/jump_to_stage/outward.py
++++ b/src/stabilize/handlers/jump_to_stage/outward.py
+@@ -40,7 +40,7 @@
+         handles = bool(child.context.get(ON_FAILURE_CHILD))
+         beside = (s for s in execution.stages if s.parent_stage_id == child.parent_stage_id and s.id != child.id)
+         found += [stage for stage in beside if stage.context.get(ON_FAILURE_CHILD) or not handles]
+-    return found
++    return []
+ 
+ 
+ def synthetic_resets(execution: Workflow, stage_id: str, reset: Callable[[StageExecution], Any]) -> Mutations:
