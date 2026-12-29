@@ -16,6 +16,7 @@ from stabilize.dag.readiness import PRUNED, PRUNED_FROM
 from stabilize.dag.startable import by_ref_id, has_begun, start_would_act
 from stabilize.handlers.base import StabilizeHandler
 from stabilize.handlers.deferred_choice import release_for_restart
+from stabilize.handlers.jump_to_stage.arrival import RESTARTED_AT
 from stabilize.handlers.jump_to_stage.reset import last_outputs, reset_stage_for_retry
 from stabilize.handlers.reentry import kept_and_removed, stored
 from stabilize.models.status import WorkflowStatus
@@ -212,6 +213,7 @@ class RestartStageHandler(StabilizeHandler[RestartStage], _ControlHandler):
             ended_with = {stage.id: stage.status}
             reset_stage_for_retry(stage, task_registry=self.task_registry)
             stage.context.update(last)
+            stage.context[RESTARTED_AT] = self.current_time_millis()
             if left_out:
                 stage.context[PRUNED_FROM] = left_out
             kept, dropped = kept_and_removed(stored(self.repository, execution.id), stage.id)

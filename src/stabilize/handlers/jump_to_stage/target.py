@@ -20,6 +20,7 @@ def apply_jump_to_target(
     stage: StageExecution,
     *,
     message: JumpToStage,
+    source_id: str,
     jump_count: int,
     history: list[dict[str, Any]],
     passed: AbstractSet[str] = frozenset(),
@@ -28,10 +29,14 @@ def apply_jump_to_target(
     arrived: AbstractSet[str] = frozenset(),
     task_registry: TaskRegistry | None = None,
 ) -> None:
-    """Reset the target of a jump; *passed* holds the source and the stages a forward jump skips."""
+    """Reset the target of a jump.
+
+    *source_id* is the stage that jumps, or its parent when it leaves that. *passed* holds that stage and those a
+    forward jump skips.
+    """
     reset_for_jump(
         stage,
-        source_id=message.stage_id,
+        source_id=source_id,
         scope=scope,
         readers=readers,
         arrived=arrived,

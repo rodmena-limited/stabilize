@@ -166,6 +166,11 @@ def reset_stage_to_succeeded(stage: StageExecution, end_time: int) -> None:
     _end(stage, _running(stage), WorkflowStatus.SUCCEEDED, end_time)
 
 
+def reset_stage_to_failed_continue(stage: StageExecution, end_time: int) -> None:
+    """Mark a stage as FAILED_CONTINUE."""
+    _end(stage, _running(stage), WorkflowStatus.FAILED_CONTINUE, end_time)
+
+
 def reset_stage_to_skipped(stage: StageExecution, end_time: int) -> None:
     """Mark a stage as SKIPPED."""
     _end(stage, stage.tasks, WorkflowStatus.SKIPPED, end_time)

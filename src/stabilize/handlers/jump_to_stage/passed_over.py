@@ -55,6 +55,14 @@ def get_bypassed_stages(
     return [stage for stage in execution.stages if stage.ref_id in bypassed]
 
 
+def skip_unstarted(stage: StageExecution, end_time: int) -> bool:
+    """Skip *stage* unless it has started since the jump was read. True if it has started."""
+    if stage.status != WorkflowStatus.NOT_STARTED:
+        return True
+    reset_stage_to_skipped(stage, end_time)
+    return False
+
+
 def pass_over(stage: StageExecution, end_time: int) -> bool:
     """Skip *stage*, or let a multi-merge stage that has started make no further run. True if it has started."""
     if is_unstarted(stage):

@@ -16,28 +16,44 @@ The handler:
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
+from datetime import timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from stabilize.dag.multi_merge import has_passed
+from stabilize.dag.multi_merge import has_passed, is_open
 from stabilize.handlers.base import StabilizeHandler
+from stabilize.handlers.jump_to_stage.arrival import (
+    TargetStarted,
+    has_gone_on,
+    is_behind,
+    is_firing,
+    last_restart,
+    old_followers,
+    reset_follower,
+    reset_target,
+)
 from stabilize.handlers.jump_to_stage.detach import (
     INSTANCE_JUMPS,
     added_to,
     count_instance_jump,
     detach,
     detached_refs,
-    end_unfinished,
     forget,
     in_turn,
 )
-from stabilize.handlers.jump_to_stage.passed_over import get_bypassed_stages, is_unstarted, pass_over
+from stabilize.handlers.jump_to_stage.outward import (
+    REMOVED,
+    acting_for,
+    ending_of,
+    synthetic_ends,
+    synthetic_resets,
+)
+from stabilize.handlers.jump_to_stage.passed_over import get_bypassed_stages, is_unstarted, pass_over, skip_unstarted
+from stabilize.handlers.jump_to_stage.refused import RefusedJumpsMixin
 from stabilize.handlers.jump_to_stage.reset import (
     reset_for_jump,
     reset_stage_for_retry,
-    reset_stage_to_skipped,
-    reset_stage_to_succeeded,
-    reset_stage_to_terminal,
 )
 from stabilize.handlers.jump_to_stage.target import apply_jump_to_target
 from stabilize.handlers.jump_to_stage.traversal import (
@@ -47,23 +63,15 @@ from stabilize.handlers.jump_to_stage.traversal import (
     get_skipped_stages,
     readers_outside,
 )
-from stabilize.handlers.reentry import among, kept_and_removed
 from stabilize.models.stage.completion_records import JUMP_KEY
 from stabilize.models.status import WorkflowStatus
 from stabilize.persistence.transaction import TransactionHelper
-from stabilize.queue.messages import (
-    CompleteStage,
-    JumpToStage,
-    StartStage,
-)
+from stabilize.queue.messages import JumpToStage, StartStage
 from stabilize.tasks.loop import JUMP_COUNT, LOOP_ITERATION
 
 if TYPE_CHECKING:
-    from datetime import timedelta
-
     from stabilize.events.recorder import EventRecorder
     from stabilize.models.stage import StageExecution
-    from stabilize.models.workflow import Workflow
     from stabilize.persistence.store import WorkflowStore
     from stabilize.queue import Queue
     from stabilize.resilience.config import HandlerConfig
@@ -71,17 +79,19 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Default maximum number of jumps allowed per execution
-DEFAULT_MAX_JUMPS = 10
 JUMP_HISTORY_LIMIT = 100
-REMOVED = object()
+FIRST_RECHECK_SECONDS = 0.5
 
 
 class _SourceCanceled(Exception):  # noqa: N818
     """Raised inside the transaction of a jump whose stage has been canceled since the jump was read."""
 
 
-class JumpToStageHandler(StabilizeHandler[JumpToStage]):
+def _note(stage: StageExecution, updates: dict[str, Any]) -> None:
+    stage.context.update(updates)
+
+
+class JumpToStageHandler(RefusedJumpsMixin, StabilizeHandler[JumpToStage]):
     """Handler for JumpToStage messages.
 
     Execution flow:
@@ -117,17 +127,6 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
             lambda: self._handle_with_retry(message),
             f"jumping to stage {message.target_stage_ref_id}",
         )
-
-    def _synthetic_reset_mutations(self, execution: Workflow, stage_id: str) -> list[tuple[str, Any]]:
-        """The mutations that prepare the synthetic stages under a stage for its next run."""
-        kept, removed = kept_and_removed(among(execution.stages), stage_id)
-        return [*((s.id, self._reset) for s in kept), *((s.id, REMOVED) for s in removed)]
-
-    def _synthetic_end_mutations(self, execution: Workflow, stage_id: str, end_time: int) -> list[tuple[str, Any]]:
-        """The mutations that end the unfinished synthetic stages under a detached stage."""
-        kept, removed = kept_and_removed(among(execution.stages), stage_id)
-        ends = partial(end_unfinished, end_time=end_time)
-        return [(s.id, ends) for s in (*kept, *removed) if not s.status.is_complete]
 
     def _apply_jump(
         self,
@@ -190,6 +189,18 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
             self.retry_on_concurrency_error(attempt, "applying jump atomically")
         except _SourceCanceled:
             self._ignore(message)
+        except TargetStarted:
+            logger.info("Stage %s started while a jump to it was handled", message.target_stage_ref_id)
+            self._handle_with_retry(message)
+
+    def _wait_for_the_firing(self, message: JumpToStage) -> None:
+        """Put the jump off until the multi-merge stage it goes to has ended the run that it is in."""
+        waits = message.retry_count or 0
+        logger.info("The jump to %s waits for the end of its present run", message.target_stage_ref_id)
+        shortest = min(self.retry_delay.total_seconds(), FIRST_RECHECK_SECONDS)
+        delay = min(self.handler_config.stage_slot_recheck_max_seconds, shortest * 2 ** min(waits, 20))
+        again = replace(message, message_id=None, retry_count=waits + 1)
+        self.push_marked(message, "JumpToStage", (again, timedelta(seconds=delay)))
 
     def _ignore(self, message: JumpToStage) -> None:
         logger.info(
@@ -233,18 +244,31 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                 self._handle_target_not_found(message, source_stage)
                 return
 
-            resettable = get_resettable_downstream_stages(execution, target_stage.ref_id, source_stage.ref_id)
+            downstream_stages = get_downstream_stages(execution, target_stage.ref_id)
+            acting = acting_for(execution, source_stage, target_stage)
+            is_self_loop = source_stage.id == target_stage.id
+            is_backward_jump = acting.id == target_stage.id or acting in downstream_stages
+            ahead = not is_backward_jump and is_behind(execution, source_stage, target_stage)
+            restarted_at = last_restart(execution, source_stage) if ahead else None
+            late = ahead and has_gone_on(target_stage, restarted_at)
+
+            resettable = get_resettable_downstream_stages(execution, target_stage.ref_id, acting.ref_id)
+            if ahead:
+                resettable = [] if late else old_followers(resettable, target_stage, restarted_at)
             scope = {target_stage.ref_id, *(s.ref_id for s in resettable)}
             detached = detached_refs(resettable, scope)
-            counted_on = added_to(source_stage, scope) if source_stage.ref_id in detached else None
+            counted_on = added_to(acting, scope) if acting.ref_id in detached else None
             if counted_on is None:
-                jump_count = source_stage.context.get("_jump_count", 0)
+                jump_count = acting.context.get("_jump_count", 0)
             else:
                 counter = next(s for s in execution.stages if s.ref_id == counted_on)
                 jump_count = int(counter.context.get(INSTANCE_JUMPS, 0))
 
             # Check jump count to prevent infinite loops
-            if not self._check_jump_count(message, execution, source_stage, jump_count):
+            if not self._check_jump_count(message, execution, source_stage, acting, jump_count):
+                return
+            if ahead and is_firing(target_stage):
+                self._wait_for_the_firing(message)
                 return
             new_jump_count = jump_count + 1
             now = self.current_time_millis()
@@ -255,7 +279,7 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                 steps: list[Any] = [
                     partial(
                         reset_for_jump,
-                        source_id=source_stage.id,
+                        source_id=acting.id,
                         scope=scope,
                         readers=readers.get(stage.ref_id, set()),
                         arrived=arrived,
@@ -274,21 +298,17 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
 
             # Reset all downstream stages that depend on target (for retry loops)
             for downstream in resettable:
-                if downstream.id in (source_stage.id, target_stage.id):
+                if downstream.id in (acting.id, target_stage.id):
                     continue
                 if downstream.ref_id in detached:
                     logger.debug("Detaching the instance %s of an earlier pass", downstream.ref_id)
                     mutations.append((downstream.id, partial(detach, end_time=now)))
-                    mutations.extend(self._synthetic_end_mutations(execution, downstream.id, now))
+                    mutations.extend(synthetic_ends(execution, downstream.id, now))
                     continue
                 logger.debug("Resetting downstream stage: %s", downstream.ref_id)
-                mutations.append((downstream.id, reset_of(downstream)))
-                mutations.extend(self._synthetic_reset_mutations(execution, downstream.id))
-
-            # Determine if this is a forward or backward jump
-            downstream_stages = get_downstream_stages(execution, target_stage.ref_id)
-            is_self_loop = source_stage.id == target_stage.id
-            is_backward_jump = is_self_loop or source_stage in downstream_stages
+                again = reset_of(downstream)
+                mutations.append((downstream.id, reset_follower(again, restarted_at) if ahead else again))
+                mutations.extend(synthetic_resets(execution, downstream.id, self._reset))
 
             logger.info(
                 "Jump direction: %s (source=%s, target=%s, downstream=%s)",
@@ -301,30 +321,32 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
             starts = [target_stage]
             passed: set[str] = set()
             if not is_backward_jump:
-                skipped_stages = get_skipped_stages(execution, source_stage, target_stage)
-                bypassed = get_bypassed_stages(execution, source_stage, target_stage, skipped_stages)
+                skipped_stages = get_skipped_stages(execution, acting, target_stage)
+                bypassed = get_bypassed_stages(execution, acting, target_stage, skipped_stages)
                 mutations.extend((one.id, partial(pass_over, end_time=now)) for one in bypassed)
                 over = [*skipped_stages, *(one for one in bypassed if is_unstarted(one))]
-                passed = {source_stage.ref_id, *(one.ref_id for one in over)}
+                passed = {acting.ref_id, *(one.ref_id for one in over)}
                 for skipped in skipped_stages:
                     if skipped.status == WorkflowStatus.NOT_STARTED:
                         logger.debug("Marking skipped stage: %s", skipped.ref_id)
-                        mutations.append((skipped.id, partial(reset_stage_to_skipped, end_time=now)))
+                        mutations.append((skipped.id, partial(skip_unstarted, end_time=now)))
                 starts += [
                     released
                     for released in get_released_stages(
-                        execution, source_stage, target_stage, [*skipped_stages, *bypassed]
+                        execution, acting, None if late else target_stage, [*skipped_stages, *bypassed]
                     )
-                    if released.status == WorkflowStatus.NOT_STARTED
+                    if released.id != target_stage.id
+                    and (released.status == WorkflowStatus.NOT_STARTED or is_open(released))
                 ]
 
-            jump_history = list(source_stage.context.get("_jump_history", []))
+            jump_history = list(acting.context.get("_jump_history", []))
             jump_history.append(
                 {
                     "from_stage": source_stage.ref_id,
                     "to_stage": message.target_stage_ref_id,
                     "jump_number": new_jump_count,
                     "context_keys": (list(message.jump_context.keys()) if message.jump_context else []),
+                    **({"target_had_started": True} if late else {}),
                 }
             )
             jump_history = jump_history[-JUMP_HISTORY_LIMIT:]
@@ -332,7 +354,7 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
             if JUMP_COUNT in message.jump_context:
                 counted = f"loop iteration {message.jump_context.get(LOOP_ITERATION)}, bounded by max_iterations"
             else:
-                counted = f"jump #{new_jump_count}/{self._max_jumps(execution, source_stage)}"
+                counted = f"jump #{new_jump_count}/{self._max_jumps(execution, source_stage, acting)}"
             logger.info(
                 "Jumping from stage %s to %s (%s)",
                 source_stage.ref_id,
@@ -340,56 +362,46 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                 counted,
             )
 
-            # Source stage mutation if not self-loop
-            if not is_self_loop:
-                source_context_updates = {
-                    "_jump_count": new_jump_count,
-                    "_jump_history": jump_history,
-                }
-                if source_stage.ref_id in detached:
-
-                    def mutate_source(s: StageExecution, updates: dict[str, Any] = source_context_updates) -> None:
-                        detach(s, now, issued_the_jump=True)
-                        s.context.update(updates)
-
+            if acting.id != target_stage.id:
+                if acting.ref_id in detached:
+                    leave: Any = partial(detach, end_time=now, issued_the_jump=True)
                 elif is_backward_jump:
-                    reset_source = reset_of(source_stage)
-
-                    def mutate_source(s: StageExecution, updates: dict[str, Any] = source_context_updates) -> None:
-                        reset_source(s)
-                        s.context.update(updates)
-
+                    leave = reset_of(acting)
                 else:
+                    leave = ending_of(acting, now)
+                noted = partial(_note, updates={"_jump_count": new_jump_count, "_jump_history": jump_history})
+                mutations.append((acting.id, in_turn(leave, noted)))
 
-                    def mutate_source(s: StageExecution, updates: dict[str, Any] = source_context_updates) -> None:
-                        reset_stage_to_succeeded(s, now)
-                        s.context.update(updates)
+                if is_backward_jump and acting.ref_id not in detached:
+                    mutations.extend(synthetic_resets(execution, acting.id, self._reset))
+                elif acting.ref_id in detached or acting.id != source_stage.id:
+                    mutations.extend(synthetic_ends(execution, acting.id, now, source_stage))
 
-                mutations.append((source_stage.id, mutate_source))
+            if late:
+                logger.info(
+                    "Stage %s had started before the jump from %s arrived and does not run again",
+                    target_stage.ref_id,
+                    source_stage.ref_id,
+                )
+            else:
+                to_target: Any = partial(
+                    apply_jump_to_target,
+                    message=message,
+                    source_id=acting.id,
+                    jump_count=new_jump_count,
+                    history=jump_history,
+                    passed=passed,
+                    scope=scope,
+                    readers=readers.get(target_stage.ref_id, set()),
+                    arrived=arrived,
+                    task_registry=self.task_registry,
+                )
+                if target_stage.ref_id == counted_on:
+                    to_target = in_turn(to_target, partial(count_instance_jump, count=new_jump_count))
+                mutations.append((target_stage.id, reset_target(to_target, restarted_at) if ahead else to_target))
 
-                # Reset synthetic stages for source if backward jump
-                if source_stage.ref_id in detached:
-                    mutations.extend(self._synthetic_end_mutations(execution, source_stage.id, now))
-                elif is_backward_jump:
-                    mutations.extend(self._synthetic_reset_mutations(execution, source_stage.id))
-
-            to_target: Any = partial(
-                apply_jump_to_target,
-                message=message,
-                jump_count=new_jump_count,
-                history=jump_history,
-                passed=passed,
-                scope=scope,
-                readers=readers.get(target_stage.ref_id, set()),
-                arrived=arrived,
-                task_registry=self.task_registry,
-            )
-            if target_stage.ref_id == counted_on:
-                to_target = in_turn(to_target, partial(count_instance_jump, count=new_jump_count))
-            mutations.append((target_stage.id, to_target))
-
-            # Reset synthetic stages for target
-            mutations.extend(self._synthetic_reset_mutations(execution, target_stage.id))
+                # Reset synthetic stages for target
+                mutations.extend(synthetic_resets(execution, target_stage.id, self._reset))
 
             # Apply every mutation + mark processed + StartStage push in ONE
             # transaction: a crash rolls the whole jump back to a consistent
@@ -406,86 +418,14 @@ class JumpToStageHandler(StabilizeHandler[JumpToStage]):
                     for stage in starts
                 ],
                 jump_event=(
-                    source_stage.id,
-                    target_stage.id,
-                    "self_loop" if is_self_loop else ("backward" if is_backward_jump else "forward"),
+                    None
+                    if late
+                    else (
+                        source_stage.id,
+                        target_stage.id,
+                        "self_loop" if is_self_loop else ("backward" if is_backward_jump else "forward"),
+                    )
                 ),
             )
 
         self.with_stage(message, on_stage)
-
-    def _handle_target_not_found(
-        self,
-        message: JumpToStage,
-        source_stage: StageExecution,
-    ) -> None:
-        """Handle case when target stage is not found."""
-        logger.error(
-            "Jump target stage not found: %s (execution: %s)",
-            message.target_stage_ref_id,
-            message.execution_id,
-        )
-        context_updates = {"jump_error": f"Target stage not found: {message.target_stage_ref_id}"}
-        end_time = self.current_time_millis()
-
-        def mutate(s: StageExecution) -> None:
-            reset_stage_to_terminal(s, end_time)
-            s.context.update(context_updates)
-
-        self._apply_jump(
-            [(source_stage.id, mutate)],
-            message,
-            [
-                CompleteStage(
-                    execution_type=message.execution_type,
-                    execution_id=message.execution_id,
-                    stage_id=source_stage.id,
-                )
-            ],
-        )
-
-    @staticmethod
-    def _max_jumps(execution: Workflow, source_stage: StageExecution) -> int:
-        """The jump limit of the workflow, else of the jumping stage, else the default; 0 allows no jump."""
-        for context in (execution.context, source_stage.context):
-            limit = context.get("_max_jumps")
-            if limit is not None:
-                return int(limit)
-        return DEFAULT_MAX_JUMPS
-
-    def _check_jump_count(
-        self,
-        message: JumpToStage,
-        execution: Workflow,
-        source_stage: StageExecution,
-        jump_count: int,
-    ) -> bool:
-        """Check if jump count is within limits. Returns False if exceeded."""
-        max_jumps = self._max_jumps(execution, source_stage)
-
-        if jump_count >= max_jumps:
-            logger.error(
-                "Max jump count exceeded (%d) for execution %s",
-                max_jumps,
-                message.execution_id,
-            )
-            context_updates = {"jump_error": f"Max jump count exceeded: {jump_count}/{max_jumps}"}
-            end_time = self.current_time_millis()
-
-            def mutate(s: StageExecution) -> None:
-                reset_stage_to_terminal(s, end_time)
-                s.context.update(context_updates)
-
-            self._apply_jump(
-                [(source_stage.id, mutate)],
-                message,
-                [
-                    CompleteStage(
-                        execution_type=message.execution_type,
-                        execution_id=message.execution_id,
-                        stage_id=source_stage.id,
-                    )
-                ],
-            )
-            return False
-        return True

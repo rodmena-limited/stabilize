@@ -192,12 +192,18 @@ def get_skipped_stages(
 def get_released_stages(
     execution: Workflow,
     source_stage: StageExecution,
-    target_stage: StageExecution,
+    target_stage: StageExecution | None,
     skipped: Iterable[StageExecution],
 ) -> list[StageExecution]:
-    """The stages a forward jump leaves to start: behind the source or a skipped stage, but not behind the target."""
+    """The stages a forward jump leaves to start: behind the source or a skipped stage, but not behind the target.
+
+    Without *target_stage*, which is for a target that the jump does not run, those behind the target are included.
+    """
     passed = {source_stage.ref_id, *(stage.ref_id for stage in skipped)}
-    behind_target = {target_stage.ref_id, *(s.ref_id for s in get_downstream_stages(execution, target_stage.ref_id))}
+    behind_target: set[str] = set()
+    if target_stage is not None:
+        behind_target = {target_stage.ref_id}
+        behind_target.update(s.ref_id for s in get_downstream_stages(execution, target_stage.ref_id))
     return [
         stage
         for stage in execution.stages
