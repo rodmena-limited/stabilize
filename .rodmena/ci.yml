@@ -449,10 +449,15 @@ jobs:
         run: uv venv .old && uv pip install -p .old/bin/python --no-cache --refresh 'stabilize[postgres,cli,observability]==0.41.0' && uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
       - name: The old package is the published one
         run: .old/bin/python -c "import stabilize, sys; print(stabilize.__version__, stabilize.__file__); sys.exit(0 if stabilize.__version__ == '0.41.0' and 'site-packages' in stabilize.__file__ else 1)"
-      - name: Every finding is red on 0.41.0 for its stated reason
-        run: PATH="/var/tmp/pgb/bin:$PATH" AUDIT_ALLOW_DESTRUCTIVE=1 STABILIZE_AUDIT_PG_ADMIN_DSN="$DATABASE_URL" STABILIZE_CLI="$PWD/.old/bin/stabilize" PYTHON="$PWD/.old/bin/python" python3 audit/evaluations/audit_01_check.py --column published
-      - name: This checkout prints the registered results
-        run: PATH="/var/tmp/pgb/bin:$PATH" AUDIT_ALLOW_DESTRUCTIVE=1 STABILIZE_AUDIT_PG_ADMIN_DSN="$DATABASE_URL" STABILIZE_CLI="$PWD/.venv/bin/stabilize" PYTHON="$PWD/.venv/bin/python" python3 audit/evaluations/audit_01_check.py --column checkout
+      - name: Every finding is red on 0.41.0 for its stated reason, and this checkout prints the registered results
+        run: |
+          set -u
+          export PATH="/var/tmp/pgb/bin:$PATH" AUDIT_ALLOW_DESTRUCTIVE=1 STABILIZE_AUDIT_PG_ADMIN_DSN="$DATABASE_URL"
+          check() { STABILIZE_CLI="$PWD/$1/bin/stabilize" PYTHON="$PWD/$1/bin/python" python3 audit/evaluations/audit_01_check.py --column "$2"; }
+          check .old published; old=$?
+          check .venv checkout; new=$?
+          echo "exit on 0.41.0: $old, on this checkout: $new"
+          [ "$old" -eq 0 ] && [ "$new" -eq 0 ]
 
   operations:
     name: "A standby, a full disk and a PgBouncer in transaction mode, on published 0.41.0 and on this checkout (#170)"

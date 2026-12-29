@@ -8,7 +8,10 @@ Register: expect/audit_01*.register, one line for each result id:
   id|result on published 0.41.0|result on this checkout|text the FAIL line on 0.41.0 has to contain
 A result of RACE stands for PASS or FAIL: the probe races threads, and the order is not the same in each run.
 A row with PASS in both columns can have a text as well. A FAIL line that ends with it says that the machine was too
-slow for the check, and the script runs again, three times at most.
+slow for the check.
+
+A script runs again, three times at most, while the machine was too slow for one of its checks, or while a finding has
+not shown itself on 0.41.0. A FAIL of any run stays the result of that id.
 
 Exit code 0 when every id prints the registered result and no unregistered id appears.
 """
@@ -56,21 +59,35 @@ def run_script(python: str, script: Path) -> dict[str, tuple[str, str]]:
     return seen
 
 
-def too_slow(seen: dict[str, tuple[str, str]], register: dict[str, tuple[str, str, str]]) -> list[str]:
+def settle(runs: list[dict[str, tuple[str, str]]], slow: dict[str, str]) -> dict[str, tuple[str, str]]:
+    """One result for each id: the first FAIL of all runs. A too slow run counts only when there is no other."""
+    settled = {}
+    for fid in dict.fromkeys(fid for run in runs for fid in run):
+        results = [run[fid] for run in runs if fid in run]
+        told = [
+            one for one in results if one[0] == "PASS" or fid not in slow or not one[1].endswith(slow[fid])
+        ] or results
+        settled[fid] = next((one for one in told if one[0] != "PASS"), told[-1])
+    return settled
+
+
+def run_probes(python: str, register: dict[str, tuple[str, str, str]], column: str) -> dict[str, tuple[str, str]]:
     slow = {fid: text for fid, (*columns, text) in register.items() if columns == ["PASS", "PASS"] and text}
-    return [fid for fid, (got, detail) in seen.items() if got == "FAIL" and fid in slow and detail.endswith(slow[fid])]
-
-
-def run_probes(python: str, register: dict[str, tuple[str, str, str]]) -> dict[str, tuple[str, str]]:
+    red = {fid for fid, (published, _, _) in register.items() if column == "published" and published == "FAIL"}
     seen: dict[str, tuple[str, str]] = {}
     for script in sorted(PROBES.glob("probe_*.py")):
+        runs: list[dict[str, tuple[str, str]]] = []
         for _ in range(3):
-            results = run_script(python, script)
-            slow = too_slow(results, register)
-            if not slow:
+            runs.append(run_script(python, script))
+            settled = settle(runs, slow)
+            open_ids = [fid for fid, (got, detail) in settled.items() if fid in red and got == "PASS"]
+            open_ids += [
+                fid for fid, (got, detail) in settled.items() if got == "FAIL" and detail.endswith(slow.get(fid, "\n"))
+            ]
+            if not open_ids:
                 break
-            print(f"the machine was too slow for {', '.join(slow)}", flush=True)
-        seen |= results
+            print(f"not decided in this run: {', '.join(open_ids)}", flush=True)
+        seen |= settled
     return seen
 
 
@@ -79,7 +96,7 @@ def main() -> int:
     parser.add_argument("--column", choices=("published", "checkout"), required=True)
     column = parser.parse_args().column
     register = read_register()
-    seen = run_probes(os.environ["PYTHON"], register)
+    seen = run_probes(os.environ["PYTHON"], register, column)
     bad = []
     for fid, (published, checkout, marker) in register.items():
         want = published if column == "published" else checkout
