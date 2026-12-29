@@ -214,6 +214,14 @@ three processors in one process, 25 small workflows on PostgreSQL took 105 s. Th
 - The warning `ack(…): the lease was taken by another worker` also appeared when a jump had removed the message. It now
   names both causes.
 
+### Not run for this release
+
+- PostgreSQL 14. CI uses PostgreSQL 18, and the local runs used 16.
+- Workers on several hosts, and a failover to a standby that lags behind. The runs with several workers used processes on
+  one host.
+- `ShellTask` with `ksh` or `fish`.
+- The built-in tasks against a Docker daemon, an SSH server or a model server outside the test machine.
+
 ## [0.41.0] - 2026-12-24
 
 An audit of the flow control, jump, loop, task, event and command line code found faults that the test
