@@ -1,6 +1,27 @@
 # Changelog
 
-## [Unreleased]
+## [0.43.0] - 2026-12-29
+
+This release fixes the faults that the users of 0.42.0 reported and those that a second audit found with a demo
+application (#178 to #183). The rules for three parts of flow control have changed: joins whose branches have all
+stopped, canceled regions, and jumps past a join. With the first two a workflow can end with another status than under
+0.42.0. **Read the upgrade notes first.**
+
+No schema change is needed, and 0.42.0 and 0.43.0 processors can share a queue during the upgrade. A workflow that a
+0.42.0 processor brings to its end still ends by the old rules.
+
+### Upgrade notes
+
+| What changes | What to check |
+|---|---|
+| A discriminator or an N-of-M join whose branches have all stopped ends `TERMINAL`, and so does the workflow | workflows with `failPipeline: False` on every branch before such a join. They ended `SUCCEEDED` without the stages behind the join |
+| A workflow with a canceled region ends `SUCCEEDED` when the rest of it ran to its end | code that reads the status `CANCELED` to learn that a region was canceled. Read the status of the stages |
+| A jump forward skips a join that only the target of the jump waits for | workflows in which such a join has a branch beside the jump, and did its work after the target |
+| The first instance added after `n` initial ones is `…_instance_n`, one lower than before | code that builds the name. Use the `ref_id` that `add_multi_instance` returns |
+| `Orchestrator.unpause` raises `RuntimeError` when it has no store and nothing to resume | `Orchestrator(queue, store=store)` where you resume workflows |
+| `HTTPTask` uses the `private_hosts` of the policy that you give it | an `HTTPTask(policy=WorkerPolicy.from_env())` on a worker with `STABILIZE_TASK_PRIVATE_HOSTS`, because it now reaches these hosts |
+
+### Fixed
 
 - A circuit factory of a project whose methods have no parameter `tenant` works again. 0.42.0 passed the argument always,
   and each task ended with a `TypeError` (#178).
@@ -13,7 +34,7 @@
 - **A workflow ends `SUCCEEDED` when a region was canceled and the rest of it ran to its end (#183).** It ended
   `CANCELED`. It still does when a stage outside the region did not start because of a canceled one, when no last stage
   of the workflow completed, and when a stage was canceled in another way. Code that reads `CANCELED` as "the region was
-  canceled" has to look at the stages.
+  canceled" has to look at the stages. A region that is canceled after the workflow has ended does not change its status.
 - **A jump forward passes over a join that only its target waits for (#183).** With a branch beside the jump, the join
   ran after the target. It now ends `SKIPPED`, and the branch still runs to its end. A multi-merge that has already fired
   finishes that run and does not fire again.
@@ -26,8 +47,8 @@
   tenant. A second call used to replace the first one and the event bus, and the events of the first tenant were lost
   without a message. A tenant without a recorder now gets one warning.
 - `Orchestrator.unpause` raises `RuntimeError` when the orchestrator has no store and no stage of the given workflow is
-  `PAUSED`. It returned without a word, and the workflow stayed `PAUSED`. The examples now pass `store=`, and the resilience guide has a
-  section about pausing and resuming (#179).
+  `PAUSED`. It returned without a word, and the workflow stayed `PAUSED`. The examples now pass `store=`, and the
+  resilience guide has a section about pausing and resuming (#179).
 - `mg-up` prints the command that creates `rc_circuit_breakers` when the database does not have this table (#179).
 - `Workflow.create` logs a warning for an output reducer that its process does not know (#179).
 - The owner of a task lease starts with `PoolOptions.worker_id` when the queue has one (#179).
@@ -48,7 +69,7 @@ relied on an old one ends `TERMINAL` with an error that names the setting. No sc
 | What changes | To keep the old behaviour |
 |---|---|
 | `ShellTask` ends the stage before the command runs if a value with a `$` or a backquote can reach text that the shell evaluates, such as `$(( ))`, or `eval` and `bash -c "…"` with a part that the command does not show. A value that the command itself puts into code still runs, as in `eval "echo {value}"` | give the value as an argument, as in `bash -c 'ls "$1"' _ {path}`, or through `env` in the stage if the command tests the value itself ([guide](https://stabilize.readthedocs.io/en/latest/guide/tasks.html)) |
-| The engine passes `tenant` to `get_circuit` and `clear_workflow_circuits` of the circuit factory. A factory class of your own with the methods of 0.41.0 raises `TypeError` on each task | add `tenant: str = ""` to both methods, which works with 0.41.0 too. The release after 0.42.0 calls such a factory without `tenant` (#178) |
+| The engine passes `tenant` to `get_circuit` and `clear_workflow_circuits` of the circuit factory. A factory class of your own with the methods of 0.41.0 raises `TypeError` on each task | add `tenant: str = ""` to both methods, which works with 0.41.0 too. 0.43.0 calls such a factory without `tenant` (#178) |
 | `ShellTask` and `PythonTask` give their process a fixed list of the worker's environment variables | `STABILIZE_TASK_INHERIT_ENV=NAME,OTHER_*` on the worker, or `env` in the stage |
 | `upload_file`, `download_to`, `script_file`, `key_file`, the certificates of `HTTPTask`, host paths of Docker volumes, local build contexts and a `cwd` from an earlier stage have to lie in the worker's working directory | `STABILIZE_TASK_FILE_ROOTS=/srv/files:/var/exports` |
 | `python_path` may name the worker's own interpreter only | `STABILIZE_TASK_INTERPRETERS=/opt/venv/bin/python` |

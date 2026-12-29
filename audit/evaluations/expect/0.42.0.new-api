@@ -1,0 +1,3 @@
+tests/test_http_private_hosts.py
+tests/test_jump_while_a_join_starts.py
+tests/test_tenants_of_one_process.py::test_subscriptions_stay_when_a_further_tenant_is_added

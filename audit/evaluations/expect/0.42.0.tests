@@ -1,0 +1,113 @@
+tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[postgres-1-numbers1-call]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[postgres-1-numbers1-message]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[postgres-2-numbers2-call]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[postgres-2-numbers2-message]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-1-numbers1-call]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-1-numbers1-message]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-2-numbers2-call]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_added_instance_numbers.py::test_added_instances_go_on_after_the_initial_ones[sqlite-2-numbers2-message]|assert sorted(s.ref_id for s in done.stages if "_instance_" in s.ref_id) == _refs(numbers)
+tests/test_discriminators_without_branches.py::test_a_branch_that_still_runs_ends_before_the_workflow_fails[postgres]|b2=STOPPED beside=SUCCEEDED gate=NOT_STARTED
+tests/test_discriminators_without_branches.py::test_a_branch_that_still_runs_ends_before_the_workflow_fails[sqlite]|b2=STOPPED beside=SUCCEEDED gate=NOT_STARTED
+tests/test_discriminators_without_branches.py::test_a_discriminator_behind_different_stopped_stages_fails[postgres]|b2_next=NOT_STARTED gate=NOT_STARTED
+tests/test_discriminators_without_branches.py::test_a_discriminator_behind_different_stopped_stages_fails[sqlite]|b2_next=NOT_STARTED gate=NOT_STARTED
+tests/test_discriminators_without_branches.py::test_a_discriminator_fails_when_each_branch_stopped_and_not_before[postgres-3-fails]|b2=STOPPED gate=NOT_STARTED
+tests/test_discriminators_without_branches.py::test_a_discriminator_fails_when_each_branch_stopped_and_not_before[postgres-3-stops]|b2=STOPPED gate=NOT_STARTED
+tests/test_discriminators_without_branches.py::test_a_discriminator_fails_when_each_branch_stopped_and_not_before[sqlite-3-fails]|b2=STOPPED gate=NOT_STARTED
+tests/test_discriminators_without_branches.py::test_a_discriminator_fails_when_each_branch_stopped_and_not_before[sqlite-3-stops]|b2=STOPPED gate=NOT_STARTED
+tests/test_discriminators_without_branches.py::test_a_sweep_ends_the_discriminator_when_the_last_message_was_lost[postgres]|b2=STOPPED gate=NOT_STARTED
+tests/test_discriminators_without_branches.py::test_a_sweep_ends_the_discriminator_when_the_last_message_was_lost[sqlite]|b2=STOPPED gate=NOT_STARTED
+tests/test_dynamic_multi_instance_sync.py::test_a_stage_after_the_join_waits_for_an_instance_added_at_run_time[postgres]|the add created no instance
+tests/test_dynamic_multi_instance_sync.py::test_a_stage_after_the_join_waits_for_an_instance_added_at_run_time[sqlite]|the add created no instance
+tests/test_findings_of_the_demo.py::test_a_resume_that_can_do_nothing_is_refused[postgres-fresh]|DID NOT RAISE RuntimeError
+tests/test_findings_of_the_demo.py::test_a_resume_that_can_do_nothing_is_refused[postgres-stale]|DID NOT RAISE RuntimeError
+tests/test_findings_of_the_demo.py::test_a_resume_that_can_do_nothing_is_refused[sqlite-fresh]|DID NOT RAISE RuntimeError
+tests/test_findings_of_the_demo.py::test_a_resume_that_can_do_nothing_is_refused[sqlite-stale]|DID NOT RAISE RuntimeError
+tests/test_findings_of_the_demo.py::test_an_unknown_reducer_is_named_when_the_workflow_is_created[create]|assert len(told) == 1, told
+tests/test_findings_of_the_demo.py::test_an_unknown_reducer_is_named_when_the_workflow_is_created[create_orchestration]|assert len(told) == 1, told
+tests/test_findings_of_the_demo.py::test_the_command_that_mg_up_prints_creates_the_table|assert TABLE in first.stdout
+tests/test_findings_of_the_demo.py::test_the_owner_of_a_lease_starts_with_the_worker_id|assert owners[0].startswith("acme-w00-")
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-AND]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-DISCRIMINATOR]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-MULTI_MERGE]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-N_OF_M]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[postgres-OR]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-AND]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-DISCRIMINATOR]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-MULTI_MERGE]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-N_OF_M]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_join_that_only_the_target_waits_for_is_skipped[sqlite-OR]|ran=['split', 'target', 'join']
+tests/test_forward_jump_past_a_join.py::test_a_merge_that_has_run_does_not_run_again_behind_the_target[postgres]|ran=['quick', 'merge', 'target', 'last', 'merge'
+tests/test_forward_jump_past_a_join.py::test_a_merge_that_has_run_does_not_run_again_behind_the_target[sqlite]|ran=['quick', 'merge', 'target', 'last', 'merge'
+tests/test_forward_jump_past_a_join.py::test_a_merge_that_runs_during_the_jump_ends_its_run[postgres]|assert "_mm_firings" not in merge.context, merge.context
+tests/test_forward_jump_past_a_join.py::test_a_merge_that_runs_during_the_jump_ends_its_run[sqlite]|assert "_mm_firings" not in merge.context, merge.context
+tests/test_forward_jump_past_a_join.py::test_each_join_on_the_way_to_the_target_is_skipped[postgres]|ran=['target', 'last', 'first', 'middle', 'second']
+tests/test_forward_jump_past_a_join.py::test_each_join_on_the_way_to_the_target_is_skipped[sqlite]|ran=['target', 'last', 'first', 'middle', 'second']
+tests/test_forward_jump_past_a_join.py::test_no_stage_that_only_the_target_waits_for_runs_after_it[postgres-0]|ran after the target for nothing
+tests/test_forward_jump_past_a_join.py::test_no_stage_that_only_the_target_waits_for_runs_after_it[postgres-1]|ran after the target for nothing
+tests/test_forward_jump_past_a_join.py::test_no_stage_that_only_the_target_waits_for_runs_after_it[postgres-2]|ran after the target for nothing
+tests/test_forward_jump_past_a_join.py::test_no_stage_that_only_the_target_waits_for_runs_after_it[postgres-3]|ran after the target for nothing
+tests/test_forward_jump_past_a_join.py::test_no_stage_that_only_the_target_waits_for_runs_after_it[sqlite-0]|ran after the target for nothing
+tests/test_forward_jump_past_a_join.py::test_no_stage_that_only_the_target_waits_for_runs_after_it[sqlite-1]|ran after the target for nothing
+tests/test_forward_jump_past_a_join.py::test_no_stage_that_only_the_target_waits_for_runs_after_it[sqlite-2]|ran after the target for nothing
+tests/test_forward_jump_past_a_join.py::test_no_stage_that_only_the_target_waits_for_runs_after_it[sqlite-3]|ran after the target for nothing
+tests/test_gates_that_wait.py::test_a_stage_does_not_run_when_each_branch_of_the_join_it_waits_for_stops[postgres]|assert workflow.status == S.TERMINAL, show(workflow, engine)
+tests/test_gates_that_wait.py::test_a_stage_does_not_run_when_each_branch_of_the_join_it_waits_for_stops[sqlite]|assert workflow.status == S.TERMINAL, show(workflow, engine)
+tests/test_hooks_that_push.py::test_a_canceled_sub_workflow_leaves_the_delivery_whole[postgres-False]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_canceled_sub_workflow_leaves_the_delivery_whole[postgres-True]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_canceled_sub_workflow_leaves_the_delivery_whole[sqlite-False]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_canceled_sub_workflow_leaves_the_delivery_whole[sqlite-True]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_hook_that_sends_a_message_leaves_the_delivery_whole[postgres-finalizer]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_hook_that_sends_a_message_leaves_the_delivery_whole[postgres-on_cancel]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_hook_that_sends_a_message_leaves_the_delivery_whole[postgres-on_cleanup]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_hook_that_sends_a_message_leaves_the_delivery_whole[postgres-on_timeout]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_hook_that_sends_a_message_leaves_the_delivery_whole[sqlite-finalizer]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_hook_that_sends_a_message_leaves_the_delivery_whole[sqlite-on_cancel]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_hook_that_sends_a_message_leaves_the_delivery_whole[sqlite-on_cleanup]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_a_hook_that_sends_a_message_leaves_the_delivery_whole[sqlite-on_timeout]|assert engine.processor.delivery_defects == []
+tests/test_hooks_that_push.py::test_only_the_push_of_a_handler_has_to_mark_its_message[postgres-True]|assert reasons == ([] if exempt else ["a transaction pushed without marking 7"])
+tests/test_hooks_that_push.py::test_only_the_push_of_a_handler_has_to_mark_its_message[sqlite-True]|assert reasons == ([] if exempt else ["a transaction pushed without marking 7"])
+tests/test_late_jumps_and_cancels.py::test_a_stage_of_a_canceled_region_does_not_run_again_through_its_jump[postgres]|assert ended.status == S.SUCCEEDED, show(ended, engine)
+tests/test_late_jumps_and_cancels.py::test_a_stage_of_a_canceled_region_does_not_run_again_through_its_jump[sqlite]|assert ended.status == S.SUCCEEDED, show(ended, engine)
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[postgres-3-1-fails]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[postgres-3-1-stops]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[postgres-3-2-fails]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[postgres-3-2-stops]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[postgres-3-3-fails]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[postgres-3-3-stops]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[sqlite-3-1-fails]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[sqlite-3-1-stops]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[sqlite-3-2-fails]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[sqlite-3-2-stops]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[sqlite-3-3-fails]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_missed_threshold_ends_terminal_however_many_branches_stopped[sqlite-3-3-stops]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_sweep_ends_the_join_when_the_last_message_was_lost[postgres]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_a_sweep_ends_the_join_when_the_last_message_was_lost[sqlite]|b2=STOPPED gate=NOT_STARTED
+tests/test_quorum_without_branches.py::test_branches_behind_different_stopped_stages_miss_the_threshold[postgres-1]|gate=NOT_STARTED last=NOT_STARTED
+tests/test_quorum_without_branches.py::test_branches_behind_different_stopped_stages_miss_the_threshold[postgres-3]|gate=NOT_STARTED last=NOT_STARTED
+tests/test_quorum_without_branches.py::test_branches_behind_different_stopped_stages_miss_the_threshold[sqlite-1]|gate=NOT_STARTED last=NOT_STARTED
+tests/test_quorum_without_branches.py::test_branches_behind_different_stopped_stages_miss_the_threshold[sqlite-3]|gate=NOT_STARTED last=NOT_STARTED
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[postgres-a_cancel_of_a_region]|without a loss the workflow is
+tests/test_recovery_of_lost_messages.py::test_a_lost_message_does_not_change_the_end[sqlite-a_cancel_of_a_region]|without a loss the workflow is
+tests/test_region_beside_the_rest.py::test_a_join_that_enough_other_branches_reach_leaves_the_workflow_succeeded[postgres-DISCRIMINATOR-0]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_join_that_enough_other_branches_reach_leaves_the_workflow_succeeded[postgres-MULTI_MERGE-0]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_join_that_enough_other_branches_reach_leaves_the_workflow_succeeded[postgres-N_OF_M-2]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_join_that_enough_other_branches_reach_leaves_the_workflow_succeeded[sqlite-DISCRIMINATOR-0]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_join_that_enough_other_branches_reach_leaves_the_workflow_succeeded[sqlite-MULTI_MERGE-0]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_join_that_enough_other_branches_reach_leaves_the_workflow_succeeded[sqlite-N_OF_M-2]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_region_of_two_stages_in_a_row_leaves_the_workflow_succeeded[postgres]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_region_of_two_stages_in_a_row_leaves_the_workflow_succeeded[sqlite]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_region_that_nothing_waited_for_leaves_the_workflow_succeeded[postgres]|assert (wf.status, wf.is_canceled) == (S.SUCCEEDED, False), show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_region_that_nothing_waited_for_leaves_the_workflow_succeeded[sqlite]|assert (wf.status, wf.is_canceled) == (S.SUCCEEDED, False), show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_stopped_branch_beside_the_region_leaves_the_workflow_succeeded[postgres]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_stopped_branch_beside_the_region_leaves_the_workflow_succeeded[sqlite]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_workflow_that_ends_before_the_last_cancel_of_its_region_is_succeeded[postgres]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_region_beside_the_rest.py::test_a_workflow_that_ends_before_the_last_cancel_of_its_region_is_succeeded[sqlite]|assert wf.status == S.SUCCEEDED, show(wf, engine)
+tests/test_tenants_of_one_process.py::test_a_new_event_store_of_a_tenant_replaces_its_recorder_only|assert recorder_for("globex") is other
+tests/test_tenants_of_one_process.py::test_a_pause_is_recorded_for_the_tenant_of_the_store[postgres]|assert "workflow.paused" in _kinds(parts, workflow.id)
+tests/test_tenants_of_one_process.py::test_a_pause_is_recorded_for_the_tenant_of_the_store[sqlite]|assert "workflow.paused" in _kinds(parts, workflow.id)
+tests/test_tenants_of_one_process.py::test_a_subscription_made_before_any_recorder_is_for_the_first_tenant|configure one recorder per tenant process
+tests/test_tenants_of_one_process.py::test_a_tenant_without_a_recorder_is_reported_once_and_refused_by_a_processor|assert len(told) == 1, told
+tests/test_tenants_of_one_process.py::test_the_events_of_each_tenant_are_in_its_own_store[postgres-one_after_the_other]|assert kinds.count("workflow.started") == 1, (name, kinds)
+tests/test_tenants_of_one_process.py::test_the_events_of_each_tenant_are_in_its_own_store[postgres-recorders_first]|configure one recorder per tenant process
+tests/test_tenants_of_one_process.py::test_the_events_of_each_tenant_are_in_its_own_store[sqlite-one_after_the_other]|assert kinds.count("workflow.started") == 1, (name, kinds)
+tests/test_tenants_of_one_process.py::test_the_events_of_each_tenant_are_in_its_own_store[sqlite-recorders_first]|configure one recorder per tenant process
