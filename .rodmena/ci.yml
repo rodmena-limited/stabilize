@@ -16,6 +16,18 @@ jobs:
       - name: Ruff and mypy
         run: r=0; .venv/bin/ruff check src/ tests/ golden_standard_tests/ || r=1; .venv/bin/mypy src/ || r=1; exit $r
 
+  flows:
+    name: "Random workflows on seeds that no earlier run used"
+    needs: [lint]
+    when: {refs: ["refs/heads/next/*", "refs/heads/release-*", "refs/pull/*", "refs/tags/rc-*"]}
+    image: containers.rodmena.co.uk/rodmena/ci-python:3.14
+    timeout_minutes: 45
+    steps:
+      - name: Install
+        run: uv venv .venv && uv pip install -p .venv/bin/python -e '.[dev,observability,cli]'
+      - name: Random workflows with another order of messages, crashes, losses and cancels
+        run: JOBS=4 FLOWS=400 FIRST=43000001 MODES="order loop cancel stop grow pause restart crash lost swept" .venv/bin/python audit/evaluations/probe_random_flows.py
+
   tests:
     name: "Tests (sqlite + postgres)"
     needs: [lint]
