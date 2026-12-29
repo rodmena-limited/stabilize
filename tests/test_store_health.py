@@ -18,7 +18,7 @@ from tests.stalling_proxy import stalling
 def _store(url: str, **options: Any) -> Any:
     from stabilize.persistence.postgres import PostgresWorkflowStore
 
-    return PostgresWorkflowStore(url, options=PoolOptions(min_size=1, max_size=2, **options))
+    return PostgresWorkflowStore(url, options=PoolOptions(**{"min_size": 1, "max_size": 2, **options}))
 
 
 def _asked(store: Any, timeout: float, patience: float) -> tuple[bool | None, float]:
@@ -69,7 +69,7 @@ def test_a_database_that_accepts_no_writes_is_unhealthy(postgres_url: str) -> No
 
 
 def test_the_health_check_leaves_the_session_as_it_was(postgres_url: str) -> None:
-    store = _store(postgres_url, connect_kwargs={"options": "-c work_mem=7MB"})
+    store = _store(postgres_url, max_size=1, connect_kwargs={"options": "-c work_mem=7MB"})
     try:
         assert store.is_healthy(timeout=5.0)
         with store._pool.connection() as conn:
