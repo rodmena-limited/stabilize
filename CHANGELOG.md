@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.42.0] - unreleased
+## [0.42.0] - 2026-12-29
 
 An independent audit of 0.41.0 confirmed 32 faults in security, tenant separation, recovery, flow control and
 operation. This release fixes them, or states in the guides what stays as it is, and it fixes the related faults that
@@ -11,7 +11,7 @@ relied on an old one ends `TERMINAL` with an error that names the setting. No sc
 
 | What changes | To keep the old behaviour |
 |---|---|
-| `ShellTask` ends the stage before the command runs if a value with a `$` or a backquote can reach text that the shell evaluates, such as `$(( ))`, `eval`, or `bash -c "…"` with a part that the command does not show | give the value as an argument, as in `bash -c 'ls "$1"' _ {path}`, or through `env` in the stage ([guide](https://stabilize.readthedocs.io/en/latest/guide/tasks.html)) |
+| `ShellTask` ends the stage before the command runs if a value with a `$` or a backquote can reach text that the shell evaluates, such as `$(( ))`, `eval`, or `bash -c "…"` with a part that the command does not show | give the value as an argument, as in `bash -c 'ls "$1"' _ {path}`, or through `env` in the stage if the command tests the value itself ([guide](https://stabilize.readthedocs.io/en/latest/guide/tasks.html)) |
 | `ShellTask` and `PythonTask` give their process a fixed list of the worker's environment variables | `STABILIZE_TASK_INHERIT_ENV=NAME,OTHER_*` on the worker, or `env` in the stage |
 | `upload_file`, `download_to`, `script_file`, `key_file`, the certificates of `HTTPTask`, host paths of Docker volumes, local build contexts and a `cwd` from an earlier stage have to lie in the worker's working directory | `STABILIZE_TASK_FILE_ROOTS=/srv/files:/var/exports` |
 | `python_path` may name the worker's own interpreter only | `STABILIZE_TASK_INTERPRETERS=/opt/venv/bin/python` |
